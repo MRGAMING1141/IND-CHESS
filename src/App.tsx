@@ -52,6 +52,7 @@ function chooseAiMove(position: Chess, difficulty: Difficulty) {
 
 export default function App() {
   const [page, setPage] = useState<Page>('Home')
+  const [gameStarted, setGameStarted] = useState(false)
   const [mode, setMode] = useState<Mode>('Local')
   const [game, setGame] = useState(() => new Chess())
   const [selected, setSelected] = useState<Square | null>(null)
@@ -111,6 +112,7 @@ export default function App() {
     setSelected(null)
     setNotice('')
     setPage('Play')
+    setGameStarted(true)
     setCustomOpen(false)
     setOnlinePanel(nextMode === 'Online')
     if (nextMode === 'Online') setNotice('Online matchmaking needs the multiplayer service. This lobby is a preview for now.')
@@ -138,7 +140,7 @@ export default function App() {
     if (piece && piece.color === game.turn()) { setSelected(square); return }
     setSelected(null)
   }
-  function navigate(next: Page) { setPage(next); setMobileNav(false); setNotice('') }
+  function navigate(next: Page) { setPage(next); if (next === 'Play') setGameStarted(false); setMobileNav(false); setNotice('') }
 
   const navItems: {name:Page;icon:typeof Home}[] = [
     {name:'Home',icon:Home},{name:'Play',icon:Gamepad2},{name:'Learn',icon:BookOpen},
@@ -206,7 +208,7 @@ export default function App() {
         <section className="home-lower"><button className="feature-tile" onClick={()=>navigate('Puzzles')}><span className="tile-icon"><Puzzle/></span><span><b>Daily chess puzzle</b><small>Train your pattern recognition.</small></span><ChevronRight/></button><button className="feature-tile" onClick={()=>navigate('Learn')}><span className="tile-icon"><BookOpen/></span><span><b>Learn the game</b><small>Build your chess fundamentals.</small></span><ChevronRight/></button><button className="feature-tile" onClick={()=>navigate('Leaderboard')}><span className="tile-icon"><Trophy/></span><span><b>Leaderboard</b><small>Rankings arrive with online accounts.</small></span><ChevronRight/></button></section>
       </div>}
 
-      {page === 'Play' && <div className="play-page">
+      {page === 'Play' && !gameStarted && <div className="play-page">
         <div className="page-heading"><div><div className="eyebrow">GAME LOBBY</div><h1>Choose your game</h1><p>Pick a mode and get to the board.</p></div></div>
         <div className="lobby-grid">
           <button className="lobby-card ai-lobby" onClick={()=>startGame('AI')}><Bot/><b>Play vs AI</b><small>Challenge IND Chess AI at three difficulty levels.</small><span>START GAME <ChevronRight size={15}/></span></button>
@@ -220,7 +222,7 @@ export default function App() {
 
       {page === 'Learn' && <div className="content-page"><div className="page-heading"><div><div className="eyebrow">CHESS SCHOOL</div><h1>Learn chess</h1><p>Start with the basics and build your understanding one lesson at a time.</p></div></div><div className="lesson-grid">{[{n:'01',t:'The chessboard',d:'Files, ranks, squares and board setup.',ic:'▦'},{n:'02',t:'How pieces move',d:'Learn the movement of all six pieces.',ic:'♞'},{n:'03',t:'Check & checkmate',d:'Understand threats and how games end.',ic:'♚'},{n:'04',t:'Opening principles',d:'Develop pieces and control the centre.',ic:'♟'},{n:'05',t:'Tactics',d:'Forks, pins, skewers and discovered attacks.',ic:'⚔'},{n:'06',t:'Endgames',d:'Convert an advantage into a win.',ic:'♕'}].map(x=><article className="lesson-card" key={x.n}><span>{x.n}</span><i>{x.ic}</i><b>{x.t}</b><small>{x.d}</small><button onClick={()=>setNotice(`Lesson “${x.t}” content is being prepared.`)}>Open lesson <ChevronRight size={14}/></button></article>)}</div></div>}
 
-      {page === 'Puzzles' && <div className="content-page"><div className="page-heading"><div><div className="eyebrow">DAILY TRAINING</div><h1>Chess puzzles</h1><p>Look for forcing moves. Find the best continuation.</p></div><span className="daily-pill">DAILY CHALLENGE</span></div><div className="puzzle-feature"><div className="puzzle-symbol">♛</div><div><div className="eyebrow">PUZZLE 001 · BEGINNER</div><h2>Find the winning move</h2><p>White to move. Which move gives checkmate?</p><div className="puzzle-actions"><button className="primary-btn" onClick={()=>setPuzzleHint(!puzzleHint)}>{puzzleHint?'Hide hint':'Show hint'} <CircleHelp size={15}/></button><button className="outline-btn" onClick={()=>setPuzzleSolved(!puzzleSolved)}>{puzzleSolved?'Hide answer':'Reveal answer'}</button></div>{puzzleHint&&<small className="puzzle-answer">Hint: Look for a forcing queen move near the enemy king.</small>}{puzzleSolved&&<small className="puzzle-answer">Puzzle position and verified solution will be added with the puzzle set.</small>}</div></div><p className="muted-note">Puzzle content is a UI preview; verified puzzle positions are not loaded yet.</p></div>}
+      {page === 'Puzzles' && <div className="content-page"><div className="page-heading"><div><div className="eyebrow">DAILY TRAINING</div><h1>Chess puzzles</h1><p>Look for forcing moves. Find the best continuation.</p></div><span className="daily-pill">DAILY CHALLENGE</span></div><div className="puzzle-feature"><div className="puzzle-symbol">♛</div><div><div className="eyebrow">PUZZLE 001 · BEGINNER</div><h2>Find the winning move</h2><p>White to move. Find the strongest move for White.</p><div className="puzzle-actions"><button className="primary-btn" onClick={()=>setPuzzleHint(!puzzleHint)}>{puzzleHint?'Hide hint':'Show hint'} <CircleHelp size={15}/></button><button className="outline-btn" onClick={()=>setPuzzleSolved(!puzzleSolved)}>{puzzleSolved?'Hide answer':'Reveal answer'}</button></div>{puzzleHint&&<small className="puzzle-answer">Hint: Look for a forcing queen move near the enemy king.</small>}{puzzleSolved&&<small className="puzzle-answer">Puzzle board and verified answer will be added with the puzzle set.</small>}</div></div><p className="muted-note">Puzzle content is a UI preview; verified puzzle positions are not loaded yet.</p></div>}
 
       {page === 'Leaderboard' && <div className="content-page"><div className="page-heading"><div><div className="eyebrow">THE TOP PLAYERS</div><h1>Leaderboard</h1><p>Player ratings will appear when ranked online games go live.</p></div><span className="daily-pill">SEASON 01</span></div><div className="empty-state"><Trophy/><h2>Rankings are coming</h2><p>Play online, complete rated matches and climb the IND Chess leaderboard.</p><button className="primary-btn" onClick={()=>navigate('Play')}>Explore game modes <ChevronRight size={15}/></button></div></div>}
 
@@ -228,7 +230,7 @@ export default function App() {
 
       {page === 'Profile' && <div className="content-page"><div className="page-heading"><div><div className="eyebrow">PLAYER PROFILE</div><h1>Your chess profile</h1><p>Sign in when accounts are available to save your progress across devices.</p></div></div><div className="profile-card"><div className="profile-avatar">♘</div><div><h2>Guest player</h2><span>Unrated · Playing locally</span></div><button className="primary-btn" onClick={()=>setLoginOpen(true)}>Sign in <UserRound size={15}/></button></div><div className="stats-grid"><div><small>RATING</small><b>—</b></div><div><small>GAMES PLAYED</small><b>Local only</b></div><div><small>WIN RATE</small><b>—</b></div></div></div>}
 
-      {page === 'Play' && <div className="active-game">
+      {page === 'Play' && gameStarted && <div className="active-game">
         <div className="game-topline"><button className="back-link" onClick={()=>navigate('Play')}><ChevronRight className="back-chevron" size={15}/> Game lobby</button><span className="mode-label">{mode==='AI'?'VS IND AI':mode==='Online'?'ONLINE 1V1':mode==='Custom'?'CUSTOM GAME':'LOCAL 2 PLAYERS'}</span></div>
         <div className="game-layout">{board}<aside className="game-sidebar">
           <div className="panel"><div className="eyebrow">GAME DETAILS</div><h2>{mode==='AI'?'Play vs IND AI':mode==='Online'?'Online match':mode==='Custom'?'Custom game':'Two players'}</h2>{mode==='AI'&&<div className="setting-row"><span>AI difficulty</span><select value={difficulty} onChange={e=>{setDifficulty(e.target.value as Difficulty);resetGame()}}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>}<div className="setting-row"><span>Time control</span><b>{timeControl}</b></div><div className="setting-row"><span>Game status</span><b>{status}</b></div><button className="wide-outline" onClick={resetGame}>Restart game <RotateCcw size={15}/></button></div>
