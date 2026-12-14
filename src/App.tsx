@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  ArrowLeftRight, BookOpen, Bot, Check, ChevronRight, CircleHelp, Clock3,
-  Crown, Gamepad2, History, Home, Menu, Puzzle, RotateCcw, Settings2,
+  ArrowLeftRight, BookOpen, Bot, ChevronRight, CircleHelp,
+  Gamepad2, History, Home, Menu, Puzzle, RotateCcw, Settings2,
   ShieldCheck, Swords, Trophy, UserRound, Users, X, Zap
 } from 'lucide-react'
 import './styles.css'
