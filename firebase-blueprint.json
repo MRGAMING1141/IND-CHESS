@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public chess player profile containing zero PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-zA-Z0-9_]{3,20}$" },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]{3,20}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "avatar": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 3, "pattern": "^[A-Z]{2,3}$" },
+        "bio": { "type": "string", "maxLength": 200 },
+        "rating": { "type": "number" },
+        "highestRating": { "type": "number" },
+        "gamesPlayed": { "type": "number" },
+        "wins": { "type": "number" },
+        "losses": { "type": "number" },
+        "draws": { "type": "number" },
+        "puzzleRating": { "type": "number" },
+        "puzzleStreak": { "type": "number" },
+        "puzzlesSolved": { "type": "number" },
+        "showFriendsPublicly": { "type": "boolean" },
+        "allowChallenges": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "suspended", "banned"] },
+        "isOnline": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "usernameChangedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "username", "usernameLower", "displayName", "avatar", "country", "bio",
+        "rating", "highestRating", "gamesPlayed", "wins", "losses", "draws",
+        "puzzleRating", "puzzleStreak", "puzzlesSolved",
+        "showFriendsPublicly", "allowChallenges", "status", "isOnline",
+        "lastSeenAt", "usernameChangedAt", "createdAt", "updatedAt"
+      ]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Strictly owner-only private PII, preferences, and blocked users list.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "termsAccepted": { "type": "boolean" },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "boardTheme": { "type": "string", "enum": ["forest", "walnut", "slate", "marble"] },
+        "soundEnabled": { "type": "boolean" },
+        "showCoordinates": { "type": "boolean" },
+        "blockedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "email", "termsAccepted", "theme", "boardTheme",
+        "soundEnabled", "showCoordinates", "blockedUids", "createdAt", "updatedAt"
+      ]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Case-insensitive username uniqueness registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-zA-Z0-9_]{3,20}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server/Admin-only administrator role membership record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "ChessGame": {
+      "title": "ChessGame",
+      "description": "Real-time multiplayer, friend room, custom, or saved chess match.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "maxLength": 12 },
+        "mode": { "type": "string", "enum": ["online", "friend", "custom", "ai", "local", "ai_vs_ai"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "rated": { "type": "boolean" },
+        "timeControl": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "initialSeconds": { "type": "number" },
+        "incrementSeconds": { "type": "number" },
+        "whiteUid": { "type": "string", "maxLength": 128 },
+        "whiteName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "whiteRating": { "type": "number" },
+        "blackUid": { "type": "string", "maxLength": 128 },
+        "blackName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "blackRating": { "type": "number" },
+        "fen": { "type": "string", "minLength": 10, "maxLength": 150 },
+        "pgn": { "type": "string", "maxLength": 15000 },
+        "moveCount": { "type": "number" },
+        "lastMoveUci": { "type": "string", "maxLength": 8 },
+        "turn": { "type": "string", "enum": ["w", "b"] },
+        "whiteTimeMs": { "type": "number" },
+        "blackTimeMs": { "type": "number" },
+        "status": { "type": "string", "enum": ["waiting", "active", "completed", "aborted"] },
+        "result": { "type": "string", "enum": ["*", "1-0", "0-1", "1/2-1/2"] },
+        "resultReason": { "type": "string", "maxLength": 40 },
+        "drawOfferBy": { "type": "string", "maxLength": 128 },
+        "ratingDeltaWhite": { "type": "number" },
+        "ratingDeltaBlack": { "type": "number" },
+        "spectatorCount": { "type": "number" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "mode", "visibility", "rated", "timeControl", "initialSeconds", "incrementSeconds",
+        "whiteUid", "whiteName", "whiteRating", "blackUid", "blackName", "blackRating",
+        "fen", "pgn", "moveCount", "lastMoveUci", "turn", "whiteTimeMs", "blackTimeMs",
+        "status", "result", "resultReason", "drawOfferBy", "ratingDeltaWhite", "ratingDeltaBlack",
+        "spectatorCount", "creatorUid", "participantUids", "createdAt", "updatedAt"
+      ]
+    },
+    "GameMessage": {
+      "title": "GameMessage",
+      "description": "In-game chat message inside a chess match.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "text", "createdAt"]
+    },
+    "RoomCodeLookup": {
+      "title": "RoomCodeLookup",
+      "description": "Direct lookup from 6-character room code to gameId without listing private games.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["open", "matched", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "creatorUid", "status", "createdAt"]
+    },
+    "MatchmakingTicket": {
+      "title": "MatchmakingTicket",
+      "description": "Online matchmaking queue entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "rating": { "type": "number" },
+        "timeControl": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "initialSeconds": { "type": "number" },
+        "incrementSeconds": { "type": "number" },
+        "rated": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["searching", "matched", "cancelled"] },
+        "matchedGameId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "username", "rating", "timeControl", "initialSeconds", "incrementSeconds",
+        "rated", "status", "matchedGameId", "createdAt", "updatedAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Pending or resolved friend request between two players.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromUsername", "toUid", "toUsername", "status", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Mutual friendship record between two players.",
+      "type": "object",
+      "properties": {
+        "uids": { "type": "array" },
+        "uidA": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uidB": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "usernameA": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "usernameB": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uids", "uidA", "uidB", "usernameA", "usernameB", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Player notification for friend requests, match invites, results, or announcements.",
+      "type": "object",
+      "properties": {
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["friend_request", "match_invite", "game_result", "rematch", "announcement"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "linkGameId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toUid", "fromUid", "type", "title", "body", "linkGameId", "read", "createdAt"]
+    },
+    "PuzzleAttempt": {
+      "title": "PuzzleAttempt",
+      "description": "Recorded tactical puzzle attempt and streak progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "puzzleId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Master"] },
+        "solved": { "type": "boolean" },
+        "hintsUsed": { "type": "number" },
+        "ratingDelta": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "puzzleId", "category", "difficulty", "solved", "hintsUsed", "ratingDelta", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User-submitted report for cheating, chat abuse, or harassment.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedUid": { "type": "string", "maxLength": 128 },
+        "gameId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["cheating", "chat_abuse", "harassment", "username", "other"] },
+        "details": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "reviewing", "resolved", "dismissed"] },
+        "resolutionNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reportedUid", "gameId", "category", "details", "status", "resolutionNote", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Platform announcement managed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["Release", "Tournament", "Maintenance", "Community"] },
+        "published": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "published", "authorUid", "createdAt", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable administrative action audit log.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public player profile and ratings (no PII)."
+    },
+    "/userPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user PII, theme/board settings, and blocked UIDs."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Case-insensitive username reservation documents."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator role registry."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/ChessGame" },
+      "description": "Active and completed online, friend, custom, and archived chess games."
+    },
+    "/games/{gameId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GameMessage" },
+      "description": "In-game chat messages scoped to parent game."
+    },
+    "/roomCodes/{roomCode}": {
+      "schema": { "$ref": "#/entities/RoomCodeLookup" },
+      "description": "6-character private/public room code lookup."
+    },
+    "/matchmaking/{ticketId}": {
+      "schema": { "$ref": "#/entities/MatchmakingTicket" },
+      "description": "Real-time matchmaking queue tickets."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Pending and processed friend requests."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Active player friendships."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User-scoped notifications."
+    },
+    "/puzzleAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/PuzzleAttempt" },
+      "description": "Player tactical puzzle attempt log."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Abuse and anti-cheat moderation reports."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Platform news and announcements."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Immutable administrative audit logs."
+    }
+  }
+}

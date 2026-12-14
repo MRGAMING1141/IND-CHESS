@@ -1,0 +1,319 @@
+export type PageId =
+  | 'Home'
+  | 'Play'
+  | 'Learn'
+  | 'Puzzles'
+  | 'Analysis'
+  | 'Leaderboard'
+  | 'Friends'
+  | 'History'
+  | 'Profile'
+  | 'Settings'
+  | 'Admin';
+
+export type GameMode = 'online' | 'friend' | 'custom' | 'ai' | 'local' | 'ai_vs_ai';
+
+export type AiDifficulty = 'Beginner' | 'Easy' | 'Medium' | 'Hard' | 'Expert' | 'Max';
+
+export type ThemeMode = 'dark' | 'light';
+
+export type BoardThemeId = 'forest' | 'walnut' | 'slate' | 'marble';
+
+export type PieceColor = 'w' | 'b';
+
+export interface TimeControlPreset {
+  id: string;
+  label: string;
+  category: 'Bullet' | 'Blitz' | 'Rapid' | 'Classical' | 'Unlimited';
+  initialSeconds: number;
+  incrementSeconds: number;
+}
+
+export const TIME_CONTROLS: TimeControlPreset[] = [
+  { id: '1+0', label: '1 + 0', category: 'Bullet', initialSeconds: 60, incrementSeconds: 0 },
+  { id: '2+1', label: '2 + 1', category: 'Bullet', initialSeconds: 120, incrementSeconds: 1 },
+  { id: '3+0', label: '3 + 0', category: 'Blitz', initialSeconds: 180, incrementSeconds: 0 },
+  { id: '3+2', label: '3 + 2', category: 'Blitz', initialSeconds: 180, incrementSeconds: 2 },
+  { id: '5+0', label: '5 + 0', category: 'Blitz', initialSeconds: 300, incrementSeconds: 0 },
+  { id: '5+3', label: '5 + 3', category: 'Blitz', initialSeconds: 300, incrementSeconds: 3 },
+  { id: '10+0', label: '10 + 0', category: 'Rapid', initialSeconds: 600, incrementSeconds: 0 },
+  { id: '15+10', label: '15 + 10', category: 'Rapid', initialSeconds: 900, incrementSeconds: 10 },
+  { id: '30+0', label: '30 + 0', category: 'Classical', initialSeconds: 1800, incrementSeconds: 0 },
+  { id: '∞', label: '∞', category: 'Unlimited', initialSeconds: 0, incrementSeconds: 0 },
+];
+
+export interface UserPublicProfile {
+  uid: string;
+  username: string;
+  usernameLower: string;
+  displayName: string;
+  avatar: string;
+  country: string;
+  bio: string;
+  rating: number;
+  highestRating: number;
+  gamesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  puzzleRating: number;
+  puzzleStreak: number;
+  puzzlesSolved: number;
+  showFriendsPublicly: boolean;
+  allowChallenges: boolean;
+  status: 'active' | 'suspended' | 'banned';
+  isOnline: boolean;
+  verified?: boolean;
+  lastSeenAt: unknown;
+  usernameChangedAt: unknown;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface UserPrivateSettings {
+  uid: string;
+  email: string;
+  termsAccepted: boolean;
+  theme: ThemeMode;
+  boardTheme: BoardThemeId;
+  soundEnabled: boolean;
+  showCoordinates: boolean;
+  blockedUids: string[];
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface ChessGameDoc {
+  id: string;
+  roomCode: string;
+  mode: GameMode;
+  visibility: 'public' | 'private';
+  rated: boolean;
+  timeControl: string;
+  initialSeconds: number;
+  incrementSeconds: number;
+  whiteUid: string;
+  whiteName: string;
+  whiteRating: number;
+  blackUid: string;
+  blackName: string;
+  blackRating: number;
+  fen: string;
+  pgn: string;
+  moveCount: number;
+  lastMoveUci: string;
+  turn: PieceColor;
+  whiteTimeMs: number;
+  blackTimeMs: number;
+  status: 'waiting' | 'active' | 'completed' | 'aborted';
+  result: '*' | '1-0' | '0-1' | '1/2-1/2';
+  resultReason: string;
+  drawOfferBy: string;
+  ratingDeltaWhite: number;
+  ratingDeltaBlack: number;
+  spectatorCount: number;
+  creatorUid: string;
+  participantUids: string[];
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface GameChatMessage {
+  id: string;
+  senderUid: string;
+  senderName: string;
+  text: string;
+  createdAt: unknown;
+}
+
+export interface FriendRequestDoc {
+  id: string;
+  fromUid: string;
+  fromUsername: string;
+  toUid: string;
+  toUsername: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface FriendshipDoc {
+  id: string;
+  uids: string[];
+  uidA: string;
+  uidB: string;
+  usernameA: string;
+  usernameB: string;
+  createdAt: unknown;
+}
+
+export interface NotificationDoc {
+  id: string;
+  toUid: string;
+  fromUid: string;
+  type: 'friend_request' | 'match_invite' | 'game_result' | 'rematch' | 'announcement';
+  title: string;
+  body: string;
+  linkGameId: string;
+  read: boolean;
+  createdAt: unknown;
+}
+
+export interface ReportDoc {
+  id: string;
+  reporterUid: string;
+  reportedUid: string;
+  gameId: string;
+  category: 'cheating' | 'chat_abuse' | 'harassment' | 'username' | 'other';
+  details: string;
+  status: 'open' | 'reviewing' | 'resolved' | 'dismissed';
+  resolutionNote: string;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface AnnouncementDoc {
+  id: string;
+  title: string;
+  body: string;
+  category: 'Release' | 'Tournament' | 'Maintenance' | 'Community';
+  published: boolean;
+  authorUid: string;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface AdminLogDoc {
+  id: string;
+  adminUid: string;
+  action: string;
+  targetId: string;
+  summary: string;
+  createdAt: unknown;
+}
+
+export interface LocalGameRecord {
+  id: string;
+  mode: GameMode;
+  whiteName: string;
+  blackName: string;
+  timeControl: string;
+  result: '*' | '1-0' | '0-1' | '1/2-1/2';
+  resultReason: string;
+  pgn: string;
+  fen: string;
+  moveCount: number;
+  ratingDelta: number;
+  dateIso: string;
+}
+
+export interface ChessPuzzle {
+  id: string;
+  title: string;
+  category: 'Mate in 1' | 'Mate in 2' | 'Fork' | 'Pin' | 'Skewer' | 'Back Rank' | 'Discovered Attack' | 'Endgame';
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced' | 'Master';
+  rating: number;
+  fen: string;
+  /** UCI move sequence: index 0 is player's 1st move, index 1 is opponent auto-reply (if any), index 2 is player's 2nd move, etc. */
+  solution: string[];
+  hint: string;
+  explanation: string;
+}
+
+export interface ChessLesson {
+  id: string;
+  number: string;
+  title: string;
+  category: 'Basics' | 'Openings' | 'Tactics' | 'Checkmate' | 'Endgames';
+  summary: string;
+  keyPoints: string[];
+  fen: string;
+  orientation: 'white' | 'black';
+  prompt: string;
+  acceptedMoves: string[]; // UCI moves accepted as correct solution
+  successMessage: string;
+}
+
+export type MoveClassification = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+
+export interface AnalyzedMove {
+  ply: number;
+  moveNumber: number;
+  color: PieceColor;
+  san: string;
+  uci: string;
+  fenBefore: string;
+  fenAfter: string;
+  evalBeforeCp: number;
+  evalAfterCp: number;
+  bestMoveUci: string;
+  bestMoveSan: string;
+  cpLoss: number;
+  classification: MoveClassification;
+}
+
+export const BOARD_THEMES: Record<
+  BoardThemeId,
+  { name: string; light: string; dark: string; lastLight: string; lastDark: string; selected: string }
+> = {
+  forest: {
+    name: 'IND Forest',
+    light: '#E8ECD8',
+    dark: '#6D8C6A',
+    lastLight: '#D5DE93',
+    lastDark: '#9CB86A',
+    selected: '#E5CA63',
+  },
+  walnut: {
+    name: 'Classic Walnut',
+    light: '#F0D9B5',
+    dark: '#B58863',
+    lastLight: '#F3E38B',
+    lastDark: '#D2BA59',
+    selected: '#E8C547',
+  },
+  slate: {
+    name: 'Tournament Slate',
+    light: '#E2E7EC',
+    dark: '#758B9E',
+    lastLight: '#C8DCA8',
+    lastDark: '#8FB27E',
+    selected: '#DFC56B',
+  },
+  marble: {
+    name: 'Emerald Marble',
+    light: '#EEEED2',
+    dark: '#5B8A5B',
+    lastLight: '#DCE68A',
+    lastDark: '#9AB862',
+    selected: '#E7CC5B',
+  },
+};
+
+export const AVATAR_PRESETS = [
+  { id: 'preset:knight', label: 'Knight', symbol: '♞' },
+  { id: 'preset:king', label: 'King', symbol: '♚' },
+  { id: 'preset:queen', label: 'Queen', symbol: '♛' },
+  { id: 'preset:rook', label: 'Rook', symbol: '♜' },
+  { id: 'preset:bishop', label: 'Bishop', symbol: '♝' },
+  { id: 'preset:pawn', label: 'Pawn', symbol: '♟' },
+] as const;
+
+export const COUNTRIES = [
+  { code: 'IN', name: 'India' },
+  { code: 'US', name: 'United States' },
+  { code: 'GB', name: 'United Kingdom' },
+  { code: 'DE', name: 'Germany' },
+  { code: 'FR', name: 'France' },
+  { code: 'CA', name: 'Canada' },
+  { code: 'AU', name: 'Australia' },
+  { code: 'NO', name: 'Norway' },
+  { code: 'NL', name: 'Netherlands' },
+  { code: 'ES', name: 'Spain' },
+  { code: 'JP', name: 'Japan' },
+  { code: 'SG', name: 'Singapore' },
+  { code: 'BR', name: 'Brazil' },
+  { code: 'PL', name: 'Poland' },
+  { code: 'UA', name: 'Ukraine' },
+  { code: 'INT', name: 'International' },
+] as const;

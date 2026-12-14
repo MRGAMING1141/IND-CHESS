@@ -1,0 +1,41 @@
+import { analyzeGamePgn, findBestMove } from './engine';
+import type { AiDifficulty } from './types';
+
+export type EngineWorkerRequest =
+  | {
+      id: number;
+      type: 'search';
+      fen: string;
+      difficulty: AiDifficulty;
+      timeLimitMs?: number;
+      deterministic?: boolean;
+    }
+  | {
+      id: number;
+      type: 'analyze';
+      pgn: string;
+      depth?: number;
+    };
+
+self.onmessage = (event: MessageEvent<EngineWorkerRequest>) => {
+  const msg = event.data;
+  try {
+    if (msg.type === 'search') {
+      const result = findBestMove(msg.fen, {
+        difficulty: msg.difficulty,
+        timeLimitMs: msg.timeLimitMs,
+        deterministic: msg.deterministic,
+      });
+      self.postMessage({ id: msg.id, type: 'searchResult', result });
+    } else if (msg.type === 'analyze') {
+      const analysis = analyzeGamePgn(msg.pgn, msg.depth ?? 2);
+      self.postMessage({ id: msg.id, type: 'analyzeResult', analysis });
+    }
+  } catch (err) {
+    self.postMessage({
+      id: msg.id,
+      type: 'error',
+      error: err instanceof Error ? err.message : 'Engine calculation failed',
+    });
+  }
+};

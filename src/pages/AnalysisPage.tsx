@@ -1,0 +1,319 @@
+import { useMemo, useState } from 'react';
+import { Chess } from 'chess.js';
+import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  Download,
+  Loader2,
+  Upload,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { ChessBoard } from '../components/ChessBoard';
+import { EvalBar } from '../components/EvalBar';
+import { engineClient } from '../chess/engineClient';
+import { validatePgnInput } from '../chess/validation';
+import type { AnalyzedMove, MoveClassification } from '../chess/types';
+
+const CLASS_STYLE: Record<MoveClassification, { label: string; color: string }> = {
+  best: { label: 'Best', color: 'text-emerald-600 dark:text-emerald-400' },
+  good: { label: 'Good', color: 'text-[#55635B] dark:text-[#9AA89F]' },
+  inaccuracy: { label: 'Inaccuracy', color: 'text-amber-600 dark:text-amber-400' },
+  mistake: { label: 'Mistake', color: 'text-orange-600 dark:text-orange-400' },
+  blunder: { label: 'Blunder', color: 'text-red-600 dark:text-red-400' },
+};
+
+export function AnalysisPage() {
+  const { analysisPgn, setAnalysisPgn, prefs, notify } = useApp();
+  const [pgnDraft, setPgnDraft] = useState(analysisPgn);
+  const [loadedPgn, setLoadedPgn] = useState(analysisPgn);
+  const [plyIndex, setPlyIndex] = useState(0);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [report, setReport] = useState<{
+    moves: AnalyzedMove[];
+    whiteAccuracy: number;
+    blackAccuracy: number;
+  } | null>(null);
+  const [pgnError, setPgnError] = useState<string | null>(null);
+
+  const positions = useMemo(() => {
+    const start = new Chess();
+    const list: { fen: string; san: string; from?: string; to?: string }[] = [
+      { fen: start.fen(), san: 'Start' },
+    ];
+    try {
+      const parser = new Chess();
+      parser.loadPgn(loadedPgn);
+      const verbose = parser.history({ verbose: true });
+      const replay = new Chess();
+      for (const mv of verbose) {
+        replay.move(mv);
+        list.push({ fen: replay.fen(), san: mv.san, from: mv.from, to: mv.to });
+      }
+    } catch {
+      // Keep start position
+    }
+    return list;
+  }, [loadedPgn]);
+
+  const safePly = Math.min(plyIndex, positions.length - 1);
+  const currentPos = positions[safePly] ?? positions[0];
+  const currentAnalysis = report?.moves[safePly - 1] ?? null;
+
+  function handleImportPgn(e: React.FormEvent) {
+    e.preventDefault();
+    const check = validatePgnInput(pgnDraft);
+    if (!check.valid) {
+      setPgnError(check.error || 'Invalid PGN');
+      return;
+    }
+    setPgnError(null);
+    setLoadedPgn(pgnDraft.trim());
+    setAnalysisPgn(pgnDraft.trim());
+    setReport(null);
+    setPlyIndex(0);
+    notify(`Loaded ${check.moves.length} half-moves for review.`, 'success');
+  }
+
+  async function handleRunEngineAnalysis() {
+    const check = validatePgnInput(loadedPgn);
+    if (!check.valid) {
+      setPgnError(check.error || 'Load a valid PGN first.');
+      return;
+    }
+    setAnalyzing(true);
+    setPgnError(null);
+    try {
+      const res = await engineClient.analyzePgn(loadedPgn, 2);
+      setReport(res);
+      setPlyIndex(res.moves.length);
+      notify('Engine analysis complete.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Engine analysis failed.', 'error');
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  function handleExportPgn() {
+    void navigator.clipboard?.writeText(loadedPgn);
+    notify('PGN copied to clipboard.', 'success');
+  }
+
+  const counts = useMemo(() => {
+    if (!report) return null;
+    return {
+      inaccuracies: report.moves.filter((m) => m.classification === 'inaccuracy').length,
+      mistakes: report.moves.filter((m) => m.classification === 'mistake').length,
+      blunders: report.moves.filter((m) => m.classification === 'blunder').length,
+    };
+  }, [report]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+            Game Analysis
+          </h1>
+          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
+            Step through moves, import or export PGNs, and run off-thread engine evaluations to spot mistakes and blunders.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportPgn}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-white dark:bg-[#151D19] text-xs font-semibold"
+          >
+            <Download size={14} />
+            Export PGN
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleRunEngineAnalysis()}
+            disabled={analyzing}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold disabled:opacity-50"
+          >
+            {analyzing ? <Loader2 size={14} className="animate-spin" /> : <Cpu size={14} />}
+            {analyzing ? 'Analyzing...' : 'Run engine analysis'}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 max-w-[630px] w-full mx-auto lg:mx-0 space-y-3">
+          <div className="flex items-stretch gap-2.5">
+            <EvalBar evalCpWhite={currentAnalysis ? currentAnalysis.evalAfterCp : 0} />
+            <div className="flex-1 min-w-0">
+              <ChessBoard
+                fen={currentPos.fen}
+                boardTheme={prefs.boardTheme}
+                showCoordinates={prefs.showCoordinates}
+                interactive={false}
+                lastMove={
+                  currentPos.from && currentPos.to
+                    ? { from: currentPos.from, to: currentPos.to }
+                    : null
+                }
+                hintMove={
+                  currentAnalysis && currentAnalysis.classification !== 'best'
+                    ? {
+                        from: currentAnalysis.bestMoveUci.slice(0, 2),
+                        to: currentAnalysis.bestMoveUci.slice(2, 4),
+                      }
+                    : null
+                }
+                onMove={() => {}}
+              />
+            </div>
+          </div>
+
+          {/* Replay Navigation Bar */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] px-3 py-2">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="First move"
+                onClick={() => setPlyIndex(0)}
+                disabled={safePly === 0}
+                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+              >
+                <ChevronFirst size={17} />
+              </button>
+              <button
+                type="button"
+                aria-label="Previous move"
+                onClick={() => setPlyIndex((p) => Math.max(0, p - 1))}
+                disabled={safePly === 0}
+                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next move"
+                onClick={() => setPlyIndex((p) => Math.min(positions.length - 1, p + 1))}
+                disabled={safePly >= positions.length - 1}
+                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+              >
+                <ChevronRight size={17} />
+              </button>
+              <button
+                type="button"
+                aria-label="Last move"
+                onClick={() => setPlyIndex(positions.length - 1)}
+                disabled={safePly >= positions.length - 1}
+                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+              >
+                <ChevronLast size={17} />
+              </button>
+            </div>
+            <span className="font-mono-num text-xs text-[#55635B] dark:text-[#9AA89F]">
+              Move {safePly} / {positions.length - 1} · {currentPos.san}
+            </span>
+          </div>
+        </div>
+
+        <aside className="lg:col-span-5 space-y-4">
+          {/* Engine Report Summary */}
+          {report && counts && (
+            <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 space-y-3">
+              <div className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+                Engine evaluation summary (automated heuristic search)
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-lg bg-[#F7F8F5] dark:bg-[#1A241F]">
+                  <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">White Accuracy</div>
+                  <div className="font-mono-num text-xl font-semibold">{report.whiteAccuracy}%</div>
+                </div>
+                <div className="p-3 rounded-lg bg-[#F7F8F5] dark:bg-[#1A241F]">
+                  <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Black Accuracy</div>
+                  <div className="font-mono-num text-xl font-semibold">{report.blackAccuracy}%</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-4 text-xs font-mono-num text-[#55635B] dark:text-[#9AA89F]">
+                <span>Inaccuracies: {counts.inaccuracies}</span>
+                <span>Mistakes: {counts.mistakes}</span>
+                <span>Blunders: {counts.blunders}</span>
+              </div>
+              {currentAnalysis && (
+                <div className="pt-2 border-t border-[#E7ECE5] dark:border-[#24312A] text-xs space-y-1">
+                  <div>
+                    <span className="font-semibold">{currentAnalysis.moveNumber}. {currentAnalysis.san}</span>
+                    <span className="mx-1.5">·</span>
+                    <span className={`font-semibold ${CLASS_STYLE[currentAnalysis.classification].color}`}>
+                      {CLASS_STYLE[currentAnalysis.classification].label}
+                    </span>
+                    <span className="text-[#55635B] dark:text-[#9AA89F] ml-1.5 font-mono-num">
+                      ({currentAnalysis.cpLoss} cp loss)
+                    </span>
+                  </div>
+                  <div className="text-[#55635B] dark:text-[#9AA89F]">
+                    Engine top line suggestion: <strong className="font-mono-num text-[#141D18] dark:text-[#F2F4EE]">{currentAnalysis.bestMoveSan}</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Clickable Move List */}
+          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
+            <h2 className="text-sm font-semibold mb-2">Move Timeline</h2>
+            <div className="max-h-52 overflow-y-auto flex flex-wrap gap-1.5">
+              {positions.slice(1).map((pos, idx) => {
+                const ply = idx + 1;
+                const ann = report?.moves[idx];
+                const isSelected = ply === safePly;
+                return (
+                  <button
+                    key={ply}
+                    type="button"
+                    onClick={() => setPlyIndex(ply)}
+                    className={`px-2 py-1 rounded-md font-mono-num text-xs transition-colors ${
+                      isSelected
+                        ? 'bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] font-semibold'
+                        : 'bg-[#F7F8F5] dark:bg-[#1B2520] hover:bg-[#EAEFE8] dark:hover:bg-[#24312A]'
+                    }`}
+                  >
+                    {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}
+                    {pos.san}
+                    {ann && ann.classification === 'blunder' ? '??' : ann && ann.classification === 'mistake' ? '?' : ''}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* PGN Importer */}
+          <form
+            onSubmit={handleImportPgn}
+            className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 space-y-2.5"
+          >
+            <label htmlFor="pgn-import" className="block text-sm font-semibold">
+              Import PGN
+            </label>
+            <textarea
+              id="pgn-import"
+              rows={4}
+              value={pgnDraft}
+              onChange={(e) => setPgnDraft(e.target.value)}
+              placeholder="Paste standard PGN move notation..."
+              className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-xs font-mono-num resize-none"
+            />
+            {pgnError && <p className="text-xs text-red-600 dark:text-red-400">{pgnError}</p>}
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+            >
+              <Upload size={14} />
+              Load & validate PGN
+            </button>
+          </form>
+        </aside>
+      </div>
+    </div>
+  );
+}

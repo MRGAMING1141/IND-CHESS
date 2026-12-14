@@ -1,0 +1,8 @@
+{
+  "name": "IND Chess",
+  "description": "IND Chess — Free online chess platform to play vs engine or friends, solve verified puzzles, learn tactics, analyze games, and climb the ELO leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,303 @@
+import { useState } from 'react';
+import {
+  Check,
+  Clock,
+  Globe,
+  Loader2,
+  Swords,
+  UserMinus,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { COUNTRIES, type FriendRequestDoc, type FriendshipDoc, type UserPublicProfile } from '../chess/types';
+import { calculateWinRate } from '../chess/elo';
+import { VerifiedBadge } from './VerifiedBadge';
+import { AvatarDisplay } from './AvatarDisplay';
+
+const CHALLENGE_PRESETS = ['1+0', '3+0', '5+0', '10+0', '15+10', '∞'] as const;
+
+interface PlayerProfileModalProps {
+  player: UserPublicProfile;
+  currentUid?: string;
+  friendship?: FriendshipDoc;
+  incomingReq?: FriendRequestDoc;
+  outgoingReq?: FriendRequestDoc;
+  onClose: () => void;
+  onAddFriend?: (player: UserPublicProfile) => Promise<void>;
+  onAcceptRequest?: (req: FriendRequestDoc) => Promise<void>;
+  onRejectRequest?: (req: FriendRequestDoc) => Promise<void>;
+  onCancelRequest?: (req: FriendRequestDoc) => Promise<void>;
+  onRemoveFriend?: (friendship: FriendshipDoc) => Promise<void>;
+  onChallenge?: (
+    player: UserPublicProfile,
+    options: { timeControl: string; rated: boolean },
+  ) => Promise<void>;
+}
+
+export function PlayerProfileModal({
+  player,
+  currentUid,
+  friendship,
+  incomingReq,
+  outgoingReq,
+  onClose,
+  onAddFriend,
+  onAcceptRequest,
+  onRejectRequest,
+  onCancelRequest,
+  onRemoveFriend,
+  onChallenge,
+}: PlayerProfileModalProps) {
+  const [timeControl, setTimeControl] = useState<string>('5+0');
+  const [rated, setRated] = useState(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  const isSelf = Boolean(currentUid && currentUid === player.uid);
+  const countryName = COUNTRIES.find((c) => c.code === player.country)?.name ?? player.country;
+  const winRate = calculateWinRate(player.wins, player.losses, player.draws);
+
+  async function runAction(key: string, fn?: () => Promise<void>) {
+    if (!fn) return;
+    setBusyAction(key);
+    try {
+      await fn();
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="player-profile-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6 space-y-5 shadow-2xl my-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <AvatarDisplay avatar={player.avatar} alt={player.displayName} sizeClass="w-14 h-14" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h2
+                  id="player-profile-modal-title"
+                  className="font-display text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE] truncate"
+                >
+                  {player.displayName}
+                </h2>
+                {player.verified && <VerifiedBadge size={18} />}
+              </div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F] flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span className="font-mono-num">@{player.username}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Globe size={12} /> {countryName}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className={player.isOnline ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>
+                  {player.isOnline ? 'Online' : 'Offline'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close player profile"
+            className="p-1.5 rounded-lg text-[#55635B] dark:text-[#9AA89F] hover:bg-[#F3F5F0] dark:hover:bg-[#1E2A23]"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {player.bio && (
+          <p className="text-sm text-[#39463F] dark:text-[#BAC6BD] leading-relaxed">
+            {player.bio}
+          </p>
+        )}
+
+        {/* Stats Strip */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-3">
+            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Rating</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              {player.rating}
+            </div>
+            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+              Peak {player.highestRating}
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-3">
+            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Record</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              {player.wins}-{player.losses}-{player.draws}
+            </div>
+            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+              {winRate}% score
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-3">
+            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Puzzles</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              {player.puzzleRating}
+            </div>
+            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+              {player.puzzlesSolved} solved
+            </div>
+          </div>
+        </div>
+
+        {/* Friend Actions */}
+        {!isSelf && currentUid && (
+          <div className="pt-3 border-t border-[#E7ECE5] dark:border-[#24312A] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+                Friendship
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {friendship ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      <Check size={14} /> Friends
+                    </span>
+                    {onRemoveFriend && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => void runAction('remove', () => onRemoveFriend(friendship))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
+                      >
+                        <UserMinus size={13} />
+                        Remove
+                      </button>
+                    )}
+                  </>
+                ) : incomingReq ? (
+                  <>
+                    {onAcceptRequest && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => void runAction('accept', () => onAcceptRequest(incomingReq))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Check size={13} /> Accept request
+                      </button>
+                    )}
+                    {onRejectRequest && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => void runAction('reject', () => onRejectRequest(incomingReq))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold disabled:opacity-50"
+                      >
+                        Decline
+                      </button>
+                    )}
+                  </>
+                ) : outgoingReq ? (
+                  <>
+                    <span className="text-xs text-[#55635B] dark:text-[#9AA89F]">Request pending</span>
+                    {onCancelRequest && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => void runAction('cancel', () => onCancelRequest(outgoingReq))}
+                        className="px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold disabled:opacity-50"
+                      >
+                        Cancel request
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  onAddFriend && (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void runAction('add', () => onAddFriend(player))}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold hover:bg-[#EFF4EE] dark:hover:bg-[#1E2B23] disabled:opacity-50"
+                    >
+                      {busyAction === 'add' ? <Loader2 size={13} className="animate-spin" /> : <UserPlus size={13} />}
+                      Add friend
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+
+            {/* Direct Match Challenge */}
+            {onChallenge && (
+              <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                    <Clock size={14} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
+                    Challenge to a match
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#55635B] dark:text-[#9AA89F] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rated}
+                      onChange={(e) => setRated(e.target.checked)}
+                      className="accent-[#1F5E3B]"
+                    />
+                    Rated
+                  </label>
+                </div>
+
+                {!player.allowChallenges ? (
+                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+                    This player has disabled direct match challenges in their privacy settings.
+                  </p>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                      {CHALLENGE_PRESETS.map((tc) => (
+                        <button
+                          key={tc}
+                          type="button"
+                          onClick={() => setTimeControl(tc)}
+                          className={`py-1.5 rounded-lg border font-mono-num text-xs font-semibold transition-colors ${
+                            timeControl === tc
+                              ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF4EE] dark:bg-[#202D24] text-[#1F5E3B] dark:text-[#B8E08A]'
+                              : 'border-[#DCE3DA] dark:border-[#28352E] text-[#425048] dark:text-[#A4B2A9]'
+                          }`}
+                        >
+                          {tc}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        void runAction('challenge', async () => {
+                          await onChallenge(player, { timeControl, rated });
+                          onClose();
+                        })
+                      }
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                    >
+                      {busyAction === 'challenge' ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Swords size={14} />
+                      )}
+                      Send {timeControl} {rated ? 'Rated' : 'Casual'} Challenge
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

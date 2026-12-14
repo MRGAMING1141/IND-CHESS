@@ -1,0 +1,476 @@
+import { useEffect, useState } from 'react';
+import {
+  Award,
+  CheckCircle2,
+  Edit3,
+  Globe,
+  Loader2,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
+import type { Timestamp } from 'firebase/firestore';
+import { useApp } from '../context/AppContext';
+import { changeUserUsername, updateUserProfile } from '../lib/authService';
+import {
+  canChangeUsername,
+  canClaimOfficialHandle,
+  OFFICIAL_HANDLE,
+  validateUsername,
+} from '../chess/validation';
+import { calculateWinRate } from '../chess/elo';
+import { AVATAR_PRESETS, COUNTRIES } from '../chess/types';
+import { VerifiedBadge } from '../components/VerifiedBadge';
+import { AvatarDisplay } from '../components/AvatarDisplay';
+import { AvatarPicker } from '../components/AvatarPicker';
+
+export function ProfilePage() {
+  const {
+    firebaseUser,
+    profile,
+    localGames,
+    puzzleProgress,
+    completedLessons,
+    handleGoogleLogin,
+    refreshProfile,
+    notify,
+    setPage,
+    openGameInAnalysis,
+  } = useApp();
+
+  const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
+  const [avatar, setAvatar] = useState(profile?.avatar ?? AVATAR_PRESETS[0].id);
+  const [country, setCountry] = useState(profile?.country ?? 'IN');
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [showFriendsPublicly, setShowFriendsPublicly] = useState(profile?.showFriendsPublicly ?? true);
+  const [allowChallenges, setAllowChallenges] = useState(profile?.allowChallenges ?? true);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [newUsername, setNewUsername] = useState('');
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!profile) return;
+    setDisplayName(profile.displayName);
+    setAvatar(profile.avatar);
+    setCountry(profile.country);
+    setBio(profile.bio);
+    setShowFriendsPublicly(profile.showFriendsPublicly);
+    setAllowChallenges(profile.allowChallenges);
+  }, [profile]);
+
+  if (!profile) {
+    return (
+      <div className="max-w-2xl mx-auto rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-8 text-center space-y-4">
+        <div className="w-14 h-14 mx-auto rounded-full bg-[#EFF4EE] dark:bg-[#202D24] flex items-center justify-center text-[#1F5E3B] dark:text-[#B8E08A]">
+          <UserRound size={26} />
+        </div>
+        <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          Your IND Chess Profile
+        </h1>
+        <p className="text-sm text-[#55635B] dark:text-[#9AA89F] max-w-md mx-auto">
+          Sign in with Google to claim a unique handle, track your ELO rating across devices, earn achievements, and play rated online games.
+        </p>
+        <div className="pt-2 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => void handleGoogleLogin()}
+            className="px-5 py-2.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+          >
+            Continue with Google
+          </button>
+          <button
+            type="button"
+            onClick={() => setPage('Play')}
+            className="px-4 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-sm font-semibold"
+          >
+            Play as guest
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const allowOfficialHandle = Boolean(
+    firebaseUser?.emailVerified && canClaimOfficialHandle(firebaseUser.email),
+  );
+  const tsChanged = profile.usernameChangedAt as Timestamp | undefined;
+  const lastUsernameMs = tsChanged && typeof tsChanged.toMillis === 'function' ? tsChanged.toMillis() : 0;
+  const usernameCooldown = allowOfficialHandle
+    ? { allowed: true, daysRemaining: 0 }
+    : canChangeUsername(lastUsernameMs);
+  const createdTs = profile.createdAt as Timestamp | undefined;
+  const joinDate =
+    createdTs && typeof createdTs.toMillis === 'function'
+      ? new Date(createdTs.toMillis()).toLocaleDateString(undefined, {
+          month: 'long',
+          year: 'numeric',
+        })
+      : 'Member';
+
+  const winRate = calculateWinRate(profile.wins, profile.losses, profile.draws);
+  const countryName = COUNTRIES.find((c) => c.code === profile.country)?.name ?? profile.country;
+
+  const achievements = [
+    {
+      id: 'ach-first-win',
+      title: 'First Victory',
+      desc: 'Win a rated or unrated match.',
+      earned: profile.wins >= 1 || localGames.some((g) => g.result === '1-0'),
+    },
+    {
+      id: 'ach-tactician',
+      title: 'Tactician',
+      desc: 'Solve 5 verified chess puzzles.',
+      earned: Math.max(profile.puzzlesSolved, puzzleProgress.solvedIds.length) >= 5,
+    },
+    {
+      id: 'ach-scholar',
+      title: 'Chess Scholar',
+      desc: 'Complete 3 interactive lessons.',
+      earned: completedLessons.length >= 3,
+    },
+    {
+      id: 'ach-club',
+      title: 'Club Contender',
+      desc: 'Reach 1300 ELO or play 10 games.',
+      earned: profile.highestRating >= 1300 || profile.gamesPlayed >= 10,
+    },
+  ];
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!profile) return;
+    setSavingProfile(true);
+    try {
+      await updateUserProfile(profile.uid, {
+        displayName,
+        avatar,
+        country,
+        bio,
+        showFriendsPublicly,
+        allowChallenges,
+      });
+      await refreshProfile();
+      notify('Profile updated.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to save profile.', 'error');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleChangeUsername(e: React.FormEvent) {
+    e.preventDefault();
+    if (!profile) return;
+    setUsernameError(null);
+    const localCheck = validateUsername(newUsername, { allowOfficialHandle });
+    if (!localCheck.valid) {
+      setUsernameError(localCheck.error || 'Invalid username.');
+      return;
+    }
+    setSavingUsername(true);
+    try {
+      const updated = await changeUserUsername(
+        profile,
+        newUsername,
+        firebaseUser?.email,
+        firebaseUser?.emailVerified,
+      );
+      await refreshProfile();
+      setNewUsername('');
+      notify(`Username updated to @${updated}.`, 'success');
+    } catch (err) {
+      setUsernameError(err instanceof Error ? err.message : 'Unable to change username.');
+    } finally {
+      setSavingUsername(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header Identity Card */}
+      <section className="rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4">
+            <AvatarDisplay
+              avatar={profile.avatar}
+              alt={profile.displayName}
+              sizeClass="w-16 h-16"
+              textClass="text-3xl"
+            />
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE] flex items-center gap-2 flex-wrap">
+                <span>{profile.displayName}</span>
+                {profile.verified && <VerifiedBadge size={22} />}
+              </h1>
+              <div className="text-xs sm:text-sm text-[#55635B] dark:text-[#9AA89F] flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span className="font-mono-num inline-flex items-center gap-1">
+                  @{profile.username}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Globe size={13} /> {countryName}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>Joined {joinDate}</span>
+              </div>
+              {profile.bio && (
+                <p className="text-sm text-[#39463F] dark:text-[#BAC6BD] mt-2 max-w-xl">
+                  {profile.bio}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4 sm:gap-6 border-t sm:border-t-0 pt-4 sm:pt-0 border-[#E7ECE5] dark:border-[#24312A]">
+            <div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Rating</div>
+              <div className="font-mono-num text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                {profile.rating}
+              </div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Peak {profile.highestRating}</div>
+            </div>
+            <div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Record</div>
+              <div className="font-mono-num text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                {profile.wins}-{profile.losses}-{profile.draws}
+              </div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{winRate}% score</div>
+            </div>
+            <div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Puzzles</div>
+              <div className="font-mono-num text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                {profile.puzzleRating}
+              </div>
+              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+                {profile.puzzlesSolved} solved
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Edit Profile + Change Username */}
+        <div className="lg:col-span-7 space-y-6">
+          <form
+            onSubmit={handleSaveProfile}
+            className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              <Edit3 size={16} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
+              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                Edit profile
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-1">
+                  Display name
+                </label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-1">
+                  Country
+                </label>
+                <select
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm"
+                >
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <AvatarPicker value={avatar} onChange={setAvatar} label="Profile photo or emblem" />
+
+            <div>
+              <label className="block text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-1">
+                Bio (max 200 characters)
+              </label>
+              <textarea
+                rows={3}
+                maxLength={200}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Favorite openings, club, or chess goals..."
+                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm resize-none"
+              />
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+                <span>Allow direct match challenges from other players</span>
+                <input
+                  type="checkbox"
+                  checked={allowChallenges}
+                  onChange={(e) => setAllowChallenges(e.target.checked)}
+                  className="accent-[#1F5E3B]"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+                <span>Show friends list visibility on profile</span>
+                <input
+                  type="checkbox"
+                  checked={showFriendsPublicly}
+                  onChange={(e) => setShowFriendsPublicly(e.target.checked)}
+                  className="accent-[#1F5E3B]"
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              {savingProfile && <Loader2 size={15} className="animate-spin" />}
+              Save profile changes
+            </button>
+          </form>
+
+          {/* Username Change with 14-day Cooldown */}
+          <form
+            onSubmit={handleChangeUsername}
+            className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3"
+          >
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={16} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
+              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                Change username
+              </h2>
+            </div>
+            <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+              {allowOfficialHandle
+                ? `Official admin account: you may claim the reserved ${OFFICIAL_HANDLE} handle immediately.`
+                : '3–20 characters (letters, numbers, underscores). Case-insensitive uniqueness is enforced with a 14-day cooldown between changes.'}
+            </p>
+            {allowOfficialHandle && profile.usernameLower !== 'ind_chess' && (
+              <button
+                type="button"
+                disabled={savingUsername}
+                onClick={() => setNewUsername(OFFICIAL_HANDLE)}
+                className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline"
+              >
+                Use official handle: {OFFICIAL_HANDLE}
+              </button>
+            )}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+                disabled={!usernameCooldown.allowed || savingUsername}
+                placeholder={
+                  usernameCooldown.allowed
+                    ? 'Enter new username'
+                    : `Available in ${usernameCooldown.daysRemaining} day(s)`
+                }
+                className="flex-1 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={!usernameCooldown.allowed || savingUsername || !newUsername.trim()}
+                className="px-4 py-2 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-sm font-semibold hover:bg-[#EFF4EE] dark:hover:bg-[#202D24] disabled:opacity-40 whitespace-nowrap"
+              >
+                {savingUsername ? 'Updating...' : 'Update handle'}
+              </button>
+            </div>
+            {usernameError && (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{usernameError}</p>
+            )}
+          </form>
+        </div>
+
+        {/* Right: Achievements + Recent Games */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Award size={16} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
+              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                Milestones
+              </h2>
+            </div>
+            <ul className="divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+              {achievements.map((a) => (
+                <li key={a.id} className="py-3 flex items-start gap-2.5">
+                  <CheckCircle2
+                    size={16}
+                    className={
+                      a.earned
+                        ? 'text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0'
+                        : 'text-[#B5C0B5] dark:text-[#3A4A41] mt-0.5 shrink-0'
+                    }
+                  />
+                  <div>
+                    <div className="text-sm font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                      {a.title}
+                    </div>
+                    <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{a.desc}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                Recent local games
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPage('History')}
+                className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline"
+              >
+                Full history
+              </button>
+            </div>
+            {localGames.length === 0 ? (
+              <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+                Play a match to see instant replay links here.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+                {localGames.slice(0, 4).map((g) => (
+                  <li key={g.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium truncate">
+                        {g.whiteName} vs {g.blackName}
+                      </div>
+                      <div className="text-xs text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+                        {g.result} · {g.timeControl}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openGameInAnalysis(g.pgn)}
+                      className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline shrink-0"
+                    >
+                      Analyze
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
