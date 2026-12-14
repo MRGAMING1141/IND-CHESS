@@ -1,85 +1,212 @@
 import { useMemo, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeftRight, ChevronDown, CircleHelp, Crown, History, Menu, RotateCcw, Swords, Trophy, UserRound, Users, X } from 'lucide-react'
-import { isSupabaseConfigured } from './lib/supabase'
+import { ArrowLeftRight, Check, ChevronDown, CircleHelp, Crown, History, Menu, RotateCcw, Swords, Trophy, UserRound, Users, X } from 'lucide-react'
+import './styles.css'
 
-const pieces: Record<string, string> = { wk:'♔', wq:'♕', wr:'♖', wb:'♗', wn:'♘', wp:'♙', bk:'♚', bq:'♛', br:'♜', bb:'♝', bn:'♞', bp:'♟' }
-const letters = 'abcdefgh'
+const glyphs: Record<string, string> = {
+  wk:'♔', wq:'♕', wr:'♖', wb:'♗', wn:'♘', wp:'♙',
+  bk:'♚', bq:'♛', br:'♜', bb:'♝', bn:'♞', bp:'♟',
+}
+const files = 'abcdefgh'
+type Mode = 'Local game' | 'Play online' | 'Play computer' | 'Play a friend'
 
 export default function App() {
   const [game, setGame] = useState(() => new Chess())
   const [selected, setSelected] = useState<Square | null>(null)
-  const [orientation, setOrientation] = useState<'white'|'black'>('white')
-  const [activeTab, setActiveTab] = useState('Play')
-  const [mobileMenu, setMobileMenu] = useState(false)
-  const [mode, setMode] = useState('Play online')
-  const [showModes, setShowModes] = useState(false)
-  const [showLogin, setShowLogin] = useState(false)
+  const [orientation, setOrientation] = useState<'white' | 'black'>('white')
+  const [mode, setMode] = useState<Mode>('Local game')
+  const [modeOpen, setModeOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const board = useMemo(() => {
-    const ranks = orientation === 'white' ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8]
-    const cols = orientation === 'white' ? [...letters] : [...letters].reverse()
-    return ranks.flatMap(rank => cols.map(file => ({ square: (file + rank) as Square, piece: game.get((file + rank) as Square) })))
-  }, [game, orientation])
-  const history = game.history()
-  const targets = selected ? game.moves({ square: selected, verbose: true }).map(move => move.to) : []
+  const legalMoves = selected ? game.moves({ square: selected, verbose: true }) : []
+  const targets = legalMoves.map(move => move.to)
   const lastMove = game.history({ verbose: true }).at(-1)
-  const turn = game.turn() === 'w' ? 'White' : 'Black'
-  const status = game.isCheckmate() ? `Checkmate · ${turn === 'White' ? 'Black' : 'White'} wins` : game.isDraw() ? 'Game drawn' : game.isCheck() ? `${turn} is in check` : `${turn} to move`
+  const history = game.history()
+  const movePairs = useMemo(() => {
+    const rows: { number: number; white: string; black: string }[] = []
+    for (let i = 0; i < history.length; i += 2) rows.push({ number: i / 2 + 1, white: history[i], black: history[i + 1] ?? '' })
+    return rows
+  }, [history.join('|')])
+  const squares = useMemo(() => {
+    const ranks = orientation === 'white' ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8]
+    const columns = orientation === 'white' ? [...files] : [...files].reverse()
+    return ranks.flatMap(rank => columns.map(file => {
+      const square = (file + rank) as Square
+      return { square, rank, file, piece: game.get(square) }
+    }))
+  }, [game, orientation])
+
+  const sideToMove = game.turn() === 'w' ? 'White' : 'Black'
+  const winner = game.turn() === 'w' ? 'Black' : 'White'
+  const gameStatus = game.isCheckmate() ? `Checkmate · ${winner} wins`
+    : game.isStalemate() ? 'Draw · stalemate'
+    : game.isThreefoldRepetition() ? 'Draw · repetition'
+    : game.isInsufficientMaterial() ? 'Draw · insufficient material'
+    : game.isDraw() ? 'Game drawn'
+    : game.isCheck() ? `${sideToMove} is in check`
+    : `${sideToMove} to move`
+
+  function playMove(from: Square, to: Square) {
+    const next = new Chess(game.fen())
+    try {
+      const moving = next.get(from)
+      const move = next.move({ from, to, promotion: moving?.type === 'p' && (to.endsWith('8') || to.endsWith('1')) ? 'q' : undefined })
+      setGame(next)
+      setSelected(null)
+      setNotice(move ? `${move.color === 'w' ? 'White' : 'Black'} · ${move.san}` : '')
+    } catch {
+      setSelected(null)
+    }
+  }
 
   function selectSquare(square: Square) {
     if (game.isGameOver()) return
     const piece = game.get(square)
     if (selected && targets.includes(square)) {
-      const next = new Chess(game.fen())
-      try {
-        const move = next.move({ from: selected, to: square, promotion: 'q' })
-        setGame(next); setSelected(null)
-        if (move) setNotice(`${move.color === 'w' ? 'White' : 'Black'} played ${move.san}`)
-      } catch { setSelected(null) }
+      playMove(selected, square)
       return
     }
-    setSelected(piece && piece.color === game.turn() ? square : null)
+    if (piece && piece.color === game.turn()) {
+      setSelected(square)
+      return
+    }
+    setSelected(null)
   }
-  function reset() { setGame(new Chess()); setSelected(null); setNotice('New game started') }
-  function undo() {
-    const next = new Chess()
-    history.slice(0, -2).forEach(san => next.move(san))
-    setGame(next); setSelected(null); setNotice('Last turn undone')
+
+  function resetGame() {
+    setGame(new Chess())
+    setSelected(null)
+    setNotice('Fresh board · White to move')
   }
-  const pairs: string[][] = []
-  for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ''])
-  const nav = [{label:'Play',icon:Swords},{label:'Puzzles',icon:CircleHelp},{label:'Ranking',icon:Trophy},{label:'History',icon:History}]
-  const modes = [{title:'Play online',desc:'Find an opponent',icon:Users},{title:'Play computer',desc:'Practice against AI',icon:Crown},{title:'Play a friend',desc:'Create a private room',icon:UserRound},{title:'Two players',desc:'Play on this device',icon:ArrowLeftRight}]
+
+  function undoMove() {
+    if (!history.length) return
+    const next = new Chess(game.fen())
+    next.undo()
+    setGame(next)
+    setSelected(null)
+    setNotice('Last move undone')
+  }
+
+  const modes: { name: Mode; detail: string; icon: typeof Users; ready: boolean }[] = [
+    { name: 'Local game', detail: 'Two players · same device', icon: Users, ready: true },
+    { name: 'Play online', detail: 'Live matchmaking', icon: Swords, ready: false },
+    { name: 'Play computer', detail: 'Practice against Stockfish', icon: Crown, ready: false },
+    { name: 'Play a friend', detail: 'Private room invite', icon: UserRound, ready: false },
+  ]
 
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={() => setActiveTab('Play')} aria-label="IND Chess home"><span className="brand-mark">♞</span><span>IND <b>CHESS</b><small>PLAY · LEARN · IMPROVE</small></span></button>
-      <nav className="desktop-nav">{nav.map(item => <button key={item.label} className={activeTab===item.label?'nav-link active':'nav-link'} onClick={() => setActiveTab(item.label)}><item.icon size={16}/>{item.label}</button>)}</nav>
-      <div className="top-actions"><span className="free-pill"><i/>100% FREE</span><button className="login-btn" onClick={() => setShowLogin(true)}>Sign in <UserRound size={16}/></button><button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">{mobileMenu?<X/>:<Menu/>}</button></div>
+      <button className="brand" onClick={resetGame} aria-label="IND Chess home">
+        <span className="brand-mark">♞</span>
+        <span className="brand-copy">IND <b>CHESS</b><small>PLAY · LEARN · IMPROVE</small></span>
+      </button>
+      <nav className="desktop-nav" aria-label="Main navigation">
+        <span className="nav-current"><Swords size={16}/> Play</span>
+        <span className="nav-muted"><CircleHelp size={16}/> Learn</span>
+        <span className="nav-muted"><Trophy size={16}/> Leaderboard</span>
+        <span className="nav-muted"><History size={16}/> Games</span>
+      </nav>
+      <div className="top-actions">
+        <span className="free-pill"><i/>100% FREE</span>
+        <button className="login-btn" onClick={() => setLoginOpen(true)}>Sign in <UserRound size={16}/></button>
+        <button className="mobile-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button>
+      </div>
     </header>
-    {mobileMenu && <nav className="mobile-nav">{nav.map(item=><button key={item.label} onClick={()=>{setActiveTab(item.label);setMobileMenu(false)}}><item.icon size={16}/>{item.label}</button>)}</nav>}
+    {menuOpen && <div className="mobile-menu"><span>Play</span><span>Learn · Coming soon</span><span>Leaderboard · Coming soon</span></div>}
+
     <main className="main-content">
-      <section className="welcome-row"><div><div className="eyebrow">— THE BOARD IS YOURS</div><h1>Make your <em>next move.</em></h1><p>A place to play sharper, learn faster and enjoy every game.</p></div><div className="welcome-stat"><ShieldIcon/><span><b>Fair play first</b><small>Built for everyone</small></span></div></section>
-      <div className="play-layout">
-        <section className="board-column">
-          <div className="player-line"><div className="avatar dark-avatar">♟</div><div><b>Guest opponent</b><small>Unrated match</small></div><span className="rating">—</span><span className="turn-chip">{status}</span></div>
-          <div className="board-frame"><div className="chessboard" role="grid" aria-label="Chess board">{board.map(({square,piece})=>{const rank=Number(square[1]), file=square.charCodeAt(0)-97, light=(rank+file)%2===0, recent=lastMove?.from===square||lastMove?.to===square;return <button role="gridcell" aria-label={`${square} ${piece?piece.color==='w'?'white':'black'+' '+piece.type:'empty'}`} key={square} className={`square ${light?'light':'dark'} ${recent?'last-move':''} ${selected===square?'selected':''}`} onClick={()=>selectSquare(square)}>{piece&&<span className={`piece ${piece.color==='w'?'white-piece':'black-piece'}`}>{pieces[piece.color+piece.type]}</span>}{targets.includes(square)&&<span className={piece?'capture-ring':'move-dot'}/ >}{file===0&&<small className="rank-label">{rank}</small>}{rank===(orientation==='white'?1:8)&&<small className="file-label">{square[0]}</small>}</button>})}</div></div>
-          <div className="player-line bottom-player"><div className="avatar light-avatar">♙</div><div><b>You <small className="you-tag">YOU</small></b><small>Playing as {orientation}</small></div><span className="rating">—</span><div className="board-tools"><button onClick={()=>setOrientation(orientation==='white'?'black':'white')} title="Flip board"><ArrowLeftRight size={16}/></button><button onClick={undo} disabled={!history.length} title="Undo"><RotateCcw size={16}/></button><button onClick={reset}>New game <ChevronDown size={13}/></button></div></div>
-          <AnimatePresence>{notice&&<motion.div className="notice" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0}}>{notice}<button onClick={()=>setNotice('')}><X size={13}/></button></motion.div>}</AnimatePresence>
+      <section className="intro">
+        <div className="eyebrow">THE BOARD IS YOURS</div>
+        <h1>Think clearly.<br/><em>Move boldly.</em></h1>
+        <p>A focused chess space to play, learn and improve. No paywalls. Just chess.</p>
+      </section>
+
+      <div className="game-grid">
+        <section className="board-section" aria-label="Chess game">
+          <div className="player-card opponent">
+            <div className="player-avatar dark-avatar">♟</div>
+            <div className="player-info"><b>{mode === 'Local game' ? 'Black' : 'Guest opponent'}</b><small>{mode === 'Local game' ? 'Local player' : 'Unrated match'}</small></div>
+            <span className="player-rating">—</span>
+            <span className={game.turn() === 'b' && !game.isGameOver() ? 'turn-indicator active-turn' : 'turn-indicator'}>{game.turn() === 'b' && !game.isGameOver() ? 'YOUR TURN' : 'BLACK'}</span>
+          </div>
+
+          <div className="board-shell">
+            <div className="chessboard" role="grid" aria-label="Interactive chessboard">
+              {squares.map(({ square, rank, file, piece }) => {
+                const isLight = (rank + files.indexOf(file)) % 2 === 0
+                const isLast = lastMove?.from === square || lastMove?.to === square
+                const isTarget = targets.includes(square)
+                const label = piece ? `${piece.color === 'w' ? 'White' : 'Black'} ${piece.type === 'n' ? 'knight' : ({ p:'pawn', r:'rook', b:'bishop', q:'queen', k:'king' } as Record<string,string>)[piece.type]}` : 'empty'
+                return <button
+                  key={square}
+                  role="gridcell"
+                  aria-label={`${square}, ${label}`}
+                  aria-selected={selected === square}
+                  className={['square', isLight ? 'light' : 'dark', isLast ? 'last-move' : '', selected === square ? 'selected' : '', isTarget ? 'legal-target' : ''].filter(Boolean).join(' ')}
+                  onClick={() => selectSquare(square)}
+                >
+                  {piece && <span className={`piece ${piece.color === 'w' ? 'white-piece' : 'black-piece'}`}>{glyphs[piece.color + piece.type]}</span>}
+                  {isTarget && <span className={piece ? 'capture-ring' : 'move-dot'}/>}
+                  {file === (orientation === 'white' ? 'a' : 'h') && <small className="rank-label">{rank}</small>}
+                  {rank === (orientation === 'white' ? 1 : 8) && <small className="file-label">{file}</small>}
+                </button>
+              })}
+            </div>
+          </div>
+
+          <div className="board-controls">
+            <div className="player-card you-card">
+              <div className="player-avatar light-avatar">♙</div>
+              <div className="player-info"><b>{mode === 'Local game' ? 'White' : 'You'} <span className="you-tag">YOU</span></b><small>Playing as {orientation}</small></div>
+              <span className="player-rating">—</span>
+            </div>
+            <div className="control-actions">
+              <button className="icon-control" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')} aria-label="Flip board" title="Flip board"><ArrowLeftRight size={18}/></button>
+              <button className="icon-control" onClick={undoMove} disabled={!history.length} aria-label="Undo last move" title="Undo last move"><RotateCcw size={18}/></button>
+              <button className="new-game" onClick={resetGame}>New game <RotateCcw size={14}/></button>
+            </div>
+          </div>
+          <AnimatePresence>{notice && <motion.div className="notice" initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0}}>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notice"><X size={14}/></button></motion.div>}</AnimatePresence>
         </section>
+
         <aside className="side-column">
-          <div className="panel mode-panel"><div className="panel-heading"><div className="eyebrow">YOUR NEXT GAME</div><h2>Choose your mode</h2></div><button className="mode-select" onClick={()=>setShowModes(!showModes)}><Swords size={19}/><span><b>{mode}</b><small>Ready when you are</small></span><ChevronDown size={16}/></button><AnimatePresence>{showModes&&<motion.div className="mode-menu" initial={{opacity:0,height:0}} animate={{opacity:1,height:'auto'}} exit={{opacity:0,height:0}}>{modes.map(m=><button key={m.title} onClick={()=>{setMode(m.title);setShowModes(false);setNotice(m.title==='Two players'?'Local two-player mode selected':m.title+' selected — online play is coming next')}}><m.icon size={17}/><span><b>{m.title}</b><small>{m.desc}</small></span></button>)}</motion.div>}</AnimatePresence><button className="primary-cta" onClick={()=>setNotice(mode==='Two players'?'Local game ready — make your move':'Online matchmaking is planned for the next phase')}>Start playing <span>↗</span></button><div className="panel-foot"><span>● No paywall. Ever.</span><span>All skill levels</span></div></div>
-          <div className="panel moves-panel"><div className="moves-heading"><div className="eyebrow">THIS GAME</div><h3>Move history</h3></div><div className="moves-list">{pairs.length?pairs.map((pair,i)=><div className="move-row" key={i}><span>{i+1}.</span><b>{pair[0]}</b><b>{pair[1]}</b></div>):<div className="empty-moves"><span>♙</span><p>Your moves will appear here.</p><small>Every great game starts with one.</small></div>}</div><div className="panel-foot"><span>Standard chess</span><span>{game.isGameOver()?'Finished':'In progress'}</span></div></div>
-          <div className="tip-panel"><span>✦</span><div><b>Small steps. Stronger play.</b><p>Practice regularly and review your games to spot new ideas.</p></div></div>
+          <section className="panel mode-panel">
+            <div className="panel-kicker">START A GAME</div>
+            <h2>Choose how to play</h2>
+            <button className="mode-select" onClick={() => setModeOpen(!modeOpen)} aria-expanded={modeOpen}>
+              <span className="mode-icon"><Swords size={19}/></span>
+              <span className="mode-copy"><b>{mode}</b><small>{modes.find(item => item.name === mode)?.detail}</small></span>
+              <ChevronDown size={17}/>
+            </button>
+            <AnimatePresence>{modeOpen && <motion.div className="mode-menu" initial={{opacity:0,height:0}} animate={{opacity:1,height:'auto'}} exit={{opacity:0,height:0}}>
+              {modes.map(item => <button key={item.name} className="mode-option" onClick={() => {
+                setModeOpen(false)
+                if (item.ready) { setMode(item.name); resetGame() }
+                else setNotice(`${item.name} is not online yet. Local chess is ready to play.`)
+              }}><item.icon size={18}/><span><b>{item.name}</b><small>{item.detail}</small></span>{item.ready ? <Check size={16}/> : <span className="soon">SOON</span>}</button>)}
+            </motion.div>}</AnimatePresence>
+            <div className="mode-summary"><span className="summary-dot"/> {mode === 'Local game' ? 'Ready · no account required' : 'Feature in development'}</div>
+            <div className="panel-divider"/>
+            <div className="game-status"><span className="status-label">GAME STATUS</span><b>{gameStatus}</b><small>{game.isGameOver() ? 'Start a new game to play again.' : 'Select a piece to see every legal move.'}</small></div>
+          </section>
+
+          <section className="panel history-panel">
+            <div className="history-title"><div><div className="panel-kicker">MOVE-BY-MOVE</div><h3>Game history</h3></div><span>{history.length} plies</span></div>
+            <div className="history-list">
+              {movePairs.length ? movePairs.map(row => <div className="move-row" key={row.number}><span>{row.number}.</span><b>{row.white}</b><b>{row.black}</b></div>) : <div className="empty-history"><span>♙</span><b>Your game starts here</b><small>Moves appear here as you play.</small></div>}
+            </div>
+            <div className="history-footer"><span>STANDARD CHESS</span><span>{game.isGameOver() ? 'COMPLETED' : 'IN PROGRESS'}</span></div>
+          </section>
+          <div className="fair-play"><span>✦</span><div><b>Fair play. Always free.</b><small>One board, endless ways to improve.</small></div></div>
         </aside>
       </div>
-      <div className="bottom-strip"><div><Crown size={18}/><span><b>One board. Endless possibilities.</b><small>Play free, improve together.</small></span></div><span className="build-status"><i/>{isSupabaseConfigured?'Backend connected':'Backend setup ready'}</span></div>
     </main>
-    <footer><span>© 2026 IND Chess</span><span>Made for the love of the game.</span><button onClick={()=>setNotice('Help and support will be added soon')}>Help & support</button></footer>
-    <AnimatePresence>{showLogin&&<motion.div className="modal-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={()=>setShowLogin(false)}><motion.div className="login-modal" initial={{y:18,opacity:0}} animate={{y:0,opacity:1}} exit={{y:18,opacity:0}} onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowLogin(false)}><X size={18}/></button><div className="modal-mark">♞</div><div className="eyebrow">WELCOME TO IND CHESS</div><h2>Your game. Your progress.</h2><p>Account registration and sign-in are being built in the next phase.</p><button className="primary-cta" onClick={()=>setShowLogin(false)}>Continue as guest</button></motion.div></motion.div>}</AnimatePresence>
+    <footer><span>© 2026 IND CHESS</span><span>Built for the love of chess.</span><button onClick={() => setNotice('Support centre is coming soon.')}>Help & support</button></footer>
+
+    <AnimatePresence>{loginOpen && <motion.div className="modal-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={() => setLoginOpen(false)}><motion.section className="login-modal" initial={{y:18,opacity:0}} animate={{y:0,opacity:1}} exit={{y:18,opacity:0}} onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setLoginOpen(false)} aria-label="Close"><X size={18}/></button><div className="modal-mark">♞</div><div className="panel-kicker">IND CHESS ACCOUNT</div><h2>Your chess journey starts here.</h2><p>Account registration and cloud game saving are being built. You can play a complete local game without signing in.</p><button className="primary-action" onClick={() => setLoginOpen(false)}>Continue as guest</button></motion.section></motion.div>}</AnimatePresence>
   </div>
 }
-function ShieldIcon(){return <span className="shield-icon">✓</span>}
