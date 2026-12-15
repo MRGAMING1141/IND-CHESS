@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { AVATAR_PRESETS, COUNTRIES, type BoardThemeId, type ThemeMode, type UserPublicProfile } from '../chess/types';
+import {
+  AVATAR_PRESETS,
+  COUNTRIES,
+  type AvatarModerationStatus,
+  type BoardThemeId,
+  type ThemeMode,
+  type UserPublicProfile,
+} from '../chess/types';
 import {
   canClaimOfficialHandle,
   OFFICIAL_VERIFIED_EMAIL,
@@ -10,6 +17,7 @@ import {
 import { completeUserOnboarding, isUsernameAvailable } from '../lib/authService';
 import { VerifiedBadge } from './VerifiedBadge';
 import { AvatarPicker } from './AvatarPicker';
+import { BrandLogo } from './BrandLogo';
 
 interface OnboardingModalProps {
   user: User;
@@ -38,6 +46,8 @@ export function OnboardingModal({
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [avatar, setAvatar] = useState<string>(AVATAR_PRESETS[0].id);
+  const [avatarModerationStatus, setAvatarModerationStatus] =
+    useState<AvatarModerationStatus>('approved');
   const [country, setCountry] = useState('IN');
   const [bio, setBio] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -91,6 +101,7 @@ export function OnboardingModal({
         username,
         displayName,
         avatar,
+        avatarModerationStatus,
         country,
         bio,
         termsAccepted,
@@ -109,25 +120,30 @@ export function OnboardingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0A0F0C]/90 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#050811]/90 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Complete your IND Chess profile"
     >
       <div className="min-h-full flex items-start sm:items-center justify-center p-4 py-8">
-        <div className="w-full max-w-lg rounded-2xl border border-[#D8DFD5] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] p-5 sm:p-7 shadow-2xl">
-          <div className="flex items-center gap-2 text-xs text-[#1F5E3B] dark:text-[#B8E08A] font-medium mb-1">
-            <ShieldCheck size={15} />
-            <span>First-time player setup</span>
+        <div className="w-full max-w-lg rounded-2xl border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] p-5 sm:p-7 shadow-2xl">
+          <div className="flex items-center gap-3 mb-3">
+            <BrandLogo size="md" />
+            <div>
+              <div className="flex items-center gap-1.5 text-xs text-[#1D4ED8] dark:text-[#38BDF8] font-semibold">
+                <ShieldCheck size={14} />
+                <span>First-time player setup</span>
+              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#141518] dark:text-[#F8F8F6] flex items-center gap-2">
+                <span>Claim your IND CHESS handle</span>
+                {isOfficialAccount && <VerifiedBadge size={20} />}
+              </h2>
+            </div>
           </div>
-          <h2 className="font-display text-2xl font-semibold text-[#151E19] dark:text-[#F1F4EE] flex items-center gap-2">
-            <span>Claim your IND Chess handle</span>
-            {isOfficialAccount && <VerifiedBadge size={20} />}
-          </h2>
-          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1 mb-5">
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mb-5">
             {isOfficialAccount
               ? 'Official admin account recognized. You may claim the IND_CHESS username and receive the verified blue tick.'
-              : 'Choose your public username, display name, emblem, and country. Your email stays private.'}
+              : 'Choose your public username, display name, photo or emblem, and country. You start at 400 ELO and your email stays private.'}
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -147,14 +163,14 @@ export function OnboardingModal({
                   }}
                   maxLength={20}
                   required
-                  className="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F6F7F4] dark:bg-[#1B2520] text-base sm:text-sm text-[#141D18] dark:text-[#F2F4EE]"
+                  className="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] text-base sm:text-sm text-[#141518] dark:text-[#F4F5F7]"
                   placeholder={isOfficialAccount ? 'e.g. IND_CHESS' : 'Enter unique username'}
                 />
                 <button
                   type="button"
                   onClick={handleCheckAvailability}
                   disabled={checking}
-                  className="px-3.5 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] text-xs font-semibold hover:bg-[#EFF2EC] dark:hover:bg-[#202C25] whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] whitespace-nowrap shrink-0"
                 >
                   {checking ? 'Checking...' : 'Check'}
                 </button>
@@ -180,7 +196,7 @@ export function OnboardingModal({
                   maxLength={40}
                   required
                   placeholder="Enter display name"
-                  className="w-full px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F6F7F4] dark:bg-[#1B2520] text-base sm:text-sm text-[#141D18] dark:text-[#F2F4EE]"
+                  className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] text-base sm:text-sm text-[#141518] dark:text-[#F4F5F7]"
                 />
               </div>
 
@@ -192,7 +208,7 @@ export function OnboardingModal({
                   id="onb-country"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F6F7F4] dark:bg-[#1B2520] text-base sm:text-sm text-[#141D18] dark:text-[#F2F4EE]"
+                  className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] text-base sm:text-sm text-[#141518] dark:text-[#F4F5F7]"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -203,7 +219,12 @@ export function OnboardingModal({
               </div>
             </div>
 
-            <AvatarPicker value={avatar} onChange={setAvatar} label="Profile photo or emblem" />
+            <AvatarPicker
+              value={avatar}
+              onChange={setAvatar}
+              onModerationStatusChange={setAvatarModerationStatus}
+              label="Profile photo or emblem"
+            />
 
             <div>
               <label htmlFor="onb-bio" className="block text-xs font-semibold mb-1.5">
@@ -216,16 +237,16 @@ export function OnboardingModal({
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Favorite opening, chess club, or goal..."
-                className="w-full px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F6F7F4] dark:bg-[#1B2520] text-base sm:text-sm text-[#141D18] dark:text-[#F2F4EE] resize-none"
+                className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] text-base sm:text-sm text-[#141518] dark:text-[#F4F5F7] resize-none"
               />
             </div>
 
-            <label className="flex items-start gap-2.5 text-xs text-[#55635B] dark:text-[#9AA89F] cursor-pointer">
+            <label className="flex items-start gap-2.5 text-xs text-[#52555E] dark:text-[#9CA3AF] cursor-pointer">
               <input
                 type="checkbox"
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
-                className="mt-0.5 accent-[#1F5E3B]"
+                className="mt-0.5 accent-[#1D4ED8]"
               />
               <span>
                 I agree to IND Chess Fair Play guidelines (no engine assistance during online games, respectful chat) and terms of use.
@@ -233,7 +254,7 @@ export function OnboardingModal({
             </label>
 
             {error && (
-              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
                 {error}
               </div>
             )}
@@ -242,14 +263,14 @@ export function OnboardingModal({
               <button
                 type="button"
                 onClick={onCancelSignOut}
-                className="px-4 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] text-xs font-semibold hover:bg-[#EFF2EC] dark:hover:bg-[#202C25]"
+                className="px-4 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
               >
                 Sign out
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6] disabled:opacity-50"
               >
                 {submitting && <Loader2 size={15} className="animate-spin" />}
                 Complete setup

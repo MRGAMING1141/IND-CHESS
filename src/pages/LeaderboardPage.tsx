@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Globe, Loader2, Swords, Trophy, UserRound } from 'lucide-react';
+import type { DocumentSnapshot } from 'firebase/firestore';
+import { ChevronLeft, ChevronRight, Globe, Loader2, Swords, Trophy, UserRound } from 'lucide-react';
 import {
   cancelFriendRequest,
   fetchFriendsAndRequests,
-  fetchLeaderboard,
+  fetchLeaderboardPage,
+  LEADERBOARD_PAGE_SIZE,
   removeFriendship,
   respondFriendRequest,
   sendFriendRequest,
@@ -11,7 +13,12 @@ import {
 } from '../lib/socialService';
 import { createOnlineRoom } from '../lib/multiplayerService';
 import { calculateWinRate } from '../chess/elo';
-import { COUNTRIES, type FriendRequestDoc, type FriendshipDoc, type UserPublicProfile } from '../chess/types';
+import {
+  COUNTRIES,
+  type FriendRequestDoc,
+  type FriendshipDoc,
+  type UserPublicProfile,
+} from '../chess/types';
 import { useApp } from '../context/AppContext';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
@@ -22,6 +29,10 @@ export function LeaderboardPage() {
   const [scope, setScope] = useState<'global' | 'weekly' | 'monthly' | 'country'>('global');
   const [country, setCountry] = useState('IN');
   const [players, setPlayers] = useState<UserPublicProfile[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [cursorStack, setCursorStack] = useState<(DocumentSnapshot | null)[]>([null]);
+  const [nextCursor, setNextCursor] = useState<DocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedPlayer, setSelectedPlayer] = useState<UserPublicProfile | null>(null);
 
@@ -45,27 +56,48 @@ export function LeaderboardPage() {
     void loadSocial();
   }, [loadSocial]);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    void fetchLeaderboard(scope === 'country' ? country : 'ALL').then((list) => {
-      if (!active) return;
-      const now = Date.now();
-      const filtered = list.filter((p) => {
-        if (scope === 'weekly' || scope === 'monthly') {
-          const ts = (p.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-          const windowMs = (scope === 'weekly' ? 7 : 30) * 86400000;
-          return ts === 0 || now - ts <= windowMs;
-        }
-        return true;
+  const loadPage = useCallback(
+    async (
+      targetScope: 'global' | 'weekly' | 'monthly' | 'country',
+      targetCountry: string,
+      cursor: DocumentSnapshot | null,
+    ) => {
+      setLoading(true);
+      const res = await fetchLeaderboardPage({
+        scope: targetScope,
+        country: targetScope === 'country' ? targetCountry : 'ALL',
+        cursor,
       });
-      setPlayers(filtered);
+      setPlayers(res.players);
+      setNextCursor(res.lastCursor);
+      setHasMore(res.hasMore);
       setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [scope, country]);
+    },
+    [],
+  );
+
+  // Reset pagination whenever scope or country changes
+  useEffect(() => {
+    setPageIndex(0);
+    setCursorStack([null]);
+    void loadPage(scope, country, null);
+  }, [scope, country, loadPage]);
+
+  function handleNextPage() {
+    if (!hasMore || !nextCursor) return;
+    const nextIdx = pageIndex + 1;
+    setCursorStack((prev) => [...prev.slice(0, nextIdx), nextCursor]);
+    setPageIndex(nextIdx);
+    void loadPage(scope, country, nextCursor);
+  }
+
+  function handlePrevPage() {
+    if (pageIndex <= 0) return;
+    const prevIdx = pageIndex - 1;
+    const prevCursor = cursorStack[prevIdx] ?? null;
+    setPageIndex(prevIdx);
+    void loadPage(scope, country, prevCursor);
+  }
 
   async function handleChallenge(
     target: UserPublicProfile,
@@ -92,20 +124,22 @@ export function LeaderboardPage() {
     }
   }
 
+  const rankOffset = pageIndex * LEADERBOARD_PAGE_SIZE;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141518] dark:text-[#F4F5F7]">
             ELO Leaderboard
           </h1>
-          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
-            Rankings reflect verified completed rated games on IND Chess. Click any player to view profile, add friend, or challenge.
+          <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
+            Verified completed rated matches. Weekly &amp; Monthly reset automatically by UTC timestamp.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex p-1 rounded-lg bg-[#EAEFE8] dark:bg-[#151D19] border border-[#DCE3DA] dark:border-[#28352E]">
+          <div className="flex p-1 rounded-lg bg-[#EAEAE6] dark:bg-[#171717] border border-[#E5E5E2] dark:border-[#242424]">
             {(
               [
                 { id: 'global', label: 'Global' },
@@ -120,8 +154,8 @@ export function LeaderboardPage() {
                 onClick={() => setScope(tab.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   scope === tab.id
-                    ? 'bg-white dark:bg-[#223026] text-[#141D18] dark:text-[#B8E08A]'
-                    : 'text-[#55635B] dark:text-[#9AA89F]'
+                    ? 'bg-white dark:bg-[#242424] text-[#141518] dark:text-white'
+                    : 'text-[#52555E] dark:text-[#9CA3AF]'
                 }`}
               >
                 {tab.label}
@@ -134,7 +168,7 @@ export function LeaderboardPage() {
               aria-label="Filter by country"
               value={country}
               onChange={(e) => setCountry(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] text-xs font-semibold"
+              className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-white dark:bg-[#171717] text-xs font-semibold"
             >
               {COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -146,115 +180,151 @@ export function LeaderboardPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] overflow-hidden">
+      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] overflow-hidden">
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-2 text-sm text-[#55635B] dark:text-[#9AA89F]">
+          <div className="py-12 flex flex-col items-center justify-center gap-2 text-sm text-[#52555E] dark:text-[#9CA3AF]">
             <Loader2 size={22} className="animate-spin" />
             <span>Loading rankings...</span>
           </div>
         ) : players.length === 0 ? (
-          <div className="py-16 px-6 text-center space-y-3">
-            <Trophy size={32} className="mx-auto text-[#1F5E3B] dark:text-[#B8E08A]" />
+          <div className="py-12 px-6 text-center space-y-3">
+            <Trophy size={30} className="mx-auto text-[#E8B400]" />
             <h2 className="text-lg font-semibold">No ranked players in this view yet</h2>
-            <p className="text-xs text-[#55635B] dark:text-[#9AA89F] max-w-sm mx-auto">
-              Sign in with Google and complete rated online matches to appear on the IND Chess leaderboard.
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] max-w-sm mx-auto">
+              Complete rated online matches to appear on the IND Chess leaderboard.
             </p>
             <button
               type="button"
               onClick={() => setPage('Play')}
-              className="px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+              className="px-4 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold hover:opacity-90"
             >
               Play an online match
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E7ECE5] dark:border-[#24312A] text-[11px] font-semibold text-[#55635B] dark:text-[#9AA89F]">
-                  <th className="py-3 px-4">Rank</th>
-                  <th className="py-3 px-4">Player</th>
-                  <th className="py-3 px-4">Country</th>
-                  <th className="py-3 px-4 text-right">Rating</th>
-                  <th className="py-3 px-4 text-right">Peak</th>
-                  <th className="py-3 px-4 text-right">Games</th>
-                  <th className="py-3 px-4 text-right">Win Rate</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EFF2EC] dark:divide-[#202B25] text-sm">
-                {players.map((p, i) => {
-                  const isMe = profile?.uid === p.uid;
-                  return (
-                    <tr
-                      key={p.uid}
-                      className={isMe ? 'bg-[#EFF5EE]/70 dark:bg-[#1E2E23]/70' : 'hover:bg-[#F7F8F5] dark:hover:bg-[#1A241F]'}
-                    >
-                      <td className="py-3 px-4 font-mono-num font-semibold text-[#55635B] dark:text-[#9AA89F]">
-                        #{i + 1}
-                      </td>
-                      <td className="py-3 px-4">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPlayer(p)}
-                          className="flex items-center gap-2.5 text-left group"
-                        >
-                          <AvatarDisplay
-                            avatar={p.avatar}
-                            alt={p.displayName}
-                            sizeClass="w-8 h-8"
-                            textClass="text-sm"
-                            roundedClass="rounded-lg"
-                          />
-                          <div>
-                            <div className="font-semibold text-[#141D18] dark:text-[#F2F4EE] flex items-center gap-1.5 group-hover:text-[#1F5E3B] dark:group-hover:text-[#B8E08A]">
-                              <span>@{p.username}</span>
-                              {p.verified && <VerifiedBadge size={15} />}
-                              {isMe && <span className="text-xs text-[#1F5E3B] dark:text-[#B8E08A]">(You)</span>}
-                            </div>
-                            <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{p.displayName}</div>
-                          </div>
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 font-mono-num text-xs text-[#55635B] dark:text-[#9AA89F]">
-                        <span className="inline-flex items-center gap-1">
-                          <Globe size={12} /> {p.country}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono-num font-semibold">{p.rating}</td>
-                      <td className="py-3 px-4 text-right font-mono-num text-[#55635B] dark:text-[#9AA89F]">
-                        {p.highestRating}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono-num">{p.gamesPlayed}</td>
-                      <td className="py-3 px-4 text-right font-mono-num">
-                        {calculateWinRate(p.wins, p.losses, p.draws)}%
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+          <>
+            <div className="max-h-[calc(100vh-270px)] overflow-y-auto overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="sticky top-0 bg-white dark:bg-[#161616] z-10">
+                  <tr className="border-b border-[#E5E5E2] dark:border-[#242424] text-[11px] font-semibold text-[#52555E] dark:text-[#9CA3AF]">
+                    <th className="py-2.5 px-3">Rank</th>
+                    <th className="py-2.5 px-3">Player</th>
+                    <th className="hidden sm:table-cell py-2.5 px-3">Country</th>
+                    <th className="py-2.5 px-3 text-right">Rating</th>
+                    <th className="hidden md:table-cell py-2.5 px-3 text-right">Peak</th>
+                    <th className="hidden md:table-cell py-2.5 px-3 text-right">Games</th>
+                    <th className="hidden sm:table-cell py-2.5 px-3 text-right">Win %</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#ECECE8] dark:divide-[#202020] text-xs sm:text-sm">
+                  {players.map((p, i) => {
+                    const isMe = profile?.uid === p.uid;
+                    return (
+                      <tr
+                        key={p.uid}
+                        className={
+                          isMe
+                            ? 'bg-[#F5F5F0] dark:bg-[#1E1D16]'
+                            : 'hover:bg-[#F8F8F6] dark:hover:bg-[#1B1B1B]'
+                        }
+                      >
+                        <td className="py-2 px-3 font-mono-num font-semibold text-[#52555E] dark:text-[#9CA3AF]">
+                          #{rankOffset + i + 1}
+                        </td>
+                        <td className="py-2 px-3 min-w-0">
                           <button
                             type="button"
                             onClick={() => setSelectedPlayer(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                            className="flex items-center gap-2 text-left group min-w-0"
                           >
-                            <UserRound size={12} /> Profile
+                            <AvatarDisplay
+                              avatar={p.avatar}
+                              alt={p.displayName}
+                              sizeClass="w-7 h-7"
+                              textClass="text-xs"
+                              roundedClass="rounded-lg"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1 group-hover:underline truncate">
+                                <span className="truncate">@{p.username}</span>
+                                {p.verified && <VerifiedBadge size={14} />}
+                                {isMe && <span className="text-[11px] text-[#E8B400]">(You)</span>}
+                              </div>
+                            </div>
                           </button>
-                          {!isMe && profile && (
+                        </td>
+                        <td className="hidden sm:table-cell py-2 px-3 font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                          <span className="inline-flex items-center gap-1">
+                            <Globe size={11} /> {p.country}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono-num font-bold text-[#B38700] dark:text-[#E8B400]">
+                          {p.rating}
+                        </td>
+                        <td className="hidden md:table-cell py-2 px-3 text-right font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+                          {p.highestRating}
+                        </td>
+                        <td className="hidden md:table-cell py-2 px-3 text-right font-mono-num">{p.gamesPlayed}</td>
+                        <td className="hidden sm:table-cell py-2 px-3 text-right font-mono-num">
+                          {calculateWinRate(p.wins, p.losses, p.draws)}%
+                        </td>
+                        <td className="py-2 px-3 text-right">
+                          <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => void handleChallenge(p, { timeControl: '5+0', rated: true })}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                              onClick={() => setSelectedPlayer(p)}
+                              aria-label={`View ${p.username} profile`}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-[11px] font-semibold hover:border-[#9CA3AF]"
                             >
-                              <Swords size={12} /> Play
+                              <UserRound size={11} />
+                              <span className="hidden sm:inline">Profile</span>
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {!isMe && profile && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleChallenge(p, { timeControl: '5+0', rated: true })
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-[11px] font-bold"
+                              >
+                                <Swords size={11} /> Play
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 20-per-page Cursor Pagination Controls */}
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#E5E5E2] dark:border-[#242424] text-xs">
+              <span className="font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+                Page {pageIndex + 1} · {players.length}/{LEADERBOARD_PAGE_SIZE}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pageIndex === 0 || loading}
+                  onClick={handlePrevPage}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] font-semibold disabled:opacity-40"
+                >
+                  <ChevronLeft size={14} /> Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasMore || loading}
+                  onClick={handleNextPage}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] font-semibold disabled:opacity-40"
+                >
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -262,7 +332,9 @@ export function LeaderboardPage() {
         <PlayerProfileModal
           player={selectedPlayer}
           currentUid={profile?.uid}
-          friendship={friends.find((f) => f.uidA === selectedPlayer.uid || f.uidB === selectedPlayer.uid)}
+          friendship={friends.find(
+            (f) => f.uidA === selectedPlayer.uid || f.uidB === selectedPlayer.uid,
+          )}
           incomingReq={incoming.find((r) => r.fromUid === selectedPlayer.uid)}
           outgoingReq={outgoing.find((r) => r.toUid === selectedPlayer.uid)}
           onClose={() => setSelectedPlayer(null)}

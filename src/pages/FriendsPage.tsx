@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Loader2,
+  QrCode,
   Search,
   Swords,
   UserMinus,
@@ -26,12 +27,21 @@ import { createOnlineRoom } from '../lib/multiplayerService';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { QrCodeCard } from '../components/QrCodeCard';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
 const QUICK_CHALLENGE_CONTROLS = ['1+0', '3+0', '5+0', '10+0', '15+10'] as const;
 
 export function FriendsPage() {
-  const { profile, handleGoogleLogin, notify, setActiveOnlineGameId, setPage } = useApp();
+  const {
+    profile,
+    handleGoogleLogin,
+    notify,
+    setActiveOnlineGameId,
+    setPage,
+    pendingFriendUsername,
+    setPendingFriendUsername,
+  } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState<UserPublicProfile[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -44,6 +54,12 @@ export function FriendsPage() {
   const [loading, setLoading] = useState(false);
   const [defaultChallengeTc, setDefaultChallengeTc] = useState<string>('5+0');
   const [selectedPlayer, setSelectedPlayer] = useState<UserPublicProfile | null>(null);
+  const [creatingQrChallenge, setCreatingQrChallenge] = useState(false);
+  const [qrChallengeRoom, setQrChallengeRoom] = useState<{
+    gameId: string;
+    roomCode: string;
+    tc: string;
+  } | null>(null);
 
   const loadSocial = useCallback(async () => {
     setLoading(true);
@@ -66,6 +82,45 @@ export function FriendsPage() {
   useEffect(() => {
     void loadSocial();
   }, [loadSocial]);
+
+  // Auto-lookup player when arriving via ?addFriend=USERNAME QR deep link
+  useEffect(() => {
+    if (!pendingFriendUsername) return;
+    const handle = pendingFriendUsername;
+    setPendingFriendUsername(null);
+    setSearchTerm(handle);
+    setSearching(true);
+    setHasSearched(true);
+    searchPlayerByUsername(handle)
+      .then((found) => {
+        setResults(found.filter((p) => p.uid !== profile?.uid));
+      })
+      .finally(() => setSearching(false));
+  }, [pendingFriendUsername, setPendingFriendUsername, profile?.uid]);
+
+  async function handleGenerate1v1Qr() {
+    if (!profile) {
+      notify('Sign in with Google to generate a 1v1 challenge QR.', 'info');
+      await handleGoogleLogin();
+      return;
+    }
+    setCreatingQrChallenge(true);
+    try {
+      const { gameId, roomCode } = await createOnlineRoom(profile, {
+        mode: 'friend',
+        colorChoice: 'random',
+        timeControl: defaultChallengeTc,
+        rated: false,
+        visibility: 'private',
+      });
+      setQrChallengeRoom({ gameId, roomCode, tc: defaultChallengeTc });
+      notify(`Created 1v1 QR room ${roomCode}!`, 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to create 1v1 challenge room.', 'error');
+    } finally {
+      setCreatingQrChallenge(false);
+    }
+  }
 
   function getRelationship(targetUid: string) {
     const friendship = friends.find((f) => f.uidA === targetUid || f.uidB === targetUid);
@@ -200,14 +255,14 @@ export function FriendsPage() {
             roundedClass="rounded-xl"
           />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-[#141D18] dark:text-[#F2F4EE] group-hover:text-[#1F5E3B] dark:group-hover:text-[#B8E08A]">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
               <span className="truncate">{u.displayName}</span>
               {u.verified && <VerifiedBadge size={15} />}
-              <span className="font-mono-num text-xs font-normal text-[#55635B] dark:text-[#9AA89F]">
+              <span className="font-mono-num text-xs font-normal text-[#52555E] dark:text-[#9CA3AF]">
                 @{u.username}
               </span>
             </div>
-            <div className="text-xs text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+            <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
               {u.rating} ELO · {u.country} · {u.isOnline ? 'Online' : 'Offline'}
             </div>
           </div>
@@ -217,7 +272,7 @@ export function FriendsPage() {
           <button
             type="button"
             onClick={() => setSelectedPlayer(u)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400]"
           >
             <UserRound size={13} /> Profile
           </button>
@@ -232,7 +287,7 @@ export function FriendsPage() {
                 <button
                   type="button"
                   onClick={() => void handleRespond(incomingReq, true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
                 >
                   <Check size={13} /> Accept
                 </button>
@@ -240,7 +295,7 @@ export function FriendsPage() {
                 <button
                   type="button"
                   onClick={() => void handleCancelOutgoing(outgoingReq)}
-                  className="px-2.5 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]"
+                  className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]"
                 >
                   Sent · Cancel
                 </button>
@@ -248,7 +303,7 @@ export function FriendsPage() {
                 <button
                   type="button"
                   onClick={() => void handleAddFriend(u)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold hover:bg-[#EFF4EE] dark:hover:bg-[#1E2B23]"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/10"
                 >
                   <UserPlus size={13} /> Add friend
                 </button>
@@ -257,7 +312,7 @@ export function FriendsPage() {
               <button
                 type="button"
                 onClick={() => void handleChallengePlayer(u)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
               >
                 <Swords size={13} /> Challenge
               </button>
@@ -272,23 +327,23 @@ export function FriendsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
             Friends &amp; Challenges
           </h1>
-          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
             Search any IND Chess player, inspect their profile, connect as friends, and send instant match challenges.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start">
-          <span className="text-xs text-[#55635B] dark:text-[#9AA89F] whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <span className="text-xs text-[#52555E] dark:text-[#9CA3AF] whitespace-nowrap">
             Quick challenge:
           </span>
           <select
             aria-label="Default challenge time control"
             value={defaultChallengeTc}
             onChange={(e) => setDefaultChallengeTc(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-white dark:bg-[#151D19] font-mono-num text-xs font-semibold"
+            className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] bg-white dark:bg-[#161616] font-mono-num text-xs font-semibold"
           >
             {QUICK_CHALLENGE_CONTROLS.map((tc) => (
               <option key={tc} value={tc}>
@@ -296,29 +351,76 @@ export function FriendsPage() {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            disabled={creatingQrChallenge}
+            onClick={() => void handleGenerate1v1Qr()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap"
+          >
+            <QrCode size={14} />
+            {creatingQrChallenge ? 'Creating...' : '1v1 QR Challenge'}
+          </button>
         </div>
       </div>
+
+      {/* My Friend QR & Instant 1v1 QR Room */}
+      {(profile || qrChallengeRoom) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {profile && (
+            <QrCodeCard
+              title="Share Friend QR"
+              subtitle="Ask your friend to scan this QR code or open the link to connect."
+              value={`${window.location.origin}${window.location.pathname}?addFriend=${encodeURIComponent(profile.username)}`}
+              badgeText={`@${profile.username}`}
+              compact
+              onCopied={() => notify('Copied your friend add link!', 'success')}
+            />
+          )}
+          {qrChallengeRoom && (
+            <div className="space-y-2">
+              <QrCodeCard
+                title={`1v1 Custom Challenge (${qrChallengeRoom.tc})`}
+                subtitle="Scan with a second phone or share the link to launch the 1v1 match immediately."
+                value={`${window.location.origin}${window.location.pathname}?join=${qrChallengeRoom.roomCode}`}
+                badgeText={`Code ${qrChallengeRoom.roomCode}`}
+                compact
+                onCopied={() => notify('Copied 1v1 match invite link!', 'success')}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveOnlineGameId(qrChallengeRoom.gameId);
+                  setPage('Play');
+                }}
+                className="w-full py-2.5 rounded-xl bg-[#779952] hover:bg-[#6A8A47] text-white text-xs font-bold"
+              >
+                Enter 1v1 Match Room ({qrChallengeRoom.roomCode})
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Player Search Bar (works for guests too so anyone can search & view profiles) */}
       <form
         onSubmit={handleSearch}
-        className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 flex gap-2"
+        className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 flex gap-2"
       >
         <div className="relative flex-1">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#55635B] dark:text-[#9AA89F]" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#52555E] dark:text-[#9CA3AF]" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by username or name (e.g. IND_CHESS)..."
             aria-label="Search player username or name"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-base sm:text-sm"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-base sm:text-sm"
           />
         </div>
         <button
           type="submit"
           disabled={searching}
-          className="px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold whitespace-nowrap shrink-0"
+          className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap shrink-0"
         >
           {searching ? 'Searching...' : 'Search'}
         </button>
@@ -326,9 +428,9 @@ export function FriendsPage() {
 
       {/* Search Results */}
       {hasSearched && (
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 space-y-2">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+            <h2 className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
               Search results ({results.length})
             </h2>
             <button
@@ -338,17 +440,17 @@ export function FriendsPage() {
                 setResults([]);
                 setSearchTerm('');
               }}
-              className="text-xs text-[#55635B] dark:text-[#9AA89F] hover:underline"
+              className="text-xs text-[#52555E] dark:text-[#9CA3AF] hover:underline"
             >
               Clear
             </button>
           </div>
           {results.length === 0 ? (
-            <p className="text-xs text-[#55635B] dark:text-[#9AA89F] py-3">
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-3">
               No active players matched “{searchTerm}”.
             </p>
           ) : (
-            <ul className="divide-y divide-[#EFF2EC] dark:divide-[#222E27]">
+            <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
               {results.map((u) => renderPlayerRow(u))}
             </ul>
           )}
@@ -356,20 +458,20 @@ export function FriendsPage() {
       )}
 
       {!profile && (
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Users size={24} className="text-[#1F5E3B] dark:text-[#B8E08A] shrink-0" />
+            <Users size={24} className="text-[#E8B400] shrink-0" />
             <div>
               <h2 className="text-base font-semibold">Sign in to add friends and send challenges</h2>
-              <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
-                You can browse profiles below, or sign in with Google to send friend requests and live match invites.
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                You can browse profiles below, or sign in with Google to generate QR codes, send friend requests, and create 1v1 match invites.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => void handleGoogleLogin()}
-            className="px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold whitespace-nowrap shrink-0 self-start sm:self-center"
+            className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap shrink-0 self-start sm:self-center"
           >
             Continue with Google
           </button>
@@ -379,17 +481,17 @@ export function FriendsPage() {
       {profile && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Friends List */}
-          <section className="lg:col-span-7 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5">
+          <section className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold">Your Friends ({friends.length})</h2>
-              {loading && <Loader2 size={16} className="animate-spin text-[#55635B]" />}
+              {loading && <Loader2 size={16} className="animate-spin text-[#52555E]" />}
             </div>
             {friends.length === 0 ? (
-              <p className="text-xs text-[#55635B] dark:text-[#9AA89F] py-6">
-                No friends connected yet. Search by username above or pick a player from Discover Players below.
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-6">
+                No friends connected yet. Share your Friend QR code or search by username above.
               </p>
             ) : (
-              <ul className="divide-y divide-[#EFF2EC] dark:divide-[#222E27]">
+              <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
                 {friends.map((f) => {
                   const peerUid = f.uidA === profile.uid ? f.uidB : f.uidA;
                   const peerName = f.uidA === profile.uid ? f.usernameB : f.usernameA;
@@ -410,15 +512,15 @@ export function FriendsPage() {
                         />
                         <div className="min-w-0">
                           <div className="text-sm font-semibold flex items-center gap-1.5">
-                            <span className="truncate group-hover:text-[#1F5E3B] dark:group-hover:text-[#B8E08A]">
+                            <span className="truncate group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
                               {peer?.displayName || peerName}
                             </span>
                             {peer?.verified && <VerifiedBadge size={15} />}
-                            <span className="font-mono-num text-xs font-normal text-[#55635B] dark:text-[#9AA89F]">
+                            <span className="font-mono-num text-xs font-normal text-[#52555E] dark:text-[#9CA3AF]">
                               @{peerName}
                             </span>
                           </div>
-                          <div className="text-xs text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+                          <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
                             {peer ? `${peer.rating} ELO · ${peer.country} · ${peer.isOnline ? 'Online' : 'Offline'}` : 'IND Chess player'}
                           </div>
                         </div>
@@ -427,7 +529,7 @@ export function FriendsPage() {
                         <button
                           type="button"
                           onClick={() => void openProfileByUid(peerUid, peer)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
                         >
                           <UserRound size={13} /> Profile
                         </button>
@@ -440,7 +542,7 @@ export function FriendsPage() {
                               allowChallenges: peer?.allowChallenges,
                             })
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
                         >
                           <Swords size={13} />
                           Challenge
@@ -449,7 +551,7 @@ export function FriendsPage() {
                           type="button"
                           aria-label={`Remove ${peerName}`}
                           onClick={() => void handleRemoveFriend(f)}
-                          className="p-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-[#55635B] hover:text-red-500"
+                          className="p-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-[#52555E] hover:text-red-500"
                         >
                           <UserMinus size={14} />
                         </button>
@@ -462,13 +564,13 @@ export function FriendsPage() {
           </section>
 
           {/* Pending Requests */}
-          <section className="lg:col-span-5 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-4">
+          <section className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4">
             <div>
               <h2 className="text-base font-semibold mb-2">Incoming Requests ({incoming.length})</h2>
               {incoming.length === 0 ? (
-                <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">No pending incoming requests.</p>
+                <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">No pending incoming requests.</p>
               ) : (
-                <ul className="divide-y divide-[#EFF2EC] dark:divide-[#222E27]">
+                <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
                   {incoming.map((req) => (
                     <li key={req.id} className="py-2.5 flex items-center justify-between gap-2">
                       <button
@@ -483,7 +585,7 @@ export function FriendsPage() {
                           type="button"
                           onClick={() => void handleRespond(req, true)}
                           aria-label={`Accept ${req.fromUsername}`}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold inline-flex items-center gap-1"
                         >
                           <Check size={13} /> Accept
                         </button>
@@ -491,7 +593,7 @@ export function FriendsPage() {
                           type="button"
                           onClick={() => void handleRespond(req, false)}
                           aria-label={`Reject ${req.fromUsername}`}
-                          className="p-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138]"
+                          className="p-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C]"
                         >
                           <X size={14} />
                         </button>
@@ -502,18 +604,18 @@ export function FriendsPage() {
               )}
             </div>
 
-            <div className="pt-3 border-t border-[#E7ECE5] dark:border-[#24312A]">
+            <div className="pt-3 border-t border-[#ECECE8] dark:border-[#242424]">
               <h3 className="text-sm font-semibold mb-2">Outgoing ({outgoing.length})</h3>
               {outgoing.length === 0 ? (
-                <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">No outgoing friend requests.</p>
+                <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">No outgoing friend requests.</p>
               ) : (
-                <ul className="divide-y divide-[#EFF2EC] dark:divide-[#222E27]">
+                <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
                   {outgoing.map((req) => (
                     <li key={req.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() => void openProfileByUid(req.toUid)}
-                        className="text-[#55635B] dark:text-[#9AA89F] hover:underline"
+                        className="text-[#52555E] dark:text-[#9CA3AF] hover:underline"
                       >
                         Waiting for @{req.toUsername}
                       </button>
@@ -534,18 +636,18 @@ export function FriendsPage() {
       )}
 
       {/* Discover Players */}
-      <section className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5">
+      <section className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-base font-semibold">Discover IND Chess Players</h2>
-            <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
               Click any player to inspect their profile, add them as a friend, or challenge them to a match.
             </p>
           </div>
-          {loading && <Loader2 size={16} className="animate-spin text-[#55635B]" />}
+          {loading && <Loader2 size={16} className="animate-spin text-[#52555E]" />}
         </div>
         {discoverPlayers.length === 0 ? (
-          <p className="text-xs text-[#55635B] dark:text-[#9AA89F] py-4">
+          <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-4">
             No other active accounts found yet. Share IND Chess with friends to start connecting.
           </p>
         ) : (

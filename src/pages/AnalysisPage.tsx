@@ -19,7 +19,7 @@ import type { AnalyzedMove, MoveClassification } from '../chess/types';
 
 const CLASS_STYLE: Record<MoveClassification, { label: string; color: string }> = {
   best: { label: 'Best', color: 'text-emerald-600 dark:text-emerald-400' },
-  good: { label: 'Good', color: 'text-[#55635B] dark:text-[#9AA89F]' },
+  good: { label: 'Good', color: 'text-[#52555E] dark:text-[#9CA3AF]' },
   inaccuracy: { label: 'Inaccuracy', color: 'text-amber-600 dark:text-amber-400' },
   mistake: { label: 'Mistake', color: 'text-orange-600 dark:text-orange-400' },
   blunder: { label: 'Blunder', color: 'text-red-600 dark:text-red-400' },
@@ -115,10 +115,10 @@ export function AnalysisPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
             Game Analysis
           </h1>
-          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
             Step through moves, import or export PGNs, and run off-thread engine evaluations to spot mistakes and blunders.
           </p>
         </div>
@@ -126,7 +126,7 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={handleExportPgn}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-white dark:bg-[#151D19] text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold"
           >
             <Download size={14} />
             Export PGN
@@ -135,7 +135,7 @@ export function AnalysisPage() {
             type="button"
             onClick={() => void handleRunEngineAnalysis()}
             disabled={analyzing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
           >
             {analyzing ? <Loader2 size={14} className="animate-spin" /> : <Cpu size={14} />}
             {analyzing ? 'Analyzing...' : 'Run engine analysis'}
@@ -151,6 +151,9 @@ export function AnalysisPage() {
               <ChessBoard
                 fen={currentPos.fen}
                 boardTheme={prefs.boardTheme}
+                pieceStyle={prefs.pieceStyle}
+                animationStyle={prefs.pieceAnimation}
+                animationPack={prefs.animationPack}
                 showCoordinates={prefs.showCoordinates}
                 interactive={false}
                 lastMove={
@@ -172,14 +175,14 @@ export function AnalysisPage() {
           </div>
 
           {/* Replay Navigation Bar */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] px-3 py-2">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 aria-label="First move"
                 onClick={() => setPlyIndex(0)}
                 disabled={safePly === 0}
-                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+                className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronFirst size={17} />
               </button>
@@ -188,7 +191,7 @@ export function AnalysisPage() {
                 aria-label="Previous move"
                 onClick={() => setPlyIndex((p) => Math.max(0, p - 1))}
                 disabled={safePly === 0}
-                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+                className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronLeft size={17} />
               </button>
@@ -197,7 +200,7 @@ export function AnalysisPage() {
                 aria-label="Next move"
                 onClick={() => setPlyIndex((p) => Math.min(positions.length - 1, p + 1))}
                 disabled={safePly >= positions.length - 1}
-                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+                className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronRight size={17} />
               </button>
@@ -206,12 +209,12 @@ export function AnalysisPage() {
                 aria-label="Last move"
                 onClick={() => setPlyIndex(positions.length - 1)}
                 disabled={safePly >= positions.length - 1}
-                className="p-2 rounded-lg hover:bg-[#F6F7F4] dark:hover:bg-[#1E2922] disabled:opacity-35"
+                className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronLast size={17} />
               </button>
             </div>
-            <span className="font-mono-num text-xs text-[#55635B] dark:text-[#9AA89F]">
+            <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
               Move {safePly} / {positions.length - 1} · {currentPos.san}
             </span>
           </div>
@@ -220,39 +223,39 @@ export function AnalysisPage() {
         <aside className="lg:col-span-5 space-y-4">
           {/* Engine Report Summary */}
           {report && counts && (
-            <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 space-y-3">
-              <div className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+            <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-3">
+              <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
                 Engine evaluation summary (automated heuristic search)
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-lg bg-[#F7F8F5] dark:bg-[#1A241F]">
-                  <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">White Accuracy</div>
+                <div className="p-3 rounded-lg bg-[#F8F8F6] dark:bg-[#1A241F]">
+                  <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">White Accuracy</div>
                   <div className="font-mono-num text-xl font-semibold">{report.whiteAccuracy}%</div>
                 </div>
-                <div className="p-3 rounded-lg bg-[#F7F8F5] dark:bg-[#1A241F]">
-                  <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Black Accuracy</div>
+                <div className="p-3 rounded-lg bg-[#F8F8F6] dark:bg-[#1A241F]">
+                  <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Black Accuracy</div>
                   <div className="font-mono-num text-xl font-semibold">{report.blackAccuracy}%</div>
                 </div>
               </div>
-              <div className="flex items-center gap-4 text-xs font-mono-num text-[#55635B] dark:text-[#9AA89F]">
+              <div className="flex items-center gap-4 text-xs font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
                 <span>Inaccuracies: {counts.inaccuracies}</span>
                 <span>Mistakes: {counts.mistakes}</span>
                 <span>Blunders: {counts.blunders}</span>
               </div>
               {currentAnalysis && (
-                <div className="pt-2 border-t border-[#E7ECE5] dark:border-[#24312A] text-xs space-y-1">
+                <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#22252E] text-xs space-y-1">
                   <div>
                     <span className="font-semibold">{currentAnalysis.moveNumber}. {currentAnalysis.san}</span>
                     <span className="mx-1.5">·</span>
                     <span className={`font-semibold ${CLASS_STYLE[currentAnalysis.classification].color}`}>
                       {CLASS_STYLE[currentAnalysis.classification].label}
                     </span>
-                    <span className="text-[#55635B] dark:text-[#9AA89F] ml-1.5 font-mono-num">
+                    <span className="text-[#52555E] dark:text-[#9CA3AF] ml-1.5 font-mono-num">
                       ({currentAnalysis.cpLoss} cp loss)
                     </span>
                   </div>
-                  <div className="text-[#55635B] dark:text-[#9AA89F]">
-                    Engine top line suggestion: <strong className="font-mono-num text-[#141D18] dark:text-[#F2F4EE]">{currentAnalysis.bestMoveSan}</strong>
+                  <div className="text-[#52555E] dark:text-[#9CA3AF]">
+                    Engine top line suggestion: <strong className="font-mono-num text-[#141518] dark:text-[#F4F5F7]">{currentAnalysis.bestMoveSan}</strong>
                   </div>
                 </div>
               )}
@@ -260,7 +263,7 @@ export function AnalysisPage() {
           )}
 
           {/* Clickable Move List */}
-          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4">
             <h2 className="text-sm font-semibold mb-2">Move Timeline</h2>
             <div className="max-h-52 overflow-y-auto flex flex-wrap gap-1.5">
               {positions.slice(1).map((pos, idx) => {
@@ -274,8 +277,8 @@ export function AnalysisPage() {
                     onClick={() => setPlyIndex(ply)}
                     className={`px-2 py-1 rounded-md font-mono-num text-xs transition-colors ${
                       isSelected
-                        ? 'bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] font-semibold'
-                        : 'bg-[#F7F8F5] dark:bg-[#1B2520] hover:bg-[#EAEFE8] dark:hover:bg-[#24312A]'
+                        ? 'bg-[#E8B400] text-[#0F0F0F] font-bold'
+                        : 'bg-[#F8F8F6] dark:bg-[#1E1E1E] hover:bg-[#EAEFE8] dark:hover:bg-[#262626]'
                     }`}
                   >
                     {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}
@@ -290,7 +293,7 @@ export function AnalysisPage() {
           {/* PGN Importer */}
           <form
             onSubmit={handleImportPgn}
-            className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 space-y-2.5"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-2.5"
           >
             <label htmlFor="pgn-import" className="block text-sm font-semibold">
               Import PGN
@@ -301,12 +304,12 @@ export function AnalysisPage() {
               value={pgnDraft}
               onChange={(e) => setPgnDraft(e.target.value)}
               placeholder="Paste standard PGN move notation..."
-              className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-xs font-mono-num resize-none"
+              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2E3C34] bg-[#F8F8F6] dark:bg-[#1B2520] text-xs font-mono-num resize-none"
             />
             {pgnError && <p className="text-xs text-red-600 dark:text-red-400">{pgnError}</p>}
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
             >
               <Upload size={14} />
               Load & validate PGN

@@ -1,19 +1,26 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { BookOpen, CheckCircle2, ChevronRight, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ChevronRight, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
-import { CHESS_LESSONS } from '../chess/lessons';
+import { loadCachedLessons } from '../lib/localStore';
 import { chessSound } from '../chess/sound';
 import type { ChessLesson } from '../chess/types';
 
 export function LearnPage() {
   const { prefs, completedLessons, completeLesson, notify } = useApp();
-  const [selectedLesson, setSelectedLesson] = useState<ChessLesson>(CHESS_LESSONS[0]);
-  const [chess, setChess] = useState(() => new Chess(CHESS_LESSONS[0].fen));
+  const lessons = useMemo(() => loadCachedLessons(), []);
+
+  const nextRecommended = useMemo(
+    () => lessons.find((l) => !completedLessons.includes(l.id)) ?? lessons[0],
+    [lessons, completedLessons],
+  );
+
+  const [selectedLesson, setSelectedLesson] = useState<ChessLesson>(() => nextRecommended);
+  const [chess, setChess] = useState(() => new Chess(selectedLesson.fen));
   const [feedback, setFeedback] = useState<{ tone: 'idle' | 'success' | 'retry'; text: string }>({
     tone: 'idle',
-    text: CHESS_LESSONS[0].prompt,
+    text: selectedLesson.prompt,
   });
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
 
@@ -47,134 +54,160 @@ export function LearnPage() {
   }
 
   function nextLesson() {
-    const idx = CHESS_LESSONS.findIndex((l) => l.id === selectedLesson.id);
-    openLesson(CHESS_LESSONS[(idx + 1) % CHESS_LESSONS.length]);
+    const idx = lessons.findIndex((l) => l.id === selectedLesson.id);
+    openLesson(lessons[(idx + 1) % lessons.length]);
   }
 
+  const progressPct = Math.round((completedLessons.length / lessons.length) * 100);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#1F1F1F] pb-5">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
-            Chess Academy
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
+            Beginner Chess Academy
           </h1>
-          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
-            Structured fundamentals, opening principles, tactical motifs, checkmates, and endgames with interactive exercises.
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+            Interactive curriculum sorted from Lesson 01 (Basics) to Lesson 09 (Endgames).
           </p>
         </div>
-        <span className="font-mono-num text-xs text-[#55635B] dark:text-[#9AA89F]">
-          {completedLessons.length} of {CHESS_LESSONS.length} lessons completed
-        </span>
+        <div className="text-right">
+          <span className="font-mono-num text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] block">
+            {completedLessons.length} / {lessons.length} completed
+          </span>
+          <div className="w-40 h-1.5 rounded-full bg-[#E5E5E2] dark:bg-[#242424] mt-1.5 overflow-hidden">
+            <div
+              className="h-full bg-[#779952] transition-all"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Curriculum List */}
-        <aside className="lg:col-span-4 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-3 space-y-1">
-          {CHESS_LESSONS.map((lesson) => {
-            const done = completedLessons.includes(lesson.id);
-            const active = selectedLesson.id === lesson.id;
-            return (
-              <button
-                key={lesson.id}
-                type="button"
-                onClick={() => openLesson(lesson)}
-                className={`w-full p-3 rounded-lg text-left flex items-center justify-between gap-2 transition-colors ${
-                  active
-                    ? 'bg-[#EFF5EE] dark:bg-[#202F24] text-[#141D18] dark:text-[#F2F4EE]'
-                    : 'hover:bg-[#F7F8F5] dark:hover:bg-[#1A241F]'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-[11px] font-mono-num text-[#55635B] dark:text-[#9AA89F]">
-                    {lesson.number} · {lesson.category}
-                  </div>
-                  <div className="text-sm font-semibold truncate">{lesson.title}</div>
-                </div>
-                {done ? (
-                  <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                ) : (
-                  <ChevronRight size={15} className="text-[#8E9B91] shrink-0" />
-                )}
-              </button>
-            );
-          })}
-        </aside>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Interactive Board & Guidance (Primary Focal Area) */}
+        <section className="lg:col-span-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          <div className="md:col-span-7 max-w-[460px] w-full mx-auto md:mx-0">
+            <ChessBoard
+              fen={chess.fen()}
+              orientation={selectedLesson.orientation}
+              boardTheme={prefs.boardTheme}
+              pieceStyle={prefs.pieceStyle}
+              animationStyle={prefs.pieceAnimation}
+              animationPack={prefs.animationPack}
+              showCoordinates={prefs.showCoordinates}
+              interactive={feedback.tone !== 'success'}
+              allowedColor={chess.turn()}
+              lastMove={lastMove}
+              onMove={handleMove}
+            />
+          </div>
 
-        {/* Active Lesson & Interactive Board */}
-        <section className="lg:col-span-8 rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 sm:p-6">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            <div className="md:col-span-6 space-y-4">
-              <div className="flex items-center gap-2 text-xs text-[#1F5E3B] dark:text-[#B8E08A] font-medium">
-                <BookOpen size={14} />
-                <span>Lesson {selectedLesson.number} · {selectedLesson.category}</span>
-              </div>
-              <h2 className="font-display text-2xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
-                {selectedLesson.title}
-              </h2>
-              <p className="text-sm text-[#55635B] dark:text-[#9AA89F] leading-relaxed">
-                {selectedLesson.summary}
-              </p>
+          <div className="md:col-span-5 space-y-4">
+            <div className="text-xs font-mono-num text-[#B58900] dark:text-[#E8B400] font-semibold">
+              Lesson {selectedLesson.number} · {selectedLesson.category}
+            </div>
+            <h2 className="font-display text-2xl font-bold text-[#141518] dark:text-[#F4F5F7] leading-tight">
+              {selectedLesson.title}
+            </h2>
+            <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] leading-relaxed">
+              {selectedLesson.summary}
+            </p>
 
-              <ul className="space-y-2.5 pt-2">
-                {selectedLesson.keyPoints.map((pt, i) => (
-                  <li key={i} className="text-xs sm:text-sm text-[#2A3730] dark:text-[#CFD9CF] leading-relaxed flex gap-2">
-                    <span className="font-mono-num text-[#1F5E3B] dark:text-[#B8E08A] font-semibold">
-                      {i + 1}.
-                    </span>
-                    <span>{pt}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div
-                className={`p-3.5 rounded-xl border text-xs leading-relaxed ${
-                  feedback.tone === 'success'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : feedback.tone === 'retry'
-                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                      : 'border-[#DCE3DA] dark:border-[#2A3730] bg-[#F7F8F5] dark:bg-[#1A241F]'
-                }`}
-              >
-                <div className="font-semibold mb-0.5">
-                  {feedback.tone === 'success' ? 'Exercise complete' : 'Interactive drill'}
-                </div>
-                {feedback.text}
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => openLesson(selectedLesson)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold"
+            <ul className="space-y-2.5 pt-1 border-t border-[#E5E5E2] dark:border-[#1E2128]">
+              {selectedLesson.keyPoints.map((pt, i) => (
+                <li
+                  key={i}
+                  className="text-xs sm:text-[13px] text-[#272930] dark:text-[#D1D5DB] leading-relaxed flex gap-2.5 pt-2"
                 >
-                  <RotateCcw size={14} />
-                  Reset board
-                </button>
-                <button
-                  type="button"
-                  onClick={nextLesson}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
-                >
-                  Next lesson
-                  <ChevronRight size={14} />
-                </button>
+                  <span className="font-mono-num text-[#B58900] dark:text-[#E8B400] font-semibold shrink-0">
+                    {i + 1}.
+                  </span>
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div
+              className={`p-3.5 rounded-xl text-xs leading-relaxed ${
+                feedback.tone === 'success'
+                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                  : feedback.tone === 'retry'
+                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                    : 'bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#242424]'
+              }`}
+            >
+              <div className="font-bold mb-0.5">
+                {feedback.tone === 'success' ? 'Exercise complete' : 'Try it on the board'}
               </div>
+              {feedback.text}
             </div>
 
-            <div className="md:col-span-6">
-              <ChessBoard
-                fen={chess.fen()}
-                orientation={selectedLesson.orientation}
-                boardTheme={prefs.boardTheme}
-                showCoordinates={prefs.showCoordinates}
-                interactive={feedback.tone !== 'success'}
-                allowedColor={chess.turn()}
-                lastMove={lastMove}
-                onMove={handleMove}
-              />
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => openLesson(selectedLesson)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold transition-colors"
+              >
+                <RotateCcw size={13} />
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={nextLesson}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] transition-colors"
+              >
+                Next lesson
+                <ChevronRight size={14} />
+              </button>
             </div>
           </div>
         </section>
+
+        {/* Clean Unboxed Curriculum Index */}
+        <aside className="lg:col-span-4 space-y-2">
+          <div className="text-xs font-semibold text-[#52555E] dark:text-[#8E93A0] pb-1">
+            Curriculum (01 → 09)
+          </div>
+          <div className="divide-y divide-[#E5E5E2] dark:divide-[#1F1F1F] border-t border-[#E5E5E2] dark:border-[#1F1F1F]">
+            {lessons.map((lesson) => {
+              const done = completedLessons.includes(lesson.id);
+              const active = selectedLesson.id === lesson.id;
+              const isNextUp = nextRecommended.id === lesson.id && !done;
+              return (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() => openLesson(lesson)}
+                  className={`w-full py-3 px-2.5 text-left flex items-center justify-between gap-2 transition-colors ${
+                    active
+                      ? 'bg-[#EAEAE6]/80 dark:bg-[#1C1F27] text-[#141518] dark:text-white rounded-lg'
+                      : 'hover:bg-[#F0F0EC] dark:hover:bg-[#16181E] rounded-lg'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-mono-num text-[#52555E] dark:text-[#8E93A0] flex items-center gap-1.5">
+                      <span>
+                        {lesson.number} · {lesson.category}
+                      </span>
+                      {isNextUp && (
+                        <span className="font-sans font-semibold text-[#B58900] dark:text-[#E8B400]">
+                          · Next up
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-sm font-semibold truncate">{lesson.title}</div>
+                  </div>
+                  {done ? (
+                    <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+                  ) : (
+                    <ChevronRight size={15} className="text-[#8E93A0] shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
       </div>
     </div>
   );

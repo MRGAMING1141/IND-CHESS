@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
@@ -10,7 +11,9 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const DATA_IMAGE_REGEX = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
-const MAX_IMAGE_DATA_LENGTH = 260_000; // Allows up to ~190 KB base64 payload for moderation inspection
+const MAX_IMAGE_DATA_LENGTH = 266_667; // Strict < 200 KB binary payload cap
+const MODERATION_TIMEOUT_MS = 8_000;
+const IP_HASH_SALT = process.env.IP_HASH_SALT || 'indchess-rated-net-v1';
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -25,18 +28,51 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('MODERATION_TIMEOUT')), timeoutMs);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function hashClientIp(req: express.Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const rawIp =
+    (typeof fwd === 'string' ? fwd.split(',')[0]?.trim() : Array.isArray(fwd) ? fwd[0]?.trim() : '') ||
+    req.socket.remoteAddress ||
+    'unknown';
+  return crypto.createHash('sha256').update(`${IP_HASH_SALT}:${rawIp}`).digest('hex').slice(0, 32);
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '512kb' }));
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '320kb' }));
 
-  // Server-side AI image safety moderation for profile avatars (blocks nudity, explicit, gore, hate symbols)
+  // Salted network fingerprint for 10-minute anti-self-farming check (never stores raw IP)
+  app.get('/api/client-fingerprint', (req, res) => {
+    res.status(200).json({ ipHash: hashClientIp(req), serverTimeMs: Date.now() });
+  });
+
+  // Server-side AI image safety moderation for profile avatars.
+  // Fails open to moderationStatus="pending" on API timeout/error so signup is never blocked.
   app.post('/api/moderate-avatar', async (req, res) => {
     try {
       const imageDataUrl = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.trim() : '';
       if (!imageDataUrl || imageDataUrl.length > MAX_IMAGE_DATA_LENGTH) {
         return res.status(400).json({
           safe: false,
-          reason: 'Image is missing or exceeds the maximum allowed upload size.',
+          moderationStatus: 'rejected',
+          reason: 'Image is missing or exceeds the 200 KB compressed size limit.',
         });
       }
 
@@ -44,6 +80,7 @@ async function startServer() {
       if (!match) {
         return res.status(400).json({
           safe: false,
+          moderationStatus: 'rejected',
           reason: 'Only JPEG, PNG, and WebP profile images are supported.',
         });
       }
@@ -53,56 +90,61 @@ async function startServer() {
 
       const ai = getGeminiClient();
       if (!ai) {
-        return res.status(503).json({
-          safe: false,
-          reason: 'Image safety moderation service is not configured on the server.',
+        return res.status(200).json({
+          safe: true,
+          moderationStatus: 'pending',
+          reason: 'Photo uploaded and queued for safety review.',
         });
       }
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType,
-                data: base64Data,
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64Data,
+                },
               },
-            },
-            {
-              text:
-                'Evaluate whether this image is appropriate as a public profile picture on an all-ages online chess platform. ' +
-                'Mark safe=false if it contains ANY nudity, partial nudity, sexually explicit or suggestive content, lingerie/swimwear focus, pornography, graphic violence/gore, hate symbols, self-harm, illegal drugs, or explicit profanity. ' +
-                'Mark safe=true only if the image is clearly family-friendly and safe for all ages (such as a regular portrait, chess theme, pet, scenery, illustration, or logo).',
-            },
-          ],
-        },
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              safe: {
-                type: Type.BOOLEAN,
-                description: 'True only if the image is strictly safe for an all-ages public profile picture.',
+              {
+                text:
+                  'Evaluate whether this image is appropriate as a public profile picture on an all-ages online chess platform. ' +
+                  'Mark safe=false if it contains ANY nudity, partial nudity, sexually explicit or suggestive content, lingerie/swimwear focus, pornography, graphic violence/gore, hate symbols, self-harm, illegal drugs, or explicit profanity. ' +
+                  'Mark safe=true only if the image is clearly family-friendly and safe for all ages (such as a regular portrait, chess theme, pet, scenery, illustration, or logo).',
               },
-              reason: {
-                type: Type.STRING,
-                description: 'Short plain-language reason (under 140 characters).',
-              },
-            },
-            required: ['safe', 'reason'],
+            ],
           },
-        },
-      });
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                safe: {
+                  type: Type.BOOLEAN,
+                  description: 'True only if the image is strictly safe for an all-ages public profile picture.',
+                },
+                reason: {
+                  type: Type.STRING,
+                  description: 'Short plain-language reason (under 140 characters).',
+                },
+              },
+              required: ['safe', 'reason'],
+            },
+          },
+        }),
+        MODERATION_TIMEOUT_MS,
+      );
 
-      // Fail-closed if Gemini's built-in safety filters blocked the image
+      // Explicitly reject if Gemini's built-in safety filters blocked the image
       const blockReason = response.promptFeedback?.blockReason;
       const finishReason = response.candidates?.[0]?.finishReason;
       if (blockReason || finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT') {
         return res.status(200).json({
           safe: false,
+          moderationStatus: 'rejected',
           reason: 'This image was blocked by safety filters because it may contain explicit or inappropriate content.',
         });
       }
@@ -110,8 +152,9 @@ async function startServer() {
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
         return res.status(200).json({
-          safe: false,
-          reason: 'Image could not be verified as safe. Please choose a different photo.',
+          safe: true,
+          moderationStatus: 'pending',
+          reason: 'Photo uploaded and queued for safety review.',
         });
       }
 
@@ -124,13 +167,17 @@ async function startServer() {
             ? 'Image approved.'
             : 'Image is not appropriate for an all-ages chess profile.';
 
-      return res.status(200).json({ safe: isSafe, reason });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Moderation check failed.';
-      console.error('Avatar moderation error:', msg);
-      return res.status(502).json({
-        safe: false,
-        reason: 'Unable to verify image safety right now. Please try again shortly.',
+      return res.status(200).json({
+        safe: isSafe,
+        moderationStatus: isSafe ? 'approved' : 'rejected',
+        reason,
+      });
+    } catch {
+      // Fallback on Gemini outage or timeout: allow upload with pending moderation status
+      return res.status(200).json({
+        safe: true,
+        moderationStatus: 'pending',
+        reason: 'Photo uploaded and queued for safety review.',
       });
     }
   });
@@ -150,9 +197,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`IND Chess server listening on http://0.0.0.0:${PORT}`);
-  });
+  app.listen(PORT, '0.0.0.0');
 }
 
 void startServer();

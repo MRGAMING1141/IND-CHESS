@@ -3,6 +3,7 @@ export type PageId =
   | 'Play'
   | 'Learn'
   | 'Puzzles'
+  | 'Shop'
   | 'Analysis'
   | 'Leaderboard'
   | 'Friends'
@@ -17,9 +18,28 @@ export type AiDifficulty = 'Beginner' | 'Easy' | 'Medium' | 'Hard' | 'Expert' | 
 
 export type ThemeMode = 'dark' | 'light';
 
-export type BoardThemeId = 'forest' | 'walnut' | 'slate' | 'marble';
+export type BoardThemeId = 'forest' | 'walnut' | 'slate' | 'marble' | 'obsidian_gold' | 'sandstone';
+
+export type PieceStyleId = 'classic' | 'royal_gold' | 'neo_minimal';
+
+export type SoundPackId = 'classic_wood' | 'marble_click' | 'studio_bass';
+
+export type AnimationPackId = 'standard' | 'cinema_reel';
+
+export type PieceAnimationStyle = 'slide' | 'jump' | 'off';
 
 export type PieceColor = 'w' | 'b';
+
+export interface ActiveEventsConfig {
+  doubleCoins: boolean;
+  doubleExp: boolean;
+  doubleGems: boolean;
+  eventTitle: string;
+  updatedBy?: string;
+  updatedAt?: unknown;
+}
+
+export type AvatarModerationStatus = 'approved' | 'pending' | 'rejected';
 
 export interface TimeControlPreset {
   id: string;
@@ -48,6 +68,7 @@ export interface UserPublicProfile {
   usernameLower: string;
   displayName: string;
   avatar: string;
+  avatarModerationStatus?: AvatarModerationStatus;
   country: string;
   bio: string;
   rating: number;
@@ -64,6 +85,8 @@ export interface UserPublicProfile {
   status: 'active' | 'suspended' | 'banned';
   isOnline: boolean;
   verified?: boolean;
+  lastRatedGameId?: string;
+  lastRatedAt?: unknown;
   lastSeenAt: unknown;
   usernameChangedAt: unknown;
   createdAt: unknown;
@@ -76,7 +99,12 @@ export interface UserPrivateSettings {
   termsAccepted: boolean;
   theme: ThemeMode;
   boardTheme: BoardThemeId;
+  pieceStyle?: PieceStyleId;
+  soundPack?: SoundPackId;
+  animationPack?: AnimationPackId;
   soundEnabled: boolean;
+  soundVolume?: number;
+  pieceAnimation?: PieceAnimationStyle;
   showCoordinates: boolean;
   blockedUids: string[];
   createdAt: unknown;
@@ -105,6 +133,14 @@ export interface ChessGameDoc {
   turn: PieceColor;
   whiteTimeMs: number;
   blackTimeMs: number;
+  turnStartedAt?: unknown;
+  whiteLastSeenAt?: unknown;
+  blackLastSeenAt?: unknown;
+  drawOfferAt?: unknown;
+  whiteDeviceId?: string;
+  blackDeviceId?: string;
+  whiteIpHash?: string;
+  blackIpHash?: string;
   status: 'waiting' | 'active' | 'completed' | 'aborted';
   result: '*' | '1-0' | '0-1' | '1/2-1/2';
   resultReason: string;
@@ -210,7 +246,15 @@ export interface LocalGameRecord {
 export interface ChessPuzzle {
   id: string;
   title: string;
-  category: 'Mate in 1' | 'Mate in 2' | 'Fork' | 'Pin' | 'Skewer' | 'Back Rank' | 'Discovered Attack' | 'Endgame';
+  category:
+    | 'Mate in 1'
+    | 'Mate in 2'
+    | 'Fork'
+    | 'Pin'
+    | 'Skewer'
+    | 'Back Rank'
+    | 'Discovered Attack'
+    | 'Endgame';
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced' | 'Master';
   rating: number;
   fen: string;
@@ -230,7 +274,7 @@ export interface ChessLesson {
   fen: string;
   orientation: 'white' | 'black';
   prompt: string;
-  acceptedMoves: string[]; // UCI moves accepted as correct solution
+  acceptedMoves: string[];
   successMessage: string;
 }
 
@@ -257,12 +301,12 @@ export const BOARD_THEMES: Record<
   { name: string; light: string; dark: string; lastLight: string; lastDark: string; selected: string }
 > = {
   forest: {
-    name: 'IND Forest',
-    light: '#E8ECD8',
-    dark: '#6D8C6A',
-    lastLight: '#D5DE93',
-    lastDark: '#9CB86A',
-    selected: '#E5CA63',
+    name: 'IND Green',
+    light: '#E9EDD0',
+    dark: '#779952',
+    lastLight: '#F4F484',
+    lastDark: '#BACB42',
+    selected: '#E8B400',
   },
   walnut: {
     name: 'Classic Walnut',
@@ -270,15 +314,15 @@ export const BOARD_THEMES: Record<
     dark: '#B58863',
     lastLight: '#F3E38B',
     lastDark: '#D2BA59',
-    selected: '#E8C547',
+    selected: '#E8B400',
   },
   slate: {
     name: 'Tournament Slate',
-    light: '#E2E7EC',
-    dark: '#758B9E',
-    lastLight: '#C8DCA8',
-    lastDark: '#8FB27E',
-    selected: '#DFC56B',
+    light: '#E6EAEF',
+    dark: '#6C8098',
+    lastLight: '#C5DCFA',
+    lastDark: '#5580BE',
+    selected: '#E8B400',
   },
   marble: {
     name: 'Emerald Marble',
@@ -286,7 +330,23 @@ export const BOARD_THEMES: Record<
     dark: '#5B8A5B',
     lastLight: '#DCE68A',
     lastDark: '#9AB862',
-    selected: '#E7CC5B',
+    selected: '#E8B400',
+  },
+  obsidian_gold: {
+    name: 'Obsidian Gold',
+    light: '#D4CFC2',
+    dark: '#2D2F36',
+    lastLight: '#F3D675',
+    lastDark: '#947824',
+    selected: '#E8B400',
+  },
+  sandstone: {
+    name: 'Warm Sandstone',
+    light: '#F4ECE1',
+    dark: '#A47148',
+    lastLight: '#F4DF89',
+    lastDark: '#C49A45',
+    selected: '#E8B400',
   },
 };
 

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import {
@@ -13,23 +13,61 @@ import {
 } from '../lib/authService';
 import {
   appendLocalGame,
+  applyDailyClaimToWallet,
+  clearActiveOnlineGameSession,
+  loadActiveOnlineGameSession,
+  loadBotStreakStats,
   loadCompletedLessons,
   loadLocalGames,
   loadLocalPrefs,
   loadLocalPuzzleProgress,
+  loadOwnedShopItems,
+  loadPlayerWallet,
   markLessonCompleted,
+  saveActiveOnlineGameSession,
+  saveBotStreakStats,
   saveLocalPrefs,
   saveLocalPuzzleProgress,
+  saveOwnedShopItems,
+  savePlayerWallet,
   type LocalPreferences,
   type LocalPuzzleProgress,
 } from '../lib/localStore';
-import { subscribeToNotifications } from '../lib/socialService';
+import {
+  computeAdaptiveBotProfile,
+  DEFAULT_BOT_STREAK_STATS,
+  recordBotMatchOutcome,
+  type AdaptiveBotProfile,
+  type BotMatchOutcome,
+  type BotStreakStats,
+} from '../chess/adaptiveBot';
+import {
+  canClaimDailyReward,
+  computePlayerLevel,
+  estimateBaselineExpFromStats,
+  type PlayerLevelInfo,
+  type PlayerWallet,
+} from '../chess/progression';
+import {
+  applyEventMultipliers,
+  DEFAULT_EVENTS_CONFIG,
+  purchaseShopItem,
+  SHOP_ITEMS,
+} from '../chess/shop';
+import { fetchActiveEvents, fetchNotifications } from '../lib/socialService';
+import { fetchGameById } from '../lib/multiplayerService';
+import { RECONNECT_WINDOW_MS } from '../chess/hardening';
 import { chessSound } from '../chess/sound';
 import type {
+  ActiveEventsConfig,
+  AnimationPackId,
   BoardThemeId,
   LocalGameRecord,
   NotificationDoc,
   PageId,
+  PieceAnimationStyle,
+  PieceStyleId,
+  SoundPackId,
   ThemeMode,
   UserPrivateSettings,
   UserPublicProfile,
@@ -41,6 +79,12 @@ interface ToastMessage {
   tone: 'info' | 'success' | 'error';
 }
 
+interface RewardGrant {
+  coins?: number;
+  gems?: number;
+  exp?: number;
+}
+
 interface AppContextValue {
   page: PageId;
   setPage: (p: PageId) => void;
@@ -48,6 +92,8 @@ interface AppContextValue {
   setActiveOnlineGameId: (id: string | null) => void;
   analysisPgn: string;
   setAnalysisPgn: (pgn: string) => void;
+  pendingFriendUsername: string | null;
+  setPendingFriendUsername: (u: string | null) => void;
   authReady: boolean;
   firebaseUser: User | null;
   profile: UserPublicProfile | null;
@@ -56,10 +102,24 @@ interface AppContextValue {
   isAdmin: boolean;
   notifications: NotificationDoc[];
   unreadCount: number;
+  refreshNotifications: () => Promise<void>;
   prefs: LocalPreferences;
   localGames: LocalGameRecord[];
   puzzleProgress: LocalPuzzleProgress;
   completedLessons: string[];
+  botStats: BotStreakStats;
+  adaptiveBot: AdaptiveBotProfile;
+  effectiveUserElo: number;
+  wallet: PlayerWallet;
+  levelInfo: PlayerLevelInfo;
+  dailyClaimAvailable: boolean;
+  ownedShopItems: string[];
+  activeEvents: ActiveEventsConfig;
+  refreshEvents: () => Promise<void>;
+  buyShopItem: (itemId: string) => { ok: boolean; message: string };
+  equipShopItem: (itemId: string) => void;
+  grantReward: (reward: RewardGrant) => void;
+  claimDailyReward: () => boolean;
   toast: ToastMessage | null;
   notify: (text: string, tone?: 'info' | 'success' | 'error') => void;
   handleGoogleLogin: () => Promise<void>;
@@ -70,6 +130,8 @@ interface AppContextValue {
   saveLocalGame: (rec: LocalGameRecord) => void;
   updateLocalPuzzles: (next: LocalPuzzleProgress) => void;
   completeLesson: (lessonId: string) => void;
+  recordBotResult: (outcome: BotMatchOutcome, botElo: number) => void;
+  resetBotStreak: () => void;
   openGameInAnalysis: (pgn: string) => void;
 }
 
@@ -77,10 +139,11 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [page, setPage] = useState<PageId>('Home');
-  const [activeOnlineGameId, setActiveOnlineGameId] = useState<string | null>(null);
+  const [activeOnlineGameId, setActiveOnlineGameIdState] = useState<string | null>(null);
   const [analysisPgn, setAnalysisPgn] = useState(
     '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5 9. exd5 Nxd5 10. Qb3 Nce7 11. O-O O-O',
   );
+  const [pendingFriendUsername, setPendingFriendUsername] = useState<string | null>(null);
 
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -94,6 +157,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [localGames, setLocalGames] = useState<LocalGameRecord[]>(() => loadLocalGames());
   const [puzzleProgress, setPuzzleProgress] = useState<LocalPuzzleProgress>(() => loadLocalPuzzleProgress());
   const [completedLessons, setCompletedLessons] = useState<string[]>(() => loadCompletedLessons());
+  const [botStats, setBotStats] = useState<BotStreakStats>(() => loadBotStreakStats());
+  const [ownedShopItems, setOwnedShopItems] = useState<string[]>(() => loadOwnedShopItems(null));
+  const [activeEvents, setActiveEvents] = useState<ActiveEventsConfig>(DEFAULT_EVENTS_CONFIG);
+
+  const guestBaselineExp = useMemo(
+    () =>
+      estimateBaselineExpFromStats({
+        gamesPlayed: localGames.length,
+        wins: botStats.wins,
+        puzzlesSolved: puzzleProgress.solvedIds.length,
+        lessonsCompleted: completedLessons.length,
+      }),
+    [localGames.length, botStats.wins, puzzleProgress.solvedIds.length, completedLessons.length],
+  );
+
+  const [wallet, setWallet] = useState<PlayerWallet>(() => loadPlayerWallet(null, guestBaselineExp));
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -104,7 +183,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 4200);
   }, []);
 
-  // Apply dark/light theme class to <html> and sound setting
+  const refreshEvents = useCallback(async () => {
+    const cfg = await fetchActiveEvents();
+    setActiveEvents(cfg);
+  }, []);
+
+  useEffect(() => {
+    void refreshEvents();
+  }, [refreshEvents]);
+
+  const setActiveOnlineGameId = useCallback(
+    (id: string | null) => {
+      setActiveOnlineGameIdState(id);
+      if (id && profile?.uid) {
+        saveActiveOnlineGameSession(id, profile.uid);
+      } else if (!id) {
+        clearActiveOnlineGameSession();
+      }
+    },
+    [profile?.uid],
+  );
+
+  // Sync theme, sound mute, sound volume, and equipped sound pack immediately
   useEffect(() => {
     const root = document.documentElement;
     if (prefs.theme === 'dark') {
@@ -113,10 +213,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       root.classList.remove('dark');
     }
     chessSound.enabled = prefs.soundEnabled;
+    chessSound.volume = prefs.soundVolume;
+    chessSound.pack = prefs.soundPack;
     saveLocalPrefs(prefs);
   }, [prefs]);
 
-  // Support deep link ?join=ROOMCODE or ?autostart=1
+  // Sync wallet & owned shop items storage key when user switches between guest and signed-in account
+  useEffect(() => {
+    const uid = profile?.uid ?? null;
+    const baseline = profile
+      ? estimateBaselineExpFromStats({
+          gamesPlayed: profile.gamesPlayed,
+          wins: profile.wins,
+          puzzlesSolved: profile.puzzlesSolved,
+          lessonsCompleted: completedLessons.length,
+        })
+      : guestBaselineExp;
+    const loaded = loadPlayerWallet(uid, baseline);
+    setWallet(loaded);
+    savePlayerWallet(loaded, uid);
+
+    const owned = loadOwnedShopItems(uid);
+    setOwnedShopItems(owned);
+    saveOwnedShopItems(owned, uid);
+  }, [profile, completedLessons.length, guestBaselineExp]);
+
+  // Support deep link ?autostart=1
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
@@ -124,32 +246,78 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const loadUserRecords = useCallback(async (user: User) => {
-    const [pub, priv, adminFlag] = await Promise.all([
-      fetchUserProfile(user.uid),
-      fetchUserPrivateSettings(user.uid),
-      checkIsAdmin(user),
-    ]);
-    setIsAdmin(adminFlag);
-    if (pub) {
-      const verifiedProfile = await ensureOfficialVerifiedBadge(user, pub);
-      setProfile(verifiedProfile);
-      setNeedsOnboarding(false);
-      void updateUserProfile(user.uid, { isOnline: true }).catch(() => {});
-    } else {
-      setProfile(null);
-      setNeedsOnboarding(true);
-    }
-    if (priv) {
-      setPrivateSettings(priv);
-      setPrefs({
-        theme: priv.theme,
-        boardTheme: priv.boardTheme,
-        soundEnabled: priv.soundEnabled,
-        showCoordinates: priv.showCoordinates,
-      });
-    }
-  }, []);
+  const loadUserRecords = useCallback(
+    async (user: User) => {
+      const [pub, priv, adminFlag] = await Promise.all([
+        fetchUserProfile(user.uid),
+        fetchUserPrivateSettings(user.uid),
+        checkIsAdmin(user),
+      ]);
+      setIsAdmin(adminFlag);
+      if (pub) {
+        const verifiedProfile = await ensureOfficialVerifiedBadge(user, pub);
+        setProfile(verifiedProfile);
+        setNeedsOnboarding(false);
+        void updateUserProfile(user.uid, { isOnline: true }).catch(() => {});
+
+        // Reconnect within 30s if the user refreshed during an active online match
+        const savedGameId = loadActiveOnlineGameSession(user.uid, RECONNECT_WINDOW_MS);
+        if (savedGameId) {
+          const game = await fetchGameById(savedGameId);
+          if (
+            game &&
+            (game.status === 'active' || game.status === 'waiting') &&
+            game.participantUids.includes(user.uid)
+          ) {
+            setActiveOnlineGameIdState(savedGameId);
+            setPage('Play');
+            notify('Reconnected to your active online game.', 'success');
+          } else {
+            clearActiveOnlineGameSession();
+          }
+        }
+      } else {
+        setProfile(null);
+        setNeedsOnboarding(true);
+      }
+      if (priv) {
+        setPrivateSettings(priv);
+        setPrefs((curr) => ({
+          theme: priv.theme,
+          boardTheme: priv.boardTheme,
+          pieceStyle:
+            priv.pieceStyle === 'classic' ||
+            priv.pieceStyle === 'royal_gold' ||
+            priv.pieceStyle === 'neo_minimal'
+              ? priv.pieceStyle
+              : curr.pieceStyle,
+          soundPack:
+            priv.soundPack === 'classic_wood' ||
+            priv.soundPack === 'marble_click' ||
+            priv.soundPack === 'studio_bass'
+              ? priv.soundPack
+              : curr.soundPack,
+          animationPack:
+            priv.animationPack === 'standard' || priv.animationPack === 'cinema_reel'
+              ? priv.animationPack
+              : curr.animationPack,
+          soundEnabled: priv.soundEnabled,
+          soundVolume:
+            typeof priv.soundVolume === 'number' && Number.isFinite(priv.soundVolume)
+              ? Math.min(1, Math.max(0, priv.soundVolume))
+              : curr.soundVolume,
+          pieceAnimation:
+            priv.pieceAnimation === 'slide' ||
+            priv.pieceAnimation === 'jump' ||
+            priv.pieceAnimation === 'off'
+              ? priv.pieceAnimation
+              : curr.pieceAnimation,
+          showCoordinates: priv.showCoordinates,
+        }));
+      }
+    },
+    [notify],
+  );
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -157,8 +325,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (user) {
         try {
           await loadUserRecords(user);
-        } catch (err) {
-          console.error('Failed loading user profile:', err);
+        } catch {
+          // Handled cleanly without blocking guest play
         }
       } else {
         setProfile(null);
@@ -172,13 +340,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return unsub;
   }, [loadUserRecords]);
 
-  // Subscribe to real-time notifications when signed in
+  // Paginated get() for notifications (no persistent collection onSnapshot)
   const uid = profile?.uid;
+  const refreshNotifications = useCallback(async () => {
+    if (!uid) {
+      setNotifications([]);
+      return;
+    }
+    const items = await fetchNotifications(uid, 20);
+    setNotifications(items);
+  }, [uid]);
+
   useEffect(() => {
     if (!authReady || !uid) return;
-    const unsub = subscribeToNotifications(uid, setNotifications);
-    return unsub;
-  }, [authReady, uid]);
+    void refreshNotifications();
+  }, [authReady, uid, refreshNotifications]);
+
+  // Refresh saved active online session timestamp right before unload so 30s window starts at refresh
+  useEffect(() => {
+    if (!activeOnlineGameId || !uid) return;
+    saveActiveOnlineGameSession(activeOnlineGameId, uid);
+    const onBeforeUnload = () => {
+      saveActiveOnlineGameSession(activeOnlineGameId, uid);
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [activeOnlineGameId, uid]);
 
   const handleGoogleLogin = useCallback(async () => {
     try {
@@ -193,6 +380,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [notify]);
 
   const handleLogout = useCallback(async () => {
+    clearActiveOnlineGameSession();
+    setActiveOnlineGameIdState(null);
     await logoutUser(profile?.uid);
     setPage('Home');
     notify('Signed out.', 'info');
@@ -215,7 +404,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const next: LocalPreferences = {
           theme: (patch.theme ?? prev.theme) as ThemeMode,
           boardTheme: (patch.boardTheme ?? prev.boardTheme) as BoardThemeId,
+          pieceStyle: (patch.pieceStyle ?? prev.pieceStyle) as PieceStyleId,
+          soundPack: (patch.soundPack ?? prev.soundPack) as SoundPackId,
+          animationPack: (patch.animationPack ?? prev.animationPack) as AnimationPackId,
           soundEnabled: patch.soundEnabled ?? prev.soundEnabled,
+          soundVolume:
+            typeof patch.soundVolume === 'number' && Number.isFinite(patch.soundVolume)
+              ? Math.min(1, Math.max(0, patch.soundVolume))
+              : prev.soundVolume,
+          pieceAnimation: (patch.pieceAnimation ?? prev.pieceAnimation) as PieceAnimationStyle,
           showCoordinates: patch.showCoordinates ?? prev.showCoordinates,
         };
         if (firebaseUser && profile) {
@@ -227,6 +424,115 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [firebaseUser, profile],
   );
 
+  const equipShopItem = useCallback(
+    (itemId: string) => {
+      const item = SHOP_ITEMS.find((i) => i.id === itemId);
+      if (!item) return;
+      if (item.category === 'board') {
+        updatePreferences({ boardTheme: item.itemKey as BoardThemeId });
+      } else if (item.category === 'pieces') {
+        updatePreferences({ pieceStyle: item.itemKey as PieceStyleId });
+      } else if (item.category === 'sound') {
+        updatePreferences({ soundPack: item.itemKey as SoundPackId });
+      } else if (item.category === 'animation') {
+        updatePreferences({ animationPack: item.itemKey as AnimationPackId });
+      }
+      chessSound.playUiClick();
+      notify(`Equipped ${item.name}.`, 'success');
+    },
+    [updatePreferences, notify],
+  );
+
+  const buyShopItem = useCallback(
+    (itemId: string): { ok: boolean; message: string } => {
+      const item = SHOP_ITEMS.find((i) => i.id === itemId);
+      if (!item) return { ok: false, message: 'Item not found.' };
+
+      const res = purchaseShopItem(wallet, ownedShopItems, itemId);
+      if (res.alreadyOwned) {
+        equipShopItem(itemId);
+        return { ok: true, message: `Equipped ${item.name}.` };
+      }
+      if (!res.purchased) {
+        const msg = res.error || 'Purchase could not be completed.';
+        notify(msg, 'error');
+        return { ok: false, message: msg };
+      }
+
+      setWallet(res.nextWallet);
+      savePlayerWallet(res.nextWallet, profile?.uid ?? null);
+      setOwnedShopItems(res.nextOwnedIds);
+      saveOwnedShopItems(res.nextOwnedIds, profile?.uid ?? null);
+
+      if (item.category === 'board') {
+        updatePreferences({ boardTheme: item.itemKey as BoardThemeId });
+      } else if (item.category === 'pieces') {
+        updatePreferences({ pieceStyle: item.itemKey as PieceStyleId });
+      } else if (item.category === 'sound') {
+        updatePreferences({ soundPack: item.itemKey as SoundPackId });
+      } else if (item.category === 'animation') {
+        updatePreferences({ animationPack: item.itemKey as AnimationPackId });
+      }
+
+      chessSound.playUiClick();
+      const successMsg = `Unlocked and equipped ${item.name}!`;
+      notify(successMsg, 'success');
+      return { ok: true, message: successMsg };
+    },
+    [wallet, ownedShopItems, equipShopItem, profile?.uid, updatePreferences, notify],
+  );
+
+  const grantReward = useCallback(
+    (reward: RewardGrant) => {
+      const finalReward = applyEventMultipliers(reward, activeEvents);
+      if (finalReward.coins === 0 && finalReward.gems === 0 && finalReward.exp === 0) return;
+
+      setWallet((prev) => {
+        const next: PlayerWallet = {
+          ...prev,
+          coins: prev.coins + finalReward.coins,
+          gems: prev.gems + finalReward.gems,
+          exp: prev.exp + finalReward.exp,
+        };
+        savePlayerWallet(next, profile?.uid ?? null);
+        return next;
+      });
+    },
+    [profile?.uid, activeEvents],
+  );
+
+  const claimDailyReward = useCallback(() => {
+    const multiplied = applyEventMultipliers({ coins: 60, gems: 12, exp: 35 }, activeEvents);
+    let wasClaimed = false;
+    setWallet((prev) => {
+      const { nextWallet, claimed } = applyDailyClaimToWallet(prev);
+      if (claimed) {
+        wasClaimed = true;
+        const boosted: PlayerWallet = {
+          ...nextWallet,
+          coins: prev.coins + multiplied.coins,
+          gems: prev.gems + multiplied.gems,
+          exp: prev.exp + multiplied.exp,
+        };
+        savePlayerWallet(boosted, profile?.uid ?? null);
+        return boosted;
+      }
+      return nextWallet;
+    });
+    if (wasClaimed) {
+      chessSound.playUiClick();
+      const eventNote =
+        activeEvents.doubleCoins || activeEvents.doubleGems || activeEvents.doubleExp
+          ? ' (2x Event Active!)'
+          : '';
+      notify(
+        `Daily reward claimed: +${multiplied.coins} Coins, +${multiplied.gems} Gems, +${multiplied.exp} EXP${eventNote}!`,
+        'success',
+      );
+    }
+    return wasClaimed;
+  }, [profile?.uid, notify, activeEvents]);
+
   const saveLocalGame = useCallback((rec: LocalGameRecord) => {
     setLocalGames(appendLocalGame(rec));
   }, []);
@@ -236,8 +542,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveLocalPuzzleProgress(next);
   }, []);
 
-  const completeLesson = useCallback((lessonId: string) => {
-    setCompletedLessons(markLessonCompleted(lessonId));
+  const completeLesson = useCallback(
+    (lessonId: string) => {
+      setCompletedLessons((prev) => {
+        const already = prev.includes(lessonId);
+        const updated = markLessonCompleted(lessonId);
+        if (!already) {
+          grantReward({ coins: 25, gems: 4, exp: 35 });
+        }
+        return updated;
+      });
+    },
+    [grantReward],
+  );
+
+  const recordBotResult = useCallback((outcome: BotMatchOutcome, botElo: number) => {
+    setBotStats((prev) => {
+      const next = recordBotMatchOutcome(prev, outcome, botElo);
+      saveBotStreakStats(next);
+      return next;
+    });
+  }, []);
+
+  const resetBotStreak = useCallback(() => {
+    setBotStats(DEFAULT_BOT_STREAK_STATS);
+    saveBotStreakStats(DEFAULT_BOT_STREAK_STATS);
   }, []);
 
   const openGameInAnalysis = useCallback((pgn: string) => {
@@ -245,6 +574,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPage('Analysis');
   }, []);
 
+  const effectiveUserElo = profile ? profile.rating : botStats.practiceElo;
+  const adaptiveBot = computeAdaptiveBotProfile(effectiveUserElo, botStats);
+  const levelInfo = useMemo(() => computePlayerLevel(wallet.exp), [wallet.exp]);
+  const dailyClaimAvailable = canClaimDailyReward(wallet.lastDailyClaimDate);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
@@ -256,6 +589,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setActiveOnlineGameId,
         analysisPgn,
         setAnalysisPgn,
+        pendingFriendUsername,
+        setPendingFriendUsername,
         authReady,
         firebaseUser,
         profile,
@@ -264,10 +599,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         notifications,
         unreadCount,
+        refreshNotifications,
         prefs,
         localGames,
         puzzleProgress,
         completedLessons,
+        botStats,
+        adaptiveBot,
+        effectiveUserElo,
+        wallet,
+        levelInfo,
+        dailyClaimAvailable,
+        ownedShopItems,
+        activeEvents,
+        refreshEvents,
+        buyShopItem,
+        equipShopItem,
+        grantReward,
+        claimDailyReward,
         toast,
         notify,
         handleGoogleLogin,
@@ -278,6 +627,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         saveLocalGame,
         updateLocalPuzzles,
         completeLesson,
+        recordBotResult,
+        resetBotStreak,
         openGameInAnalysis,
       }}
     >

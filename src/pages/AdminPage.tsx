@@ -8,6 +8,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Swords,
   UserPlus,
   UserRound,
@@ -19,6 +20,7 @@ import {
   adminResolveReport,
   adminSetUserStatus,
   adminSetUserVerified,
+  adminUpdateActiveEvents,
   cancelFriendRequest,
   fetchAdminDashboardData,
   fetchFriendsAndRequests,
@@ -39,10 +41,19 @@ import type {
   UserPublicProfile,
 } from '../chess/types';
 
-type AdminTab = 'users' | 'reports' | 'announcements' | 'logs';
+type AdminTab = 'users' | 'events' | 'reports' | 'announcements' | 'logs';
 
 export function AdminPage() {
-  const { isAdmin, firebaseUser, profile, notify, setActiveOnlineGameId, setPage } = useApp();
+  const {
+    isAdmin,
+    firebaseUser,
+    profile,
+    activeEvents,
+    refreshEvents,
+    notify,
+    setActiveOnlineGameId,
+    setPage,
+  } = useApp();
   const [tab, setTab] = useState<AdminTab>('users');
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState<UserPublicProfile[]>([]);
@@ -59,7 +70,19 @@ export function AdminPage() {
   const [annBody, setAnnBody] = useState('');
   const [annCategory, setAnnCategory] = useState<AnnouncementDoc['category']>('Release');
   const [publishing, setPublishing] = useState(false);
+  const [savingEvents, setSavingEvents] = useState(false);
+  const [doubleCoins, setDoubleCoins] = useState(activeEvents.doubleCoins);
+  const [doubleExp, setDoubleExp] = useState(activeEvents.doubleExp);
+  const [doubleGems, setDoubleGems] = useState(activeEvents.doubleGems);
+  const [eventTitle, setEventTitle] = useState(activeEvents.eventTitle);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDoubleCoins(activeEvents.doubleCoins);
+    setDoubleExp(activeEvents.doubleExp);
+    setDoubleGems(activeEvents.doubleGems);
+    setEventTitle(activeEvents.eventTitle);
+  }, [activeEvents]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -92,12 +115,12 @@ export function AdminPage() {
 
   if (!isAdmin || !firebaseUser) {
     return (
-      <div className="max-w-xl mx-auto rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-8 text-center space-y-3">
+      <div className="max-w-xl mx-auto rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-8 text-center space-y-3">
         <ShieldAlert size={30} className="mx-auto text-rose-600 dark:text-rose-400" />
-        <h1 className="font-display text-2xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+        <h1 className="font-display text-2xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
           Admin Access Required
         </h1>
-        <p className="text-sm text-[#55635B] dark:text-[#9AA89F]">
+        <p className="text-sm text-[#52555E] dark:text-[#9CA3AF]">
           This workspace is restricted to authorized IND Chess administrators verified by Firebase Authentication and Firestore security rules.
         </p>
       </div>
@@ -211,14 +234,55 @@ export function AdminPage() {
     }
   }
 
+  async function handleSaveEvents(e: React.FormEvent) {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    setSavingEvents(true);
+    try {
+      await adminUpdateActiveEvents(firebaseUser.uid, {
+        doubleCoins,
+        doubleExp,
+        doubleGems,
+        eventTitle,
+      });
+      await refreshEvents();
+      await loadData();
+      notify('Live event multipliers updated for all players.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to save event settings.', 'error');
+    } finally {
+      setSavingEvents(false);
+    }
+  }
+
+  async function handleEndAllEvents() {
+    if (!firebaseUser) return;
+    setSavingEvents(true);
+    try {
+      await adminUpdateActiveEvents(firebaseUser.uid, {
+        doubleCoins: false,
+        doubleExp: false,
+        doubleGems: false,
+        eventTitle: '',
+      });
+      await refreshEvents();
+      await loadData();
+      notify('All live 2x events ended.', 'info');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to end events.', 'error');
+    } finally {
+      setSavingEvents(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] mb-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B58900] dark:text-[#E8B400] mb-1">
             <ShieldCheck size={14} /> Verified administrator
           </div>
-          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
             Moderation &amp; Operations
           </h1>
         </div>
@@ -226,7 +290,7 @@ export function AdminPage() {
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] self-start"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] self-start"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           Refresh data
@@ -235,28 +299,29 @@ export function AdminPage() {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
-          <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Registered accounts</div>
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+          <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Registered accounts</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{users.length}</div>
         </div>
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
-          <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Open reports</div>
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+          <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Open reports</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{openReports}</div>
         </div>
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
-          <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Announcements</div>
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+          <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Announcements</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{announcements.length}</div>
         </div>
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
-          <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Audit entries</div>
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+          <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Audit entries</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{logs.length}</div>
         </div>
       </div>
 
       {/* Tab Bar */}
-      <div className="flex flex-wrap gap-2 border-b border-[#DCE3DA] dark:border-[#28352E] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#E5E5E2] dark:border-[#242424] pb-3">
         {[
           { id: 'users' as AdminTab, label: 'Players', icon: Users },
+          { id: 'events' as AdminTab, label: '2x Events', icon: Sparkles },
           { id: 'reports' as AdminTab, label: `Reports (${openReports})`, icon: Flag },
           { id: 'announcements' as AdminTab, label: 'Announcements', icon: Megaphone },
           { id: 'logs' as AdminTab, label: 'Audit Logs', icon: ClipboardList },
@@ -268,10 +333,10 @@ export function AdminPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
                 active
-                  ? 'bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411]'
-                  : 'border border-[#CFD8CB] dark:border-[#314138] text-[#141D18] dark:text-[#F2F4EE]'
+                  ? 'bg-[#E8B400] text-[#0F0F0F]'
+                  : 'border border-[#D8D8D4] dark:border-[#2C2C2C] text-[#141518] dark:text-[#F4F5F7]'
               }`}
             >
               <Icon size={14} /> {item.label}
@@ -280,11 +345,103 @@ export function AdminPage() {
         })}
       </div>
 
+      {/* Live 2x Events Manager */}
+      {tab === 'events' && (
+        <form
+          onSubmit={handleSaveEvents}
+          className="max-w-2xl rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4"
+        >
+          <div>
+            <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+              Global 2x Reward Events
+            </h2>
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
+              Enable 2x multipliers for Coins, Level EXP, or Gems (for Shop animations &amp; sound packs). Changes update all players cleanly via Firestore.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="admin-event-title" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
+              Event Banner Title
+            </label>
+            <input
+              id="admin-event-title"
+              type="text"
+              maxLength={80}
+              value={eventTitle}
+              onChange={(e) => setEventTitle(e.target.value)}
+              placeholder="Weekend 2x Arena Festival"
+              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] flex items-center justify-between gap-2 cursor-pointer">
+              <div>
+                <div className="text-sm font-bold">2x Coins</div>
+                <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Boards &amp; pieces</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={doubleCoins}
+                onChange={(e) => setDoubleCoins(e.target.checked)}
+                className="accent-[#E8B400] w-4 h-4"
+              />
+            </label>
+
+            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] flex items-center justify-between gap-2 cursor-pointer">
+              <div>
+                <div className="text-sm font-bold">2x EXP</div>
+                <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Faster level up</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={doubleExp}
+                onChange={(e) => setDoubleExp(e.target.checked)}
+                className="accent-[#E8B400] w-4 h-4"
+              />
+            </label>
+
+            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] flex items-center justify-between gap-2 cursor-pointer">
+              <div>
+                <div className="text-sm font-bold">2x Gems</div>
+                <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Sounds &amp; reels</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={doubleGems}
+                onChange={(e) => setDoubleGems(e.target.checked)}
+                className="accent-[#E8B400] w-4 h-4"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="submit"
+              disabled={savingEvents}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+            >
+              {savingEvents && <Loader2 size={14} className="animate-spin" />}
+              Save Event Settings
+            </button>
+            <button
+              type="button"
+              disabled={savingEvents}
+              onClick={() => void handleEndAllEvents()}
+              className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+            >
+              End All Events
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* Users Moderation + Profile + Verified Tick + Friend/Challenge */}
       {tab === 'users' && (
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
           {users.length === 0 ? (
-            <p className="p-6 text-sm text-[#55635B] dark:text-[#9AA89F]">No user profiles found yet.</p>
+            <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">No user profiles found yet.</p>
           ) : (
             users.map((u) => {
               const isSelf = u.uid === firebaseUser.uid;
@@ -295,14 +452,14 @@ export function AdminPage() {
                   className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#141D18] dark:text-[#F2F4EE] flex items-center gap-1.5 flex-wrap">
+                    <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5 flex-wrap">
                       <span>{u.displayName}</span>
                       {u.verified && <VerifiedBadge size={16} />}
-                      <span className="font-mono-num font-normal text-xs text-[#55635B] dark:text-[#9AA89F]">
+                      <span className="font-mono-num font-normal text-xs text-[#52555E] dark:text-[#9CA3AF]">
                         @{u.username}
                       </span>
                     </div>
-                    <div className="text-xs text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+                    <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
                       {u.rating} ELO · {u.gamesPlayed} games · Status: {u.status}
                     </div>
                   </div>
@@ -310,7 +467,7 @@ export function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedPlayer(u)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold"
                     >
                       <UserRound size={12} /> Profile
                     </button>
@@ -319,7 +476,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void handleAddFriend(u)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold"
                       >
                         <UserPlus size={12} /> Add friend
                       </button>
@@ -329,7 +486,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void handleChallenge(u, { timeControl: '5+0', rated: true })}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold"
                       >
                         <Swords size={12} /> Challenge
                       </button>
@@ -342,7 +499,7 @@ export function AdminPage() {
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
                         u.verified
                           ? 'border-[#1D9BF0] text-[#1D9BF0]'
-                          : 'border-[#CFD8CB] dark:border-[#314138]'
+                          : 'border-[#D8D8D4] dark:border-[#2C303C]'
                       }`}
                     >
                       <BadgeCheck size={13} />
@@ -358,7 +515,7 @@ export function AdminPage() {
                         className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold capitalize disabled:opacity-40 ${
                           status === 'banned'
                             ? 'border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400'
-                            : 'border-[#CFD8CB] dark:border-[#314138]'
+                            : 'border-[#D8D8D4] dark:border-[#2C303C]'
                         }`}
                       >
                         {status}
@@ -374,9 +531,9 @@ export function AdminPage() {
 
       {/* Reports Queue */}
       {tab === 'reports' && (
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
           {reports.length === 0 ? (
-            <p className="p-6 text-sm text-[#55635B] dark:text-[#9AA89F]">
+            <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">
               No abuse or fair-play reports submitted.
             </p>
           ) : (
@@ -386,11 +543,11 @@ export function AdminPage() {
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1">
-                  <div className="text-sm font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                  <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
                     {r.category.replace(/_/g, ' ')} · Status: {r.status}
                   </div>
-                  <p className="text-xs text-[#39463F] dark:text-[#BAC6BD]">{r.details}</p>
-                  <div className="text-xs font-mono-num text-[#55635B] dark:text-[#9AA89F]">
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{r.details}</p>
+                  <div className="text-xs font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
                     Reported: {r.reportedUid || 'N/A'} · Game: {r.gameId || 'N/A'}
                   </div>
                 </div>
@@ -399,7 +556,7 @@ export function AdminPage() {
                     type="button"
                     disabled={busyId === r.id || r.status === 'resolved'}
                     onClick={() => void handleResolveReport(r.id, 'resolved')}
-                    className="px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold disabled:opacity-40"
+                    className="px-3 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
                   >
                     Resolve
                   </button>
@@ -407,7 +564,7 @@ export function AdminPage() {
                     type="button"
                     disabled={busyId === r.id || r.status === 'dismissed'}
                     onClick={() => void handleResolveReport(r.id, 'dismissed')}
-                    className="px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold disabled:opacity-40"
+                    className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold disabled:opacity-40"
                   >
                     Dismiss
                   </button>
@@ -423,11 +580,11 @@ export function AdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handlePublishAnnouncement}
-            className="lg:col-span-5 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3"
+            className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3"
           >
             <h2 className="text-base font-semibold">Publish announcement</h2>
             <div>
-              <label className="block text-xs text-[#55635B] dark:text-[#9AA89F] mb-1">Title</label>
+              <label className="block text-xs text-[#52555E] dark:text-[#9CA3AF] mb-1">Title</label>
               <input
                 type="text"
                 required
@@ -435,15 +592,15 @@ export function AdminPage() {
                 value={annTitle}
                 onChange={(e) => setAnnTitle(e.target.value)}
                 placeholder="Weekend Blitz Arena"
-                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#55635B] dark:text-[#9AA89F] mb-1">Category</label>
+              <label className="block text-xs text-[#52555E] dark:text-[#9CA3AF] mb-1">Category</label>
               <select
                 value={annCategory}
                 onChange={(e) => setAnnCategory(e.target.value as AnnouncementDoc['category'])}
-                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
               >
                 <option value="Release">Release</option>
                 <option value="Tournament">Tournament</option>
@@ -452,7 +609,7 @@ export function AdminPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs text-[#55635B] dark:text-[#9AA89F] mb-1">Message</label>
+              <label className="block text-xs text-[#52555E] dark:text-[#9CA3AF] mb-1">Message</label>
               <textarea
                 rows={4}
                 required
@@ -460,29 +617,29 @@ export function AdminPage() {
                 value={annBody}
                 onChange={(e) => setAnnBody(e.target.value)}
                 placeholder="Write a clear update for players..."
-                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm resize-none"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm resize-none"
               />
             </div>
             <button
               type="submit"
               disabled={publishing}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
             >
               {publishing && <Loader2 size={14} className="animate-spin" />}
               Publish now
             </button>
           </form>
 
-          <div className="lg:col-span-7 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+          <div className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
             {announcements.length === 0 ? (
-              <p className="p-6 text-sm text-[#55635B] dark:text-[#9AA89F]">No announcements published yet.</p>
+              <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">No announcements published yet.</p>
             ) : (
               announcements.map((a) => (
                 <div key={a.id} className="p-4 space-y-1">
                   <div className="text-sm font-semibold">
-                    {a.title} <span className="text-xs font-normal text-[#55635B] dark:text-[#9AA89F]">· {a.category}</span>
+                    {a.title} <span className="text-xs font-normal text-[#52555E] dark:text-[#9CA3AF]">· {a.category}</span>
                   </div>
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F] leading-relaxed">{a.body}</p>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] leading-relaxed">{a.body}</p>
                 </div>
               ))
             )}
@@ -492,16 +649,16 @@ export function AdminPage() {
 
       {/* Immutable Audit Logs */}
       {tab === 'logs' && (
-        <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
           {logs.length === 0 ? (
-            <p className="p-6 text-sm text-[#55635B] dark:text-[#9AA89F]">No admin actions logged yet.</p>
+            <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">No admin actions logged yet.</p>
           ) : (
             logs.map((l) => (
               <div key={l.id} className="p-4 space-y-0.5">
-                <div className="font-mono-num text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A]">
+                <div className="font-mono-num text-xs font-semibold text-[#B58900] dark:text-[#E8B400]">
                   {l.action} · Target {l.targetId}
                 </div>
-                <div className="text-sm text-[#141D18] dark:text-[#F2F4EE]">{l.summary}</div>
+                <div className="text-sm text-[#141518] dark:text-[#F4F5F7]">{l.summary}</div>
               </div>
             ))
           )}

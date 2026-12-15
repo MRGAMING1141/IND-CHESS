@@ -186,6 +186,7 @@ interface SearchContext {
   nodes: number;
   deadlineMs: number;
   aborted: boolean;
+  skipQuiescence: boolean;
   tt: Map<string, { depth: number; score: number; bestUci: string }>;
 }
 
@@ -238,6 +239,10 @@ function negamax(
     return 0;
   }
   if (depth <= 0) {
+    if (ctx.skipQuiescence) {
+      const sideSign = game.turn() === 'w' ? 1 : -1;
+      return sideSign * evaluatePositionWhiteCp(game);
+    }
     return quiescence(game, alpha, beta, ctx, 4);
   }
 
@@ -287,26 +292,88 @@ export interface EngineSearchResult {
   nodes: number;
 }
 
+export interface EngineSearchOptions {
+  difficulty?: AiDifficulty;
+  maxDepth?: number;
+  timeLimitMs?: number;
+  deterministic?: boolean;
+  noiseCp?: number;
+  blunderRate?: number;
+  skipQuiescence?: boolean;
+  useBook?: boolean;
+}
+
 export const DIFFICULTY_CONFIG: Record<
   AiDifficulty,
-  { maxDepth: number; defaultTimeMs: number; noiseCp: number; useBook: boolean; estimatedElo: number }
+  {
+    maxDepth: number;
+    defaultTimeMs: number;
+    noiseCp: number;
+    blunderRate: number;
+    skipQuiescence: boolean;
+    useBook: boolean;
+    estimatedElo: number;
+  }
 > = {
-  Beginner: { maxDepth: 1, defaultTimeMs: 180, noiseCp: 160, useBook: false, estimatedElo: 700 },
-  Easy: { maxDepth: 2, defaultTimeMs: 320, noiseCp: 75, useBook: false, estimatedElo: 1050 },
-  Medium: { maxDepth: 2, defaultTimeMs: 500, noiseCp: 22, useBook: true, estimatedElo: 1400 },
-  Hard: { maxDepth: 3, defaultTimeMs: 900, noiseCp: 6, useBook: true, estimatedElo: 1700 },
-  Expert: { maxDepth: 4, defaultTimeMs: 1600, noiseCp: 0, useBook: true, estimatedElo: 2000 },
-  Max: { maxDepth: 5, defaultTimeMs: 2600, noiseCp: 0, useBook: true, estimatedElo: 2200 },
+  Beginner: {
+    maxDepth: 1,
+    defaultTimeMs: 160,
+    noiseCp: 430,
+    blunderRate: 0.36,
+    skipQuiescence: true,
+    useBook: false,
+    estimatedElo: 400,
+  },
+  Easy: {
+    maxDepth: 1,
+    defaultTimeMs: 260,
+    noiseCp: 200,
+    blunderRate: 0.14,
+    skipQuiescence: false,
+    useBook: false,
+    estimatedElo: 750,
+  },
+  Medium: {
+    maxDepth: 2,
+    defaultTimeMs: 420,
+    noiseCp: 85,
+    blunderRate: 0.04,
+    skipQuiescence: false,
+    useBook: true,
+    estimatedElo: 1100,
+  },
+  Hard: {
+    maxDepth: 3,
+    defaultTimeMs: 850,
+    noiseCp: 14,
+    blunderRate: 0,
+    skipQuiescence: false,
+    useBook: true,
+    estimatedElo: 1450,
+  },
+  Expert: {
+    maxDepth: 4,
+    defaultTimeMs: 1450,
+    noiseCp: 0,
+    blunderRate: 0,
+    skipQuiescence: false,
+    useBook: true,
+    estimatedElo: 1800,
+  },
+  Max: {
+    maxDepth: 5,
+    defaultTimeMs: 2400,
+    noiseCp: 0,
+    blunderRate: 0,
+    skipQuiescence: false,
+    useBook: true,
+    estimatedElo: 2150,
+  },
 };
 
 export function findBestMove(
   fen: string,
-  options: {
-    difficulty?: AiDifficulty;
-    maxDepth?: number;
-    timeLimitMs?: number;
-    deterministic?: boolean;
-  } = {},
+  options: EngineSearchOptions = {},
 ): EngineSearchResult | null {
   const game = new Chess(fen);
   const legalMoves = game.moves({ verbose: true });
@@ -316,10 +383,13 @@ export function findBestMove(
   const preset = DIFFICULTY_CONFIG[difficulty];
   const targetDepth = options.maxDepth ?? preset.maxDepth;
   const timeLimitMs = options.timeLimitMs ?? preset.defaultTimeMs;
-  const noiseCp = options.deterministic ? 0 : preset.noiseCp;
+  const noiseCp = options.deterministic ? 0 : (options.noiseCp ?? preset.noiseCp);
+  const blunderRate = options.deterministic ? 0 : (options.blunderRate ?? preset.blunderRate);
+  const skipQuiescence = options.deterministic ? false : (options.skipQuiescence ?? preset.skipQuiescence);
+  const useBook = options.deterministic ? false : (options.useBook ?? preset.useBook);
 
   // Check opening book for natural varied openings
-  if (preset.useBook && !options.deterministic) {
+  if (useBook) {
     const bookKey = fen.split(' ').slice(0, 4).join(' ');
     const bookMoves = OPENING_BOOK[bookKey];
     if (bookMoves && bookMoves.length > 0) {
@@ -343,6 +413,7 @@ export function findBestMove(
     nodes: 0,
     deadlineMs: Date.now() + Math.max(80, timeLimitMs),
     aborted: false,
+    skipQuiescence,
     tt: new Map(),
   };
 
@@ -378,7 +449,15 @@ export function findBestMove(
     if (ctx.aborted && depth > 1) break;
 
     depthReached = depth;
-    if (noiseCp > 0 && moveScores.length > 1 && iterBestScore < MATE_SCORE - 10) {
+    if (blunderRate > 0 && moveScores.length > 2 && Math.random() < blunderRate) {
+      // Simulate realistic low-ELO beginner oversight by choosing from top-to-mid candidate moves
+      const sorted = [...moveScores].sort((a, b) => b.score - a.score);
+      const poolEnd = Math.min(sorted.length, Math.max(3, Math.ceil(sorted.length * 0.65)));
+      const pickIdx = 1 + Math.floor(Math.random() * Math.max(1, poolEnd - 1));
+      const picked = sorted[Math.min(pickIdx, sorted.length - 1)];
+      bestMove = picked.move;
+      bestScoreSide = picked.score;
+    } else if (noiseCp > 0 && moveScores.length > 1 && iterBestScore < MATE_SCORE - 10) {
       const noisy = moveScores.map((item) => ({
         move: item.move,
         score: item.score,

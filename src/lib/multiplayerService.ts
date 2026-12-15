@@ -14,16 +14,82 @@ import {
   setDoc,
   updateDoc,
   where,
+  type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type { ChessGameDoc, GameChatMessage, GameMode, UserPublicProfile } from '../chess/types';
 import { generateRoomCode, parseTimeControl, sanitizeChatMessage } from '../chess/validation';
 import { calculateEloDelta } from '../chess/elo';
+import {
+  canOfferDrawNow,
+  checkRatedSelfFarming,
+  computeServerClockRemaining,
+  DISCONNECT_TIMEOUT_MS,
+  getOpponentDisconnectState,
+} from '../chess/hardening';
+import { pickBestMatchmakingCandidate } from '../chess/matchHelpers';
+import { sendMatchInviteNotification } from './socialService';
+import {
+  getOrCreateDeviceId,
+  loadRecentRatedPeers,
+  recordRecentRatedMatchPeer,
+} from './localStore';
 
 function makeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
+}
+
+export function timestampToMs(val: unknown): number {
+  if (!val) return 0;
+  if (typeof (val as Timestamp).toMillis === 'function') {
+    return (val as Timestamp).toMillis();
+  }
+  if (typeof (val as { seconds?: number }).seconds === 'number') {
+    return (val as { seconds: number }).seconds * 1000;
+  }
+  return 0;
+}
+
+interface ClientFingerprint {
+  ipHash: string;
+  serverTimeOffsetMs: number;
+  fetchedAtMs: number;
+}
+
+let cachedFingerprint: ClientFingerprint | null = null;
+
+/** Fetches a salted network hash (never raw IP) + server clock offset for anti-farming & accurate clocks */
+export async function getClientFingerprint(): Promise<ClientFingerprint> {
+  const now = Date.now();
+  if (cachedFingerprint && now - cachedFingerprint.fetchedAtMs < 5 * 60 * 1000) {
+    return cachedFingerprint;
+  }
+  try {
+    const t0 = Date.now();
+    const res = await fetch('/api/client-fingerprint');
+    if (res.ok) {
+      const data = (await res.json()) as { ipHash?: string; serverTimeMs?: number };
+      const t1 = Date.now();
+      const rttHalf = Math.round((t1 - t0) / 2);
+      const serverTimeOffsetMs =
+        typeof data.serverTimeMs === 'number' ? data.serverTimeMs + rttHalf - t1 : 0;
+      cachedFingerprint = {
+        ipHash: typeof data.ipHash === 'string' ? data.ipHash.slice(0, 64) : '',
+        serverTimeOffsetMs,
+        fetchedAtMs: t1,
+      };
+      return cachedFingerprint;
+    }
+  } catch {
+    // Fallback if offline/serverless unavailable
+  }
+  return { ipHash: '', serverTimeOffsetMs: 0, fetchedAtMs: now };
+}
+
+export function getEstimatedServerNowMs(): number {
+  return Date.now() + (cachedFingerprint?.serverTimeOffsetMs ?? 0);
 }
 
 export interface CreateRoomOptions {
@@ -51,6 +117,8 @@ export async function createOnlineRoom(
   const initialMs = tc.initialSeconds * 1000;
   const startFen = new Chess().fen();
   const now = serverTimestamp();
+  const deviceId = getOrCreateDeviceId();
+  const { ipHash } = await getClientFingerprint();
 
   const gameData = {
     roomCode,
@@ -66,6 +134,10 @@ export async function createOnlineRoom(
     blackUid: resolvedColor === 'black' ? profile.uid : '',
     blackName: resolvedColor === 'black' ? profile.username : 'Waiting for opponent',
     blackRating: resolvedColor === 'black' ? profile.rating : 400,
+    whiteDeviceId: resolvedColor === 'white' ? deviceId : '',
+    blackDeviceId: resolvedColor === 'black' ? deviceId : '',
+    whiteIpHash: resolvedColor === 'white' ? ipHash : '',
+    blackIpHash: resolvedColor === 'black' ? ipHash : '',
     fen: startFen,
     pgn: '',
     moveCount: 0,
@@ -73,6 +145,10 @@ export async function createOnlineRoom(
     turn: 'w',
     whiteTimeMs: initialMs,
     blackTimeMs: initialMs,
+    turnStartedAt: now,
+    whiteLastSeenAt: now,
+    blackLastSeenAt: now,
+    drawOfferAt: now,
     status: 'waiting',
     result: '*',
     resultReason: '',
@@ -97,6 +173,16 @@ export async function createOnlineRoom(
     return { gameId, roomCode };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `games/${gameId}`);
+  }
+}
+
+export async function fetchGameById(gameId: string): Promise<ChessGameDoc | null> {
+  try {
+    const snap = await getDoc(doc(db, 'games', gameId));
+    if (!snap.exists()) return null;
+    return { id: snap.id, ...(snap.data() as Omit<ChessGameDoc, 'id'>) };
+  } catch {
+    return null;
   }
 }
 
@@ -133,6 +219,10 @@ export async function joinRoomByCode(
 
 export async function joinWaitingGame(gameId: string, profile: UserPublicProfile): Promise<void> {
   const gameRef = doc(db, 'games', gameId);
+  const myDeviceId = getOrCreateDeviceId();
+  const { ipHash: myIpHash } = await getClientFingerprint();
+  const recentPeers = loadRecentRatedPeers();
+
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(gameRef);
@@ -147,28 +237,72 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
         throw new Error('This match is already full or has ended.');
       }
 
+      const oppUid = data.whiteUid || data.blackUid;
+      const oppDeviceId = data.whiteUid ? data.whiteDeviceId : data.blackDeviceId;
+      const oppIpHash = data.whiteUid ? data.whiteIpHash : data.blackIpHash;
+      const recentSameIp = myIpHash
+        ? recentPeers.find((r) => r.key === `ip:${myIpHash}`)?.timestampMs
+        : undefined;
+
+      const farmCheck = checkRatedSelfFarming({
+        rated: data.rated,
+        uidA: oppUid,
+        uidB: profile.uid,
+        deviceIdA: oppDeviceId,
+        deviceIdB: myDeviceId,
+        ipHashA: oppIpHash,
+        ipHashB: myIpHash,
+        recentSameIpMatchAtMs: recentSameIp,
+      });
+
+      if (!farmCheck.allowedRated) {
+        console.warn('[Anti-Farming] Blocked rated room join:', farmCheck.code, {
+          gameId,
+          uid: profile.uid,
+        });
+        throw new Error(farmCheck.reason || 'Rated match blocked by fair-play anti-farming check.');
+      }
+
+      const now = serverTimestamp();
       const updates: Record<string, unknown> = {
         status: 'active',
         participantUids: [...data.participantUids, profile.uid],
-        updatedAt: serverTimestamp(),
+        turnStartedAt: now,
+        updatedAt: now,
       };
 
       if (!data.whiteUid) {
         updates.whiteUid = profile.uid;
         updates.whiteName = profile.username;
         updates.whiteRating = profile.rating;
+        updates.whiteDeviceId = myDeviceId;
+        updates.whiteIpHash = myIpHash;
+        updates.whiteLastSeenAt = now;
       } else if (!data.blackUid) {
         updates.blackUid = profile.uid;
         updates.blackName = profile.username;
         updates.blackRating = profile.rating;
+        updates.blackDeviceId = myDeviceId;
+        updates.blackIpHash = myIpHash;
+        updates.blackLastSeenAt = now;
       } else {
         throw new Error('Both player seats are already taken.');
       }
 
       tx.update(gameRef, updates);
     });
+
+    if (myIpHash) {
+      recordRecentRatedMatchPeer(`ip:${myIpHash}`);
+    }
   } catch (error) {
-    if (error instanceof Error && (error.message.includes('already') || error.message.includes('does not exist'))) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('already') ||
+        error.message.includes('does not exist') ||
+        error.message.includes('Rated match blocked') ||
+        error.message.includes('own account'))
+    ) {
       throw error;
     }
     handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
@@ -181,8 +315,11 @@ export async function enterMatchmaking(
   rated: boolean,
 ): Promise<{ matchedGameId: string | null; ticketId: string | null }> {
   const tc = parseTimeControl(timeControl);
+  const myDeviceId = getOrCreateDeviceId();
+  const { ipHash: myIpHash } = await getClientFingerprint();
+  const recentPeers = loadRecentRatedPeers();
 
-  // Look for an active searching opponent with matching time control and rated mode
+  // Paginated getDocs with small limit (never full collection snapshot)
   const q = query(
     collection(db, 'matchmaking'),
     where('status', '==', 'searching'),
@@ -193,11 +330,52 @@ export async function enterMatchmaking(
 
   try {
     const snap = await getDocs(q);
-    const opponentDoc = snap.docs.find((d) => (d.data() as { uid: string }).uid !== profile.uid);
+    const eligibleCandidates = snap.docs
+      .filter((d) => {
+        const opp = d.data() as { uid: string; deviceId?: string; ipHash?: string };
+        if (opp.uid === profile.uid) return false;
+        const recentSameIp = myIpHash
+          ? recentPeers.find((r) => r.key === `ip:${myIpHash}`)?.timestampMs
+          : undefined;
+        const farmCheck = checkRatedSelfFarming({
+          rated,
+          uidA: opp.uid,
+          uidB: profile.uid,
+          deviceIdA: opp.deviceId,
+          deviceIdB: myDeviceId,
+          ipHashA: opp.ipHash,
+          ipHashB: myIpHash,
+          recentSameIpMatchAtMs: recentSameIp,
+        });
+        if (!farmCheck.allowedRated) {
+          console.warn('[Anti-Farming] Skipped self-farming matchmaking candidate:', farmCheck.code);
+          return false;
+        }
+        return true;
+      })
+      .map((d) => {
+        const data = d.data() as { uid: string; rating?: number; createdAt?: unknown };
+        return {
+          id: d.id,
+          uid: data.uid,
+          rating: typeof data.rating === 'number' ? data.rating : 400,
+          createdAtMs: timestampToMs(data.createdAt),
+          docSnap: d,
+        };
+      });
+
+    const bestPick = pickBestMatchmakingCandidate(eligibleCandidates, profile.rating);
+    const opponentDoc = bestPick?.docSnap;
 
     if (opponentDoc) {
       const gameId = makeId('match');
-      const opp = opponentDoc.data() as { uid: string; username: string; rating: number };
+      const opp = opponentDoc.data() as {
+        uid: string;
+        username: string;
+        rating: number;
+        deviceId?: string;
+        ipHash?: string;
+      };
       const meWhite = Math.random() < 0.5;
       const initialMs = tc.initialSeconds * 1000;
       const startFen = new Chess().fen();
@@ -222,6 +400,10 @@ export async function enterMatchmaking(
           blackUid: meWhite ? opp.uid : profile.uid,
           blackName: meWhite ? opp.username : profile.username,
           blackRating: meWhite ? opp.rating : profile.rating,
+          whiteDeviceId: meWhite ? myDeviceId : (opp.deviceId ?? ''),
+          blackDeviceId: meWhite ? (opp.deviceId ?? '') : myDeviceId,
+          whiteIpHash: meWhite ? myIpHash : (opp.ipHash ?? ''),
+          blackIpHash: meWhite ? (opp.ipHash ?? '') : myIpHash,
           fen: startFen,
           pgn: '',
           moveCount: 0,
@@ -229,6 +411,10 @@ export async function enterMatchmaking(
           turn: 'w',
           whiteTimeMs: initialMs,
           blackTimeMs: initialMs,
+          turnStartedAt: now,
+          whiteLastSeenAt: now,
+          blackLastSeenAt: now,
+          drawOfferAt: now,
           status: 'active',
           result: '*',
           resultReason: '',
@@ -248,10 +434,13 @@ export async function enterMatchmaking(
         });
       });
 
+      if (rated && myIpHash) {
+        recordRecentRatedMatchPeer(`ip:${myIpHash}`);
+      }
       return { matchedGameId: gameId, ticketId: null };
     }
 
-    // No waiting opponent — enqueue our ticket
+    // No eligible opponent — enqueue our ticket
     const ticketId = makeId('ticket');
     const now = serverTimestamp();
     await setDoc(doc(db, 'matchmaking', ticketId), {
@@ -264,6 +453,8 @@ export async function enterMatchmaking(
       rated,
       status: 'searching',
       matchedGameId: '',
+      deviceId: myDeviceId,
+      ipHash: myIpHash,
       createdAt: now,
       updatedAt: now,
     });
@@ -277,21 +468,31 @@ export async function enterMatchmaking(
   }
 }
 
-export function subscribeToMatchmakingTicket(
+/** Lightweight single-document polling while waiting for match (no collection onSnapshot) */
+export function pollMatchmakingTicket(
   ticketId: string,
   onMatched: (gameId: string) => void,
 ): Unsubscribe {
-  return onSnapshot(
-    doc(db, 'matchmaking', ticketId),
-    (snap) => {
-      if (!snap.exists()) return;
+  let stopped = false;
+  const check = async () => {
+    if (stopped) return;
+    try {
+      const snap = await getDoc(doc(db, 'matchmaking', ticketId));
+      if (!snap.exists() || stopped) return;
       const data = snap.data() as { status: string; matchedGameId: string };
       if (data.status === 'matched' && data.matchedGameId) {
+        stopped = true;
         onMatched(data.matchedGameId);
       }
-    },
-    (error) => handleFirestoreError(error, OperationType.GET, `matchmaking/${ticketId}`),
-  );
+    } catch {
+      // Transient retry on next interval
+    }
+  };
+  const interval = window.setInterval(() => void check(), 2200);
+  return () => {
+    stopped = true;
+    window.clearInterval(interval);
+  };
 }
 
 export async function cancelMatchmakingTicket(ticketId: string): Promise<void> {
@@ -305,6 +506,7 @@ export async function cancelMatchmakingTicket(ticketId: string): Promise<void> {
   }
 }
 
+/** Realtime subscription — ONLY used for the active game room */
 export function subscribeToGame(
   gameId: string,
   onUpdate: (game: ChessGameDoc | null) => void,
@@ -322,224 +524,489 @@ export function subscribeToGame(
   );
 }
 
+/** Sends a lightweight serverTimestamp presence heartbeat for disconnect detection (20s rule) */
+export async function sendOnlineHeartbeat(gameId: string, side: 'w' | 'b'): Promise<void> {
+  try {
+    const now = serverTimestamp();
+    await updateDoc(doc(db, 'games', gameId), {
+      [side === 'w' ? 'whiteLastSeenAt' : 'blackLastSeenAt']: now,
+      updatedAt: now,
+    });
+  } catch {
+    // Non-fatal heartbeat miss (game may already be finished)
+  }
+}
+
+/** Atomic transactional move submission with server-timestamp clock deduction & never-negative clamp */
 export async function submitOnlineMove(
-  gameDoc: ChessGameDoc,
+  gameId: string,
   from: string,
   to: string,
   promotion: string | undefined,
-  whiteTimeMs: number,
-  blackTimeMs: number,
   myProfile: UserPublicProfile,
 ): Promise<boolean> {
-  const chess = new Chess();
-  if (gameDoc.pgn) {
-    chess.loadPgn(gameDoc.pgn);
-  } else {
-    chess.load(gameDoc.fen);
-  }
+  const gameRef = doc(db, 'games', gameId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return false;
+      const fresh = { id: snap.id, ...(snap.data() as Omit<ChessGameDoc, 'id'>) };
+      if (fresh.status !== 'active') return false;
 
-  const applied = chess.move({ from, to, promotion });
-  if (!applied) return false;
+      const isMyTurn =
+        (fresh.turn === 'w' && fresh.whiteUid === myProfile.uid) ||
+        (fresh.turn === 'b' && fresh.blackUid === myProfile.uid);
+      if (!isMyTurn) return false;
 
-  const isGameOver = chess.isGameOver();
-  let status: ChessGameDoc['status'] = 'active';
-  let result: ChessGameDoc['result'] = '*';
-  let resultReason = '';
-  let ratingDeltaWhite = 0;
-  let ratingDeltaBlack = 0;
+      const chess = new Chess();
+      if (fresh.pgn) {
+        try {
+          chess.loadPgn(fresh.pgn);
+        } catch {
+          chess.load(fresh.fen);
+        }
+      } else {
+        chess.load(fresh.fen);
+      }
 
-  if (isGameOver) {
-    status = 'completed';
-    if (chess.isCheckmate()) {
-      result = applied.color === 'w' ? '1-0' : '0-1';
-      resultReason = 'checkmate';
-    } else if (chess.isStalemate()) {
-      result = '1/2-1/2';
-      resultReason = 'stalemate';
-    } else if (chess.isThreefoldRepetition()) {
-      result = '1/2-1/2';
-      resultReason = 'repetition';
-    } else if (chess.isInsufficientMaterial()) {
-      result = '1/2-1/2';
-      resultReason = 'insufficient';
-    } else {
-      result = '1/2-1/2';
-      resultReason = 'fifty_move';
-    }
+      const applied = chess.move({ from, to, promotion });
+      if (!applied) return false;
 
-    if (gameDoc.rated) {
-      const elo = calculateEloDelta(
-        gameDoc.whiteRating,
-        gameDoc.blackRating,
-        myProfile.gamesPlayed,
-        15,
+      const isUnlimited = fresh.initialSeconds === 0;
+      const clock = computeServerClockRemaining({
+        whiteTimeMs: fresh.whiteTimeMs,
+        blackTimeMs: fresh.blackTimeMs,
+        turn: fresh.turn,
+        turnStartedAtMs: timestampToMs(fresh.turnStartedAt || fresh.updatedAt),
+        nowMs: getEstimatedServerNowMs(),
+        isActive: true,
+        moveCount: fresh.moveCount,
+        isUnlimited,
+      });
+
+      let status: ChessGameDoc['status'] = 'active';
+      let result: ChessGameDoc['result'] = '*';
+      let resultReason = '';
+      let ratingDeltaWhite = 0;
+      let ratingDeltaBlack = 0;
+
+      const nextWhiteMs = isUnlimited
+        ? 0
+        : applied.color === 'w'
+          ? Math.min(7200000, Math.max(0, Math.round(clock.whiteMs + fresh.incrementSeconds * 1000)))
+          : Math.min(7200000, Math.max(0, Math.round(clock.whiteMs)));
+      const nextBlackMs = isUnlimited
+        ? 0
+        : applied.color === 'b'
+          ? Math.min(7200000, Math.max(0, Math.round(clock.blackMs + fresh.incrementSeconds * 1000)))
+          : Math.min(7200000, Math.max(0, Math.round(clock.blackMs)));
+
+      if (chess.isGameOver()) {
+        status = 'completed';
+        if (chess.isCheckmate()) {
+          result = applied.color === 'w' ? '1-0' : '0-1';
+          resultReason = 'checkmate';
+        } else if (chess.isStalemate()) {
+          result = '1/2-1/2';
+          resultReason = 'stalemate';
+        } else if (chess.isThreefoldRepetition()) {
+          result = '1/2-1/2';
+          resultReason = 'repetition';
+        } else if (chess.isInsufficientMaterial()) {
+          result = '1/2-1/2';
+          resultReason = 'insufficient';
+        } else {
+          result = '1/2-1/2';
+          resultReason = 'fifty_move';
+        }
+
+        if (fresh.rated) {
+          const elo = calculateEloDelta(
+            fresh.whiteRating,
+            fresh.blackRating,
+            myProfile.gamesPlayed,
+            15,
+            result,
+          );
+          ratingDeltaWhite = elo.whiteDelta;
+          ratingDeltaBlack = elo.blackDelta;
+        }
+      }
+
+      const now = serverTimestamp();
+      tx.update(gameRef, {
+        fen: chess.fen(),
+        pgn: chess.pgn().slice(0, 15000),
+        moveCount: fresh.moveCount + 1,
+        lastMoveUci: from + to + (promotion ?? ''),
+        turn: chess.turn(),
+        whiteTimeMs: nextWhiteMs,
+        blackTimeMs: nextBlackMs,
+        turnStartedAt: now,
+        [applied.color === 'w' ? 'whiteLastSeenAt' : 'blackLastSeenAt']: now,
+        status,
         result,
-      );
-      ratingDeltaWhite = elo.whiteDelta;
-      ratingDeltaBlack = elo.blackDelta;
-    }
-  }
-
-  // Apply increment to moving side
-  const nextWhiteMs =
-    applied.color === 'w'
-      ? Math.min(7200000, Math.max(0, Math.round(whiteTimeMs + gameDoc.incrementSeconds * 1000)))
-      : Math.min(7200000, Math.max(0, Math.round(whiteTimeMs)));
-  const nextBlackMs =
-    applied.color === 'b'
-      ? Math.min(7200000, Math.max(0, Math.round(blackTimeMs + gameDoc.incrementSeconds * 1000)))
-      : Math.min(7200000, Math.max(0, Math.round(blackTimeMs)));
-
-  try {
-    await updateDoc(doc(db, 'games', gameDoc.id), {
-      fen: chess.fen(),
-      pgn: chess.pgn().slice(0, 15000),
-      moveCount: gameDoc.moveCount + 1,
-      lastMoveUci: from + to + (promotion ?? ''),
-      turn: chess.turn(),
-      whiteTimeMs: nextWhiteMs,
-      blackTimeMs: nextBlackMs,
-      status,
-      result,
-      resultReason,
-      drawOfferBy: '',
-      ratingDeltaWhite,
-      ratingDeltaBlack,
-      updatedAt: serverTimestamp(),
-    });
-    return true;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `games/${gameDoc.id}`);
-  }
-}
-
-export async function resignOnlineGame(
-  gameDoc: ChessGameDoc,
-  resigningUid: string,
-  myProfile: UserPublicProfile,
-): Promise<void> {
-  const isWhite = gameDoc.whiteUid === resigningUid;
-  const result: '1-0' | '0-1' = isWhite ? '0-1' : '1-0';
-  let ratingDeltaWhite = 0;
-  let ratingDeltaBlack = 0;
-
-  if (gameDoc.rated) {
-    const elo = calculateEloDelta(gameDoc.whiteRating, gameDoc.blackRating, myProfile.gamesPlayed, 15, result);
-    ratingDeltaWhite = elo.whiteDelta;
-    ratingDeltaBlack = elo.blackDelta;
-  }
-
-  try {
-    await updateDoc(doc(db, 'games', gameDoc.id), {
-      status: 'completed',
-      result,
-      resultReason: 'resignation',
-      drawOfferBy: '',
-      ratingDeltaWhite,
-      ratingDeltaBlack,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `games/${gameDoc.id}`);
-  }
-}
-
-export async function offerOnlineDraw(gameId: string, uid: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'games', gameId), {
-      drawOfferBy: uid,
-      updatedAt: serverTimestamp(),
+        resultReason,
+        drawOfferBy: '',
+        ratingDeltaWhite,
+        ratingDeltaBlack,
+        updatedAt: now,
+      });
+      return true;
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
   }
 }
 
-export async function acceptOnlineDraw(gameDoc: ChessGameDoc, myProfile: UserPublicProfile): Promise<void> {
-  let ratingDeltaWhite = 0;
-  let ratingDeltaBlack = 0;
-  if (gameDoc.rated) {
-    const elo = calculateEloDelta(gameDoc.whiteRating, gameDoc.blackRating, myProfile.gamesPlayed, 15, '1/2-1/2');
-    ratingDeltaWhite = elo.whiteDelta;
-    ratingDeltaBlack = elo.blackDelta;
-  }
+/** Transactional resignation — strictly own side only, ends game strictly once */
+export async function resignOnlineGame(
+  gameId: string,
+  resigningUid: string,
+  myProfile: UserPublicProfile,
+): Promise<boolean> {
+  const gameRef = doc(db, 'games', gameId);
   try {
-    await updateDoc(doc(db, 'games', gameDoc.id), {
-      status: 'completed',
-      result: '1/2-1/2',
-      resultReason: 'draw_agreement',
-      drawOfferBy: '',
-      ratingDeltaWhite,
-      ratingDeltaBlack,
-      updatedAt: serverTimestamp(),
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return false;
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'active') return false;
+
+      const isWhite = fresh.whiteUid === resigningUid;
+      const isBlack = fresh.blackUid === resigningUid;
+      if (!isWhite && !isBlack) return false;
+
+      const result: '1-0' | '0-1' = isWhite ? '0-1' : '1-0';
+      let ratingDeltaWhite = 0;
+      let ratingDeltaBlack = 0;
+
+      if (fresh.rated) {
+        const elo = calculateEloDelta(
+          fresh.whiteRating,
+          fresh.blackRating,
+          myProfile.gamesPlayed,
+          15,
+          result,
+        );
+        ratingDeltaWhite = elo.whiteDelta;
+        ratingDeltaBlack = elo.blackDelta;
+      }
+
+      tx.update(gameRef, {
+        status: 'completed',
+        result,
+        resultReason: 'resignation',
+        drawOfferBy: '',
+        ratingDeltaWhite,
+        ratingDeltaBlack,
+        updatedAt: serverTimestamp(),
+      });
+      return true;
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `games/${gameDoc.id}`);
+    handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
+  }
+}
+
+/** Transactional draw offer — max 1 pending at a time + 30s server cooldown */
+export async function offerOnlineDraw(gameId: string, uid: string): Promise<void> {
+  const gameRef = doc(db, 'games', gameId);
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) throw new Error('Game not found.');
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'active') throw new Error('Game is no longer active.');
+
+      const check = canOfferDrawNow(
+        fresh.drawOfferBy,
+        timestampToMs(fresh.drawOfferAt),
+        timestampToMs(fresh.createdAt),
+        getEstimatedServerNowMs(),
+      );
+      if (!check.allowed) {
+        throw new Error(check.reason || 'Draw offer is on cooldown.');
+      }
+
+      const now = serverTimestamp();
+      tx.update(gameRef, {
+        drawOfferBy: uid,
+        drawOfferAt: now,
+        updatedAt: now,
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.message.includes('Wait') || error.message.includes('pending'))) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
+  }
+}
+
+/** Transactional draw acceptance — only non-offerer can accept, ends game once */
+export async function acceptOnlineDraw(
+  gameId: string,
+  myProfile: UserPublicProfile,
+): Promise<boolean> {
+  const gameRef = doc(db, 'games', gameId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return false;
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'active') return false;
+      if (!fresh.drawOfferBy || fresh.drawOfferBy === myProfile.uid) return false;
+
+      let ratingDeltaWhite = 0;
+      let ratingDeltaBlack = 0;
+      if (fresh.rated) {
+        const elo = calculateEloDelta(
+          fresh.whiteRating,
+          fresh.blackRating,
+          myProfile.gamesPlayed,
+          15,
+          '1/2-1/2',
+        );
+        ratingDeltaWhite = elo.whiteDelta;
+        ratingDeltaBlack = elo.blackDelta;
+      }
+
+      tx.update(gameRef, {
+        status: 'completed',
+        result: '1/2-1/2',
+        resultReason: 'draw_agreement',
+        drawOfferBy: '',
+        ratingDeltaWhite,
+        ratingDeltaBlack,
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
   }
 }
 
 export async function declineOnlineDraw(gameId: string): Promise<void> {
+  const gameRef = doc(db, 'games', gameId);
   try {
-    await updateDoc(doc(db, 'games', gameId), {
-      drawOfferBy: '',
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return;
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'active' || !fresh.drawOfferBy) return;
+      tx.update(gameRef, {
+        drawOfferBy: '',
+        updatedAt: serverTimestamp(),
+      });
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
   }
 }
 
+/** Transactional timeout claim verified against server timestamp turnStartedAt (works in background tabs) */
 export async function claimOnlineTimeout(
-  gameDoc: ChessGameDoc,
-  flaggedSide: 'w' | 'b',
+  gameId: string,
   myProfile: UserPublicProfile,
-): Promise<void> {
-  const result: '1-0' | '0-1' = flaggedSide === 'w' ? '0-1' : '1-0';
-  let ratingDeltaWhite = 0;
-  let ratingDeltaBlack = 0;
-  if (gameDoc.rated) {
-    const elo = calculateEloDelta(gameDoc.whiteRating, gameDoc.blackRating, myProfile.gamesPlayed, 15, result);
-    ratingDeltaWhite = elo.whiteDelta;
-    ratingDeltaBlack = elo.blackDelta;
-  }
+): Promise<boolean> {
+  const gameRef = doc(db, 'games', gameId);
   try {
-    await updateDoc(doc(db, 'games', gameDoc.id), {
-      status: 'completed',
-      result,
-      resultReason: 'timeout',
-      whiteTimeMs: flaggedSide === 'w' ? 0 : gameDoc.whiteTimeMs,
-      blackTimeMs: flaggedSide === 'b' ? 0 : gameDoc.blackTimeMs,
-      drawOfferBy: '',
-      ratingDeltaWhite,
-      ratingDeltaBlack,
-      updatedAt: serverTimestamp(),
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return false;
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'active' || fresh.initialSeconds === 0 || fresh.moveCount <= 0) {
+        return false;
+      }
+
+      const clock = computeServerClockRemaining({
+        whiteTimeMs: fresh.whiteTimeMs,
+        blackTimeMs: fresh.blackTimeMs,
+        turn: fresh.turn,
+        turnStartedAtMs: timestampToMs(fresh.turnStartedAt || fresh.updatedAt),
+        nowMs: getEstimatedServerNowMs(),
+        isActive: true,
+        moveCount: fresh.moveCount,
+        isUnlimited: false,
+      });
+
+      if (!clock.flaggedSide) return false;
+      const flaggedSide = clock.flaggedSide;
+      const result: '1-0' | '0-1' = flaggedSide === 'w' ? '0-1' : '1-0';
+
+      let ratingDeltaWhite = 0;
+      let ratingDeltaBlack = 0;
+      if (fresh.rated) {
+        const elo = calculateEloDelta(
+          fresh.whiteRating,
+          fresh.blackRating,
+          myProfile.gamesPlayed,
+          15,
+          result,
+        );
+        ratingDeltaWhite = elo.whiteDelta;
+        ratingDeltaBlack = elo.blackDelta;
+      }
+
+      tx.update(gameRef, {
+        status: 'completed',
+        result,
+        resultReason: 'timeout',
+        whiteTimeMs: flaggedSide === 'w' ? 0 : fresh.whiteTimeMs,
+        blackTimeMs: flaggedSide === 'b' ? 0 : fresh.blackTimeMs,
+        drawOfferBy: '',
+        ratingDeltaWhite,
+        ratingDeltaBlack,
+        updatedAt: serverTimestamp(),
+      });
+      return true;
     });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `games/${gameDoc.id}`);
+  } catch {
+    return false;
   }
 }
 
+/** Transactional 20-second disconnect claim ("Opponent left") — awards win once */
+export async function claimOnlineAbandonment(
+  gameId: string,
+  myProfile: UserPublicProfile,
+): Promise<boolean> {
+  const gameRef = doc(db, 'games', gameId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return false;
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'active') return false;
+
+      const amWhite = fresh.whiteUid === myProfile.uid;
+      const amBlack = fresh.blackUid === myProfile.uid;
+      if (!amWhite && !amBlack) return false;
+
+      const oppLastSeenMs = timestampToMs(amWhite ? fresh.blackLastSeenAt : fresh.whiteLastSeenAt);
+      const disconnect = getOpponentDisconnectState(
+        oppLastSeenMs,
+        getEstimatedServerNowMs(),
+        DISCONNECT_TIMEOUT_MS,
+      );
+      if (!disconnect.disconnected) return false;
+
+      const result: '1-0' | '0-1' = amWhite ? '1-0' : '0-1';
+      let ratingDeltaWhite = 0;
+      let ratingDeltaBlack = 0;
+      if (fresh.rated) {
+        const elo = calculateEloDelta(
+          fresh.whiteRating,
+          fresh.blackRating,
+          myProfile.gamesPlayed,
+          15,
+          result,
+        );
+        ratingDeltaWhite = elo.whiteDelta;
+        ratingDeltaBlack = elo.blackDelta;
+      }
+
+      tx.update(gameRef, {
+        status: 'completed',
+        result,
+        resultReason: 'abandoned',
+        drawOfferBy: '',
+        ratingDeltaWhite,
+        ratingDeltaBlack,
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Applies ELO strictly ONCE per completed rated game inside a Firestore transaction,
+ * backed by immutable eloClaims/{gameId}_{uid}. Immune to page refresh & double-clicks.
+ * Casual / guest / local / AI games receive 0 ELO and never touch rating.
+ */
 export async function applyOwnCompletedGameStats(
-  profile: UserPublicProfile,
-  outcome: 'win' | 'loss' | 'draw',
-  ratingDelta: number,
-): Promise<void> {
-  const clampedDelta = Math.max(-45, Math.min(45, Math.round(ratingDelta)));
-  const newRating = Math.min(3500, Math.max(100, profile.rating + clampedDelta));
-  const highestRating = Math.max(profile.highestRating, newRating);
+  gameDoc: ChessGameDoc,
+  myUid: string,
+): Promise<{ applied: boolean; delta: number }> {
+  if (!gameDoc.rated || gameDoc.status !== 'completed' || gameDoc.result === '*') {
+    return { applied: false, delta: 0 };
+  }
+  if (gameDoc.mode !== 'online' && gameDoc.mode !== 'friend') {
+    return { applied: false, delta: 0 };
+  }
+  if (!gameDoc.whiteUid || !gameDoc.blackUid || gameDoc.whiteUid === gameDoc.blackUid) {
+    return { applied: false, delta: 0 };
+  }
+
+  const amWhite = gameDoc.whiteUid === myUid;
+  const amBlack = gameDoc.blackUid === myUid;
+  if (!amWhite && !amBlack) {
+    return { applied: false, delta: 0 };
+  }
+
+  const claimId = `${gameDoc.id}_${myUid}`;
+  const claimRef = doc(db, 'eloClaims', claimId);
+  const userRef = doc(db, 'users', myUid);
+
+  const outcome: 'win' | 'loss' | 'draw' =
+    gameDoc.result === '1/2-1/2'
+      ? 'draw'
+      : (gameDoc.result === '1-0' && amWhite) || (gameDoc.result === '0-1' && amBlack)
+        ? 'win'
+        : 'loss';
+
+  const delta = Math.max(
+    -45,
+    Math.min(45, Math.round(amWhite ? gameDoc.ratingDeltaWhite : gameDoc.ratingDeltaBlack)),
+  );
 
   try {
-    await updateDoc(doc(db, 'users', profile.uid), {
-      rating: newRating,
-      highestRating,
-      gamesPlayed: profile.gamesPlayed + 1,
-      wins: profile.wins + (outcome === 'win' ? 1 : 0),
-      losses: profile.losses + (outcome === 'loss' ? 1 : 0),
-      draws: profile.draws + (outcome === 'draw' ? 1 : 0),
-      updatedAt: serverTimestamp(),
+    const applied = await runTransaction(db, async (tx) => {
+      const [claimSnap, userSnap] = await Promise.all([tx.get(claimRef), tx.get(userRef)]);
+      if (claimSnap.exists() || !userSnap.exists()) {
+        return false; // Already applied (e.g. refresh or double trigger)
+      }
+
+      const current = userSnap.data() as UserPublicProfile;
+      if (current.lastRatedGameId === gameDoc.id) {
+        return false;
+      }
+
+      const newRating = Math.min(3500, Math.max(100, current.rating + delta));
+      const highestRating = Math.max(current.highestRating, newRating);
+      const now = serverTimestamp();
+
+      tx.set(claimRef, {
+        gameId: gameDoc.id,
+        uid: myUid,
+        delta,
+        outcome,
+        createdAt: now,
+      });
+
+      tx.update(userRef, {
+        rating: newRating,
+        highestRating,
+        gamesPlayed: current.gamesPlayed + 1,
+        wins: current.wins + (outcome === 'win' ? 1 : 0),
+        losses: current.losses + (outcome === 'loss' ? 1 : 0),
+        draws: current.draws + (outcome === 'draw' ? 1 : 0),
+        lastRatedGameId: gameDoc.id,
+        lastRatedAt: now,
+        updatedAt: now,
+      });
+
+      return true;
     });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${profile.uid}`);
+
+    return { applied, delta };
+  } catch {
+    return { applied: false, delta: 0 };
   }
 }
 
@@ -601,6 +1068,7 @@ export async function archiveFinishedSoloGame(
   }
 }
 
+/** Realtime chat subscription — ONLY active inside the game room */
 export function subscribeToGameMessages(
   gameId: string,
   onMessages: (messages: GameChatMessage[]) => void,
@@ -657,21 +1125,65 @@ export async function fetchLivePublicGames(): Promise<ChessGameDoc[]> {
   }
 }
 
+/** Bounded one-time query for open public rooms waiting for an opponent (no onSnapshot) */
+export async function fetchOpenWaitingRooms(excludeUid?: string): Promise<ChessGameDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'games'),
+      where('visibility', '==', 'public'),
+      where('status', '==', 'waiting'),
+      limit(10),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
+      .filter((g) => !excludeUid || g.creatorUid !== excludeUid)
+      .sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+/** Creates a color-swapped rematch room and notifies the previous opponent automatically */
+export async function createRematchRoom(
+  me: UserPublicProfile,
+  previousGame: ChessGameDoc,
+): Promise<{ gameId: string; roomCode: string }> {
+  const wasWhite = previousGame.whiteUid === me.uid;
+  const nextColor: 'white' | 'black' = wasWhite ? 'black' : 'white';
+  const oppUid = wasWhite ? previousGame.blackUid : previousGame.whiteUid;
+
+  const created = await createOnlineRoom(me, {
+    mode: 'friend',
+    colorChoice: nextColor,
+    timeControl: previousGame.timeControl || '10+0',
+    rated: previousGame.rated,
+    visibility: 'private',
+  });
+
+  if (oppUid && oppUid !== me.uid) {
+    void sendMatchInviteNotification(
+      me,
+      oppUid,
+      created.gameId,
+      created.roomCode,
+      previousGame.timeControl || '10+0',
+    ).catch(() => {});
+  }
+  return created;
+}
+
 export async function fetchUserGameHistory(uid: string): Promise<ChessGameDoc[]> {
   try {
     const q = query(
       collection(db, 'games'),
       where('participantUids', 'array-contains', uid),
-      limit(40),
+      limit(20),
     );
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
-      .sort((a, b) => {
-        const ta = (a.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-        const tb = (b.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-        return tb - ta;
-      });
+      .sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'games');
   }

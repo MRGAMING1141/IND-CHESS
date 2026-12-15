@@ -39,6 +39,10 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function clampRating(val) {
+      return val < 100 ? 100 : (val > 3500 ? 3500 : val);
+    }
+
     function isOfficialVerifiedEmail() {
       return isVerifiedUser() && request.auth.token.email == 'ffonlypro@gmail.com';
     }
@@ -61,10 +65,11 @@ service cloud.firestore {
         'showFriendsPublicly', 'allowChallenges', 'status', 'isOnline',
         'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'uid', 'username', 'usernameLower', 'displayName', 'avatar', 'country', 'bio',
-        'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
+        'uid', 'username', 'usernameLower', 'displayName', 'avatar', 'avatarModerationStatus',
+        'country', 'bio', 'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
         'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
         'showFriendsPublicly', 'allowChallenges', 'status', 'isOnline', 'verified',
+        'lastRatedGameId', 'lastRatedAt',
         'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
       ])
       && data.uid == userId
@@ -78,6 +83,7 @@ service cloud.firestore {
         || (data.avatar.size() <= 300 && data.avatar.matches('^https://.*'))
         || data.avatar.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
       )
+      && (!('avatarModerationStatus' in data) || data.avatarModerationStatus in ['approved', 'pending', 'rejected'])
       && data.country is string && data.country.size() >= 2 && data.country.size() <= 3 && data.country.matches('^[A-Z]{2,3}$')
       && data.bio is string && data.bio.size() <= 200
       && data.rating is number && data.rating >= 100 && data.rating <= 3500
@@ -94,6 +100,8 @@ service cloud.firestore {
       && data.status in ['active', 'suspended', 'banned']
       && data.isOnline is bool
       && (!('verified' in data) || data.verified is bool)
+      && (!('lastRatedGameId' in data) || (data.lastRatedGameId is string && data.lastRatedGameId.size() <= 128))
+      && (!('lastRatedAt' in data) || data.lastRatedAt is timestamp)
       && data.lastSeenAt is timestamp
       && data.usernameChangedAt is timestamp
       && data.createdAt is timestamp
@@ -106,15 +114,21 @@ service cloud.firestore {
         'soundEnabled', 'showCoordinates', 'blockedUids', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
         'uid', 'email', 'termsAccepted', 'theme', 'boardTheme',
-        'soundEnabled', 'showCoordinates', 'blockedUids', 'createdAt', 'updatedAt'
+        'pieceStyle', 'soundPack', 'animationPack',
+        'soundEnabled', 'soundVolume', 'pieceAnimation', 'showCoordinates', 'blockedUids', 'createdAt', 'updatedAt'
       ])
       && data.uid == userId
       && isValidId(data.uid)
       && data.email is string && data.email.size() <= 160
       && data.termsAccepted is bool
       && data.theme in ['dark', 'light']
-      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble']
+      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone']
+      && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal'])
+      && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass'])
+      && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel'])
       && data.soundEnabled is bool
+      && (!('soundVolume' in data) || (data.soundVolume is number && data.soundVolume >= 0 && data.soundVolume <= 1))
+      && (!('pieceAnimation' in data) || data.pieceAnimation in ['slide', 'jump', 'off'])
       && data.showCoordinates is bool
       && data.blockedUids is list && data.blockedUids.size() <= 50
       && (data.blockedUids.size() == 0 || data.blockedUids[0] is string)
@@ -140,6 +154,16 @@ service cloud.firestore {
       && data.createdAt is timestamp;
     }
 
+    function isValidEloClaim(data) {
+      return data.keys().hasAll(['gameId', 'uid', 'delta', 'outcome', 'createdAt'])
+      && data.keys().hasOnly(['gameId', 'uid', 'delta', 'outcome', 'createdAt'])
+      && isValidId(data.gameId)
+      && isValidId(data.uid)
+      && data.delta is number && data.delta >= -45 && data.delta <= 45
+      && data.outcome in ['win', 'loss', 'draw']
+      && data.createdAt is timestamp;
+    }
+
     function isValidGame(data) {
       return data.keys().hasAll([
         'roomCode', 'mode', 'visibility', 'rated', 'timeControl', 'initialSeconds', 'incrementSeconds',
@@ -151,6 +175,8 @@ service cloud.firestore {
         'roomCode', 'mode', 'visibility', 'rated', 'timeControl', 'initialSeconds', 'incrementSeconds',
         'whiteUid', 'whiteName', 'whiteRating', 'blackUid', 'blackName', 'blackRating',
         'fen', 'pgn', 'moveCount', 'lastMoveUci', 'turn', 'whiteTimeMs', 'blackTimeMs',
+        'turnStartedAt', 'whiteLastSeenAt', 'blackLastSeenAt', 'drawOfferAt',
+        'whiteDeviceId', 'blackDeviceId', 'whiteIpHash', 'blackIpHash',
         'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack',
         'spectatorCount', 'creatorUid', 'participantUids', 'createdAt', 'updatedAt'
       ])
@@ -174,12 +200,20 @@ service cloud.firestore {
       && data.turn in ['w', 'b']
       && data.whiteTimeMs is number && data.whiteTimeMs >= 0 && data.whiteTimeMs <= 7200000
       && data.blackTimeMs is number && data.blackTimeMs >= 0 && data.blackTimeMs <= 7200000
+      && (!('turnStartedAt' in data) || data.turnStartedAt is timestamp)
+      && (!('whiteLastSeenAt' in data) || data.whiteLastSeenAt is timestamp)
+      && (!('blackLastSeenAt' in data) || data.blackLastSeenAt is timestamp)
+      && (!('drawOfferAt' in data) || data.drawOfferAt is timestamp)
+      && (!('whiteDeviceId' in data) || (data.whiteDeviceId is string && data.whiteDeviceId.size() <= 64))
+      && (!('blackDeviceId' in data) || (data.blackDeviceId is string && data.blackDeviceId.size() <= 64))
+      && (!('whiteIpHash' in data) || (data.whiteIpHash is string && data.whiteIpHash.size() <= 64))
+      && (!('blackIpHash' in data) || (data.blackIpHash is string && data.blackIpHash.size() <= 64))
       && data.status in ['waiting', 'active', 'completed', 'aborted']
       && data.result in ['*', '1-0', '0-1', '1/2-1/2']
       && data.resultReason is string && data.resultReason.size() <= 40
       && data.drawOfferBy is string && data.drawOfferBy.size() <= 128
-      && data.ratingDeltaWhite is number && data.ratingDeltaWhite >= -100 && data.ratingDeltaWhite <= 100
-      && data.ratingDeltaBlack is number && data.ratingDeltaBlack >= -100 && data.ratingDeltaBlack <= 100
+      && data.ratingDeltaWhite is number && data.ratingDeltaWhite >= -45 && data.ratingDeltaWhite <= 45
+      && data.ratingDeltaBlack is number && data.ratingDeltaBlack >= -45 && data.ratingDeltaBlack <= 45
       && data.spectatorCount is number && data.spectatorCount >= 0 && data.spectatorCount <= 10000
       && isValidId(data.creatorUid)
       && data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2
@@ -213,7 +247,7 @@ service cloud.firestore {
         'rated', 'status', 'matchedGameId', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
         'uid', 'username', 'rating', 'timeControl', 'initialSeconds', 'incrementSeconds',
-        'rated', 'status', 'matchedGameId', 'createdAt', 'updatedAt'
+        'rated', 'status', 'matchedGameId', 'deviceId', 'ipHash', 'createdAt', 'updatedAt'
       ])
       && isValidId(data.uid)
       && data.username is string && data.username.size() >= 3 && data.username.size() <= 20
@@ -224,6 +258,8 @@ service cloud.firestore {
       && data.rated is bool
       && data.status in ['searching', 'matched', 'cancelled']
       && data.matchedGameId is string && data.matchedGameId.size() <= 128
+      && (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 64))
+      && (!('ipHash' in data) || (data.ipHash is string && data.ipHash.size() <= 64))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -317,9 +353,21 @@ service cloud.firestore {
       && data.createdAt is timestamp;
     }
 
+    function isValidAppEvents(data) {
+      return data.keys().hasAll(['doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'])
+      && data.keys().hasOnly(['doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'])
+      && data.doubleCoins is bool
+      && data.doubleExp is bool
+      && data.doubleGems is bool
+      && data.eventTitle is string && data.eventTitle.size() <= 80
+      && data.updatedBy == request.auth.uid
+      && isValidId(data.updatedBy)
+      && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
-    // 1. Public User Profiles (NO PII)
+    // 1. Public User Profiles (NO PII; owner-only writes, 14-day username cooldown, atomic single ELO claim)
     match /users/{userId} {
       allow get: if isValidId(userId) && (resource.data.status == 'active' || isOwner(userId) || isAdmin());
       allow list: if resource.data.status == 'active' || isAdmin();
@@ -328,6 +376,7 @@ service cloud.firestore {
         && isOwner(userId)
         && isValidUserPublic(incoming(), userId)
         && incoming().status == 'active'
+        && (!('avatarModerationStatus' in incoming()) || incoming().avatarModerationStatus in ['approved', 'pending'])
         && (
           (incoming().rating == 400 && incoming().highestRating == 400 && incoming().puzzleRating == 400)
           || (isOfficialVerifiedEmail() && incoming().rating == 1200 && incoming().highestRating == 1200 && incoming().puzzleRating == 1200)
@@ -354,23 +403,50 @@ service cloud.firestore {
           || (
             isOwner(userId)
             && incoming().status == existing().status
+            && (!('verified' in incoming()) || ('verified' in existing() && incoming().verified == existing().verified))
             && (
-              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatar', 'country', 'bio', 'showFriendsPublicly', 'allowChallenges', 'isOnline', 'lastSeenAt', 'updatedAt'])
+              // Branch A: Profile metadata & avatar update (no ELO, no username, no admin status)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName', 'avatar', 'avatarModerationStatus', 'country', 'bio',
+                  'showFriendsPublicly', 'allowChallenges', 'isOnline', 'lastSeenAt', 'updatedAt'
+                ])
+                && (!('avatarModerationStatus' in incoming()) || incoming().avatarModerationStatus in ['approved', 'pending'])
+              )
+              // Branch B: Username change with strict server-side 14-day cooldown
               || (
                 incoming().diff(existing()).affectedKeys().hasOnly(['username', 'usernameLower', 'usernameChangedAt', 'updatedAt'])
                 && incoming().usernameChangedAt == request.time
+                && incoming().usernameLower != existing().usernameLower
+                && incoming().usernameLower != 'ind_chess'
+                && request.time >= existing().usernameChangedAt + duration.value(14, 'd')
                 && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
               )
+              // Branch C: Puzzle stats update
               || (
                 incoming().diff(existing()).affectedKeys().hasOnly(['puzzleRating', 'puzzleStreak', 'puzzlesSolved', 'updatedAt'])
                 && incoming().puzzleRating >= existing().puzzleRating - 40
                 && incoming().puzzleRating <= existing().puzzleRating + 40
               )
+              // Branch D: Transactional single-application ELO update backed by immutable eloClaims/{gameId}_{uid}
               || (
-                incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws', 'updatedAt'])
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
+                  'lastRatedGameId', 'lastRatedAt', 'updatedAt'
+                ])
                 && incoming().gamesPlayed == existing().gamesPlayed + 1
-                && incoming().rating >= existing().rating - 45
-                && incoming().rating <= existing().rating + 45
+                && (incoming().wins + incoming().losses + incoming().draws) == (existing().wins + existing().losses + existing().draws + 1)
+                && 'lastRatedGameId' in incoming()
+                && isValidId(incoming().lastRatedGameId)
+                && (!('lastRatedGameId' in existing()) || incoming().lastRatedGameId != existing().lastRatedGameId)
+                && 'lastRatedAt' in incoming()
+                && incoming().lastRatedAt == request.time
+                && !exists(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId))
+                && existsAfter(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId))
+                && incoming().rating == clampRating(
+                  existing().rating + getAfter(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId)).data.delta
+                )
+                && incoming().highestRating == (incoming().rating > existing().highestRating ? incoming().rating : existing().highestRating)
               )
             )
           )
@@ -398,7 +474,11 @@ service cloud.firestore {
           isAdmin()
           || (
             isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'boardTheme', 'soundEnabled', 'showCoordinates', 'blockedUids', 'termsAccepted', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'theme', 'boardTheme', 'pieceStyle', 'soundPack', 'animationPack',
+              'soundEnabled', 'soundVolume', 'pieceAnimation',
+              'showCoordinates', 'blockedUids', 'termsAccepted', 'updatedAt'
+            ])
           )
         );
       allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -428,7 +508,56 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(userId);
     }
 
-    // 5. Chess Games (Real-Time Multiplayer, Private Rooms & Match Archive)
+    // 4b. Immutable ELO Claims (Guarantees ELO updates strictly once per completed rated game)
+    match /eloClaims/{claimId} {
+      allow get: if isSignedIn() && isValidId(claimId) && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(claimId)
+        && isValidEloClaim(incoming())
+        && claimId == incoming().gameId + '_' + request.auth.uid
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/games/$(incoming().gameId))
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.status == 'completed'
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.rated == true
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.mode in ['online', 'friend']
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid != ''
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid != ''
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid != get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid
+        && request.auth.uid in get(/databases/$(database)/documents/games/$(incoming().gameId)).data.participantUids
+        && (
+          !('whiteDeviceId' in get(/databases/$(database)/documents/games/$(incoming().gameId)).data)
+          || !('blackDeviceId' in get(/databases/$(database)/documents/games/$(incoming().gameId)).data)
+          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId == ''
+          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId == ''
+          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId != get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId
+        )
+        && (
+          (
+            request.auth.uid == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid
+            && incoming().delta == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.ratingDeltaWhite
+            && (
+              (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1-0' && incoming().outcome == 'win')
+              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '0-1' && incoming().outcome == 'loss')
+              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1/2-1/2' && incoming().outcome == 'draw')
+            )
+          )
+          || (
+            request.auth.uid == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid
+            && incoming().delta == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.ratingDeltaBlack
+            && (
+              (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '0-1' && incoming().outcome == 'win')
+              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1-0' && incoming().outcome == 'loss')
+              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1/2-1/2' && incoming().outcome == 'draw')
+            )
+          )
+        );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 5. Chess Games (Single Source of Truth: serverTimestamp clocks, 20s disconnect, 30s draw cooldown, self-play block)
     match /games/{gameId} {
       allow get: if isValidId(gameId) && (
         resource.data.visibility == 'public'
@@ -448,27 +577,63 @@ service cloud.firestore {
         && incoming().creatorUid == request.auth.uid
         && request.auth.uid in incoming().participantUids
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          !incoming().rated
+          || (
+            incoming().mode in ['online', 'friend']
+            && (incoming().whiteUid == '' || incoming().blackUid == '' || incoming().whiteUid != incoming().blackUid)
+            && (
+              !('whiteDeviceId' in incoming())
+              || !('blackDeviceId' in incoming())
+              || incoming().whiteDeviceId == ''
+              || incoming().blackDeviceId == ''
+              || incoming().whiteDeviceId != incoming().blackDeviceId
+            )
+          )
+        );
       allow update: if isVerifiedUser()
         && isValidId(gameId)
         && isValidGame(incoming())
         && incoming().creatorUid == existing().creatorUid
         && incoming().createdAt == existing().createdAt
+        && incoming().rated == existing().rated
+        && incoming().mode == existing().mode
+        && incoming().initialSeconds == existing().initialSeconds
+        && incoming().incrementSeconds == existing().incrementSeconds
         && incoming().updatedAt == request.time
         && (
           isAdmin()
           || (
             existing().status in ['waiting', 'active']
             && (
-              // Action 1: Join a waiting game into the open seat
+              // Action 1: Join a waiting game into the open seat (blocks self-join on rated games)
               (
                 existing().status == 'waiting'
                 && incoming().status == 'active'
-                && incoming().diff(existing()).affectedKeys().hasOnly(['whiteUid', 'whiteName', 'whiteRating', 'blackUid', 'blackName', 'blackRating', 'status', 'participantUids', 'updatedAt'])
+                && (!existing().rated || existing().creatorUid != request.auth.uid)
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'whiteUid', 'whiteName', 'whiteRating', 'whiteDeviceId', 'whiteIpHash', 'whiteLastSeenAt',
+                  'blackUid', 'blackName', 'blackRating', 'blackDeviceId', 'blackIpHash', 'blackLastSeenAt',
+                  'status', 'participantUids', 'turnStartedAt', 'updatedAt'
+                ])
                 && request.auth.uid in incoming().participantUids
                 && (
                   (existing().whiteUid == '' && incoming().whiteUid == request.auth.uid && incoming().blackUid == existing().blackUid)
                   || (existing().blackUid == '' && incoming().blackUid == request.auth.uid && incoming().whiteUid == existing().whiteUid)
+                )
+                && (
+                  !existing().rated
+                  || (
+                    incoming().whiteUid != incoming().blackUid
+                    && (
+                      !('whiteDeviceId' in incoming())
+                      || !('blackDeviceId' in incoming())
+                      || incoming().whiteDeviceId == ''
+                      || incoming().blackDeviceId == ''
+                      || incoming().whiteDeviceId != incoming().blackDeviceId
+                    )
+                  )
                 )
               )
               // Action 2: Creator aborts waiting room
@@ -478,7 +643,7 @@ service cloud.firestore {
                 && incoming().status == 'aborted'
                 && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultReason', 'updatedAt'])
               )
-              // Action 3: Play a turn move (strict turn enforcement + moveCount + 1)
+              // Action 3: Play a turn move (strict turn enforcement + moveCount + 1 + server turnStartedAt)
               || (
                 existing().status == 'active'
                 && (
@@ -488,21 +653,120 @@ service cloud.firestore {
                 )
                 && incoming().moveCount == existing().moveCount + 1
                 && incoming().turn != existing().turn
+                && (!('turnStartedAt' in incoming()) || incoming().turnStartedAt == request.time)
+                && incoming().drawOfferBy == ''
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'fen', 'pgn', 'moveCount', 'lastMoveUci', 'turn',
-                  'whiteTimeMs', 'blackTimeMs', 'status', 'result', 'resultReason',
+                  'whiteTimeMs', 'blackTimeMs', 'turnStartedAt', 'whiteLastSeenAt', 'blackLastSeenAt',
+                  'status', 'result', 'resultReason',
                   'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
                 ])
               )
-              // Action 4: Offer/decline/accept draw, resign, or claim timeout
+              // Action 4a: Participant presence heartbeat (only updates own lastSeenAt)
+              || (
+                existing().status == 'active'
+                && (
+                  (existing().whiteUid == request.auth.uid
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['whiteLastSeenAt', 'updatedAt'])
+                    && incoming().whiteLastSeenAt == request.time)
+                  || (existing().blackUid == request.auth.uid
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['blackLastSeenAt', 'updatedAt'])
+                    && incoming().blackLastSeenAt == request.time)
+                )
+              )
+              // Action 4b: Offer draw (max 1 pending at a time + 30s server cooldown)
               || (
                 existing().status == 'active'
                 && request.auth.uid in existing().participantUids
-                && (incoming().drawOfferBy == '' || incoming().drawOfferBy == request.auth.uid)
-                && (incoming().resultReason != 'draw_agreement' || (existing().drawOfferBy != '' && existing().drawOfferBy != request.auth.uid))
+                && existing().drawOfferBy == ''
+                && incoming().drawOfferBy == request.auth.uid
+                && incoming().drawOfferAt == request.time
+                && (
+                  !('drawOfferAt' in existing())
+                  || existing().drawOfferAt == existing().createdAt
+                  || request.time >= existing().drawOfferAt + duration.value(30, 's')
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly(['drawOfferBy', 'drawOfferAt', 'updatedAt'])
+              )
+              // Action 4c: Decline or cancel pending draw offer
+              || (
+                existing().status == 'active'
+                && request.auth.uid in existing().participantUids
+                && existing().drawOfferBy != ''
+                && incoming().drawOfferBy == ''
+                && incoming().diff(existing()).affectedKeys().hasOnly(['drawOfferBy', 'updatedAt'])
+              )
+              // Action 4d: Accept pending draw offer (only the non-offerer can accept)
+              || (
+                existing().status == 'active'
+                && request.auth.uid in existing().participantUids
+                && existing().drawOfferBy != ''
+                && existing().drawOfferBy != request.auth.uid
+                && incoming().status == 'completed'
+                && incoming().result == '1/2-1/2'
+                && incoming().resultReason == 'draw_agreement'
+                && incoming().drawOfferBy == ''
                 && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'drawOfferBy', 'status', 'result', 'resultReason',
-                  'whiteTimeMs', 'blackTimeMs', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
+                  'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
+                ])
+              )
+              // Action 4e: Resign (strictly own side only — prevents resigning opponent)
+              || (
+                existing().status == 'active'
+                && incoming().status == 'completed'
+                && incoming().resultReason == 'resignation'
+                && incoming().drawOfferBy == ''
+                && (
+                  (existing().whiteUid == request.auth.uid && incoming().result == '0-1')
+                  || (existing().blackUid == request.auth.uid && incoming().result == '1-0')
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
+                ])
+              )
+              // Action 4f: Timeout claim verified against server timestamp turnStartedAt
+              || (
+                existing().status == 'active'
+                && request.auth.uid in existing().participantUids
+                && existing().initialSeconds > 0
+                && existing().moveCount > 0
+                && 'turnStartedAt' in existing()
+                && incoming().status == 'completed'
+                && incoming().resultReason == 'timeout'
+                && incoming().drawOfferBy == ''
+                && (
+                  (existing().turn == 'w'
+                    && request.time >= existing().turnStartedAt + duration.value(existing().whiteTimeMs, 'ms')
+                    && incoming().result == '0-1'
+                    && incoming().whiteTimeMs == 0)
+                  || (existing().turn == 'b'
+                    && request.time >= existing().turnStartedAt + duration.value(existing().blackTimeMs, 'ms')
+                    && incoming().result == '1-0'
+                    && incoming().blackTimeMs == 0)
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'result', 'resultReason', 'whiteTimeMs', 'blackTimeMs',
+                  'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
+                ])
+              )
+              // Action 4g: Opponent disconnect win after 20s without heartbeat
+              || (
+                existing().status == 'active'
+                && incoming().status == 'completed'
+                && incoming().resultReason == 'abandoned'
+                && incoming().drawOfferBy == ''
+                && (
+                  (existing().whiteUid == request.auth.uid
+                    && 'blackLastSeenAt' in existing()
+                    && request.time >= existing().blackLastSeenAt + duration.value(20, 's')
+                    && incoming().result == '1-0')
+                  || (existing().blackUid == request.auth.uid
+                    && 'whiteLastSeenAt' in existing()
+                    && request.time >= existing().whiteLastSeenAt + duration.value(20, 's')
+                    && incoming().result == '0-1')
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
                 ])
               )
             )
@@ -510,7 +774,7 @@ service cloud.firestore {
         );
       allow delete: if isAdmin() && isValidId(gameId);
 
-      // 5b. In-Game Chat Messages (Master Gate checking parent game via get())
+      // 5b. In-Game Chat Messages (Participant-only write, verified against parent game)
       match /messages/{messageId} {
         allow get: if isValidId(gameId) && isValidId(messageId) && (
           get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public'
@@ -534,7 +798,7 @@ service cloud.firestore {
       }
     }
 
-    // 6. Room Code Direct Lookup (No List Enumeration)
+    // 6. Room Code Direct Lookup (No List Enumeration; hardened close/match guards)
     match /roomCodes/{roomCode} {
       allow get: if isSignedIn() && isValidRoomCode(roomCode);
       allow list: if false;
@@ -542,6 +806,7 @@ service cloud.firestore {
         && isValidRoomCode(roomCode)
         && isValidRoomCodeLookup(incoming())
         && incoming().creatorUid == request.auth.uid
+        && incoming().status == 'open'
         && incoming().createdAt == request.time;
       allow update: if isVerifiedUser()
         && isValidRoomCode(roomCode)
@@ -550,7 +815,17 @@ service cloud.firestore {
         && incoming().creatorUid == existing().creatorUid
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
-        && (isAdmin() || existing().status == 'open');
+        && (
+          isAdmin()
+          || (existing().creatorUid == request.auth.uid && incoming().status == 'closed')
+          || (
+            existing().status == 'open'
+            && incoming().status == 'matched'
+            && exists(/databases/$(database)/documents/games/$(existing().gameId))
+            && get(/databases/$(database)/documents/games/$(existing().gameId)).data.status == 'active'
+            && request.auth.uid in get(/databases/$(database)/documents/games/$(existing().gameId)).data.participantUids
+          )
+        );
       allow delete: if isVerifiedUser() && isValidRoomCode(roomCode) && (existing().creatorUid == request.auth.uid || isAdmin());
     }
 
@@ -762,6 +1037,24 @@ service cloud.firestore {
         && isValidAdminLog(incoming())
         && incoming().createdAt == request.time;
       allow update: if false;
+      allow delete: if false;
+    }
+
+    // 15. Application Live Event Multipliers (Public get on 'events', strictly Admin-only writes)
+    match /appConfig/{docId} {
+      allow get: if docId == 'events';
+      allow list: if false;
+      allow create: if isAdmin()
+        && docId == 'events'
+        && isValidAppEvents(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && docId == 'events'
+        && isValidAppEvents(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'
+        ]);
       allow delete: if false;
     }
   }

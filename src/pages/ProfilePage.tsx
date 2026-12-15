@@ -18,10 +18,11 @@ import {
   validateUsername,
 } from '../chess/validation';
 import { calculateWinRate } from '../chess/elo';
-import { AVATAR_PRESETS, COUNTRIES } from '../chess/types';
+import { AVATAR_PRESETS, COUNTRIES, type AvatarModerationStatus } from '../chess/types';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { QrCodeCard } from '../components/QrCodeCard';
 
 export function ProfilePage() {
   const {
@@ -39,6 +40,9 @@ export function ProfilePage() {
 
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
   const [avatar, setAvatar] = useState(profile?.avatar ?? AVATAR_PRESETS[0].id);
+  const [avatarModerationStatus, setAvatarModerationStatus] = useState<AvatarModerationStatus>(
+    profile?.avatarModerationStatus ?? 'approved',
+  );
   const [country, setCountry] = useState(profile?.country ?? 'IN');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [showFriendsPublicly, setShowFriendsPublicly] = useState(profile?.showFriendsPublicly ?? true);
@@ -53,6 +57,7 @@ export function ProfilePage() {
     if (!profile) return;
     setDisplayName(profile.displayName);
     setAvatar(profile.avatar);
+    setAvatarModerationStatus(profile.avatarModerationStatus ?? 'approved');
     setCountry(profile.country);
     setBio(profile.bio);
     setShowFriendsPublicly(profile.showFriendsPublicly);
@@ -61,28 +66,28 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="max-w-2xl mx-auto rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-8 text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-full bg-[#EFF4EE] dark:bg-[#202D24] flex items-center justify-center text-[#1F5E3B] dark:text-[#B8E08A]">
+      <div className="max-w-2xl mx-auto rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-8 text-center space-y-4">
+        <div className="w-14 h-14 mx-auto rounded-full bg-[#E8B400]/15 flex items-center justify-center text-[#B58900] dark:text-[#E8B400]">
           <UserRound size={26} />
         </div>
-        <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+        <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
           Your IND Chess Profile
         </h1>
-        <p className="text-sm text-[#55635B] dark:text-[#9AA89F] max-w-md mx-auto">
+        <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] max-w-md mx-auto">
           Sign in with Google to claim a unique handle, track your ELO rating across devices, earn achievements, and play rated online games.
         </p>
         <div className="pt-2 flex flex-wrap justify-center gap-3">
           <button
             type="button"
             onClick={() => void handleGoogleLogin()}
-            className="px-5 py-2.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+            className="px-5 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00]"
           >
             Continue with Google
           </button>
           <button
             type="button"
             onClick={() => setPage('Play')}
-            className="px-4 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-sm font-semibold"
+            className="px-4 py-2.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-sm font-semibold"
           >
             Play as guest
           </button>
@@ -146,6 +151,7 @@ export function ProfilePage() {
       await updateUserProfile(profile.uid, {
         displayName,
         avatar,
+        avatarModerationStatus,
         country,
         bio,
         showFriendsPublicly,
@@ -190,7 +196,7 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       {/* Header Identity Card */}
-      <section className="rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4">
             <AvatarDisplay
@@ -200,11 +206,11 @@ export function ProfilePage() {
               textClass="text-3xl"
             />
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE] flex items-center gap-2 flex-wrap">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2 flex-wrap">
                 <span>{profile.displayName}</span>
                 {profile.verified && <VerifiedBadge size={22} />}
               </h1>
-              <div className="text-xs sm:text-sm text-[#55635B] dark:text-[#9AA89F] flex flex-wrap items-center gap-1.5 mt-0.5">
+              <div className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span className="font-mono-num inline-flex items-center gap-1">
                   @{profile.username}
                 </span>
@@ -223,27 +229,27 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 sm:gap-6 border-t sm:border-t-0 pt-4 sm:pt-0 border-[#E7ECE5] dark:border-[#24312A]">
+          <div className="grid grid-cols-3 gap-4 sm:gap-6 border-t sm:border-t-0 pt-4 sm:pt-0 border-[#E2E8F0] dark:border-[#22252E]">
             <div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Rating</div>
-              <div className="font-mono-num text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Rating</div>
+              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 {profile.rating}
               </div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Peak {profile.highestRating}</div>
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Peak {profile.highestRating}</div>
             </div>
             <div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Record</div>
-              <div className="font-mono-num text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Record</div>
+              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 {profile.wins}-{profile.losses}-{profile.draws}
               </div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{winRate}% score</div>
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{winRate}% score</div>
             </div>
             <div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">Puzzles</div>
-              <div className="font-mono-num text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Puzzles</div>
+              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 {profile.puzzleRating}
               </div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
                 {profile.puzzlesSolved} solved
               </div>
             </div>
@@ -256,18 +262,18 @@ export function ProfilePage() {
         <div className="lg:col-span-7 space-y-6">
           <form
             onSubmit={handleSaveProfile}
-            className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-4"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4"
           >
             <div className="flex items-center gap-2">
-              <Edit3 size={16} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
-              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <Edit3 size={16} className="text-[#B58900] dark:text-[#E8B400]" />
+              <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Edit profile
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-1">
+                <label className="block text-xs font-medium text-[#52555E] dark:text-[#9CA3AF] mb-1">
                   Display name
                 </label>
                 <input
@@ -275,18 +281,18 @@ export function ProfilePage() {
                   maxLength={40}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-[#F8F8F6] dark:bg-[#12141A] text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-1">
+                <label className="block text-xs font-medium text-[#52555E] dark:text-[#9CA3AF] mb-1">
                   Country
                 </label>
                 <select
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-[#F8F8F6] dark:bg-[#12141A] text-sm"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -297,10 +303,15 @@ export function ProfilePage() {
               </div>
             </div>
 
-            <AvatarPicker value={avatar} onChange={setAvatar} label="Profile photo or emblem" />
+            <AvatarPicker
+              value={avatar}
+              onChange={setAvatar}
+              onModerationStatusChange={setAvatarModerationStatus}
+              label="Profile photo or emblem"
+            />
 
             <div>
-              <label className="block text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-1">
+              <label className="block text-xs font-medium text-[#52555E] dark:text-[#9CA3AF] mb-1">
                 Bio (max 200 characters)
               </label>
               <textarea
@@ -309,7 +320,7 @@ export function ProfilePage() {
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Favorite openings, club, or chess goals..."
-                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm resize-none"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-[#F8F8F6] dark:bg-[#12141A] text-sm resize-none"
               />
             </div>
 
@@ -320,7 +331,7 @@ export function ProfilePage() {
                   type="checkbox"
                   checked={allowChallenges}
                   onChange={(e) => setAllowChallenges(e.target.checked)}
-                  className="accent-[#1F5E3B]"
+                  className="accent-[#E8B400]"
                 />
               </label>
               <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
@@ -329,7 +340,7 @@ export function ProfilePage() {
                   type="checkbox"
                   checked={showFriendsPublicly}
                   onChange={(e) => setShowFriendsPublicly(e.target.checked)}
-                  className="accent-[#1F5E3B]"
+                  className="accent-[#E8B400]"
                 />
               </label>
             </div>
@@ -337,7 +348,7 @@ export function ProfilePage() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
             >
               {savingProfile && <Loader2 size={15} className="animate-spin" />}
               Save profile changes
@@ -347,15 +358,15 @@ export function ProfilePage() {
           {/* Username Change with 14-day Cooldown */}
           <form
             onSubmit={handleChangeUsername}
-            className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3"
           >
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
-              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <ShieldCheck size={16} className="text-[#B58900] dark:text-[#E8B400]" />
+              <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Change username
               </h2>
             </div>
-            <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
               {allowOfficialHandle
                 ? `Official admin account: you may claim the reserved ${OFFICIAL_HANDLE} handle immediately.`
                 : '3–20 characters (letters, numbers, underscores). Case-insensitive uniqueness is enforced with a 14-day cooldown between changes.'}
@@ -365,7 +376,7 @@ export function ProfilePage() {
                 type="button"
                 disabled={savingUsername}
                 onClick={() => setNewUsername(OFFICIAL_HANDLE)}
-                className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline"
+                className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
               >
                 Use official handle: {OFFICIAL_HANDLE}
               </button>
@@ -381,12 +392,12 @@ export function ProfilePage() {
                     ? 'Enter new username'
                     : `Available in ${usernameCooldown.daysRemaining} day(s)`
                 }
-                className="flex-1 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm disabled:opacity-60"
+                className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={!usernameCooldown.allowed || savingUsername || !newUsername.trim()}
-                className="px-4 py-2 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-sm font-semibold hover:bg-[#EFF4EE] dark:hover:bg-[#202D24] disabled:opacity-40 whitespace-nowrap"
+                className="px-4 py-2 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-sm font-semibold hover:bg-[#E8B400]/10 disabled:opacity-40 whitespace-nowrap"
               >
                 {savingUsername ? 'Updating...' : 'Update handle'}
               </button>
@@ -397,16 +408,25 @@ export function ProfilePage() {
           </form>
         </div>
 
-        {/* Right: Achievements + Recent Games */}
+        {/* Right: QR Share + Achievements + Recent Games */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3">
+          <QrCodeCard
+            title="My Friend QR Code"
+            subtitle="Friends can scan this QR or open your link to add you instantly."
+            value={`${window.location.origin}${window.location.pathname}?addFriend=${encodeURIComponent(profile.username)}`}
+            badgeText={`@${profile.username}`}
+            compact
+            onCopied={() => notify('Copied your friend profile link!', 'success')}
+          />
+
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Award size={16} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
-              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <Award size={16} className="text-[#B58900] dark:text-[#E8B400]" />
+              <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Milestones
               </h2>
             </div>
-            <ul className="divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+            <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
               {achievements.map((a) => (
                 <li key={a.id} className="py-3 flex items-start gap-2.5">
                   <CheckCircle2
@@ -418,49 +438,49 @@ export function ProfilePage() {
                     }
                   />
                   <div>
-                    <div className="text-sm font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+                    <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
                       {a.title}
                     </div>
-                    <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{a.desc}</div>
+                    <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{a.desc}</div>
                   </div>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-5 space-y-3">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Recent local games
               </h2>
               <button
                 type="button"
                 onClick={() => setPage('History')}
-                className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline"
+                className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
               >
                 Full history
               </button>
             </div>
             {localGames.length === 0 ? (
-              <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
                 Play a match to see instant replay links here.
               </p>
             ) : (
-              <ul className="divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+              <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
                 {localGames.slice(0, 4).map((g) => (
                   <li key={g.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">
                         {g.whiteName} vs {g.blackName}
                       </div>
-                      <div className="text-xs text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+                      <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
                         {g.result} · {g.timeControl}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openGameInAnalysis(g.pgn)}
-                      className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline shrink-0"
+                      className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline shrink-0"
                     >
                       Analyze
                     </button>

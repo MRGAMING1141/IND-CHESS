@@ -12,27 +12,29 @@ import {
   Handshake,
   Lightbulb,
   Loader2,
+  MessageSquare,
   Pause,
   Play,
   RotateCcw,
   Send,
   Settings2,
   ShieldAlert,
+  Sparkles,
   Swords,
+  TrendingUp,
   UserPlus,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ChessBoard } from '../components/ChessBoard';
+import { ChessBoard, type BoardGameOverBanner } from '../components/ChessBoard';
 import { CustomGameModal } from '../components/CustomGameModal';
 import { EvalBar } from '../components/EvalBar';
 import { engineClient } from '../chess/engineClient';
 import { DIFFICULTY_CONFIG, evaluatePositionWhiteCp } from '../chess/engine';
 import {
   applyCustomMove,
-  chooseCustomAiMove,
   countKingsOnBoard,
   createCustomGame,
   customStateToFen,
@@ -44,25 +46,37 @@ import {
   type CustomArmyCounts,
   type CustomGameState,
 } from '../chess/customRules';
+import {
+  canOfferDrawNow,
+  computeServerClockRemaining,
+  DISCONNECT_TIMEOUT_MS,
+  getOpponentDisconnectState,
+} from '../chess/hardening';
 import { chessSound } from '../chess/sound';
 import { formatClock, isUnlimitedTimeControl, parseTimeControl } from '../chess/validation';
+import { clearActiveOnlineGameSession } from '../lib/localStore';
 import {
   acceptOnlineDraw,
   applyOwnCompletedGameStats,
   archiveFinishedSoloGame,
   cancelMatchmakingTicket,
+  claimOnlineAbandonment,
   claimOnlineTimeout,
   createOnlineRoom,
   declineOnlineDraw,
   enterMatchmaking,
+  getClientFingerprint,
+  getEstimatedServerNowMs,
   joinRoomByCode,
   offerOnlineDraw,
+  pollMatchmakingTicket,
   resignOnlineGame,
   sendGameChatMessage,
+  sendOnlineHeartbeat,
   submitOnlineMove,
   subscribeToGame,
   subscribeToGameMessages,
-  subscribeToMatchmakingTicket,
+  timestampToMs,
 } from '../lib/multiplayerService';
 import { submitAbuseReport } from '../lib/socialService';
 import {
@@ -81,6 +95,7 @@ export interface PlayLaunchConfig {
   spectateGameId?: string;
   joinCode?: string;
   autoStart?: boolean;
+  initialMove?: { from: Square; to: Square; promotion?: PieceSymbol };
 }
 
 interface PlayPageProps {
@@ -89,19 +104,45 @@ interface PlayPageProps {
 }
 
 const AI_LEVELS: AiDifficulty[] = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert', 'Max'];
+const QUICK_CHAT_CHIPS = ['Good luck!', 'Nice move!', 'Great tactic!', 'GG'];
+
+interface LocalChatEntry {
+  id: string;
+  senderName: string;
+  text: string;
+  isBot?: boolean;
+}
+
+const BOT_REPLIES = [
+  'Focusing on the center!',
+  'Sharp move — calculating my reply.',
+  'Good game so far, keep pushing!',
+  'Watch your king safety on that diagonal.',
+];
+
+// Beginner-sorted time controls: Unlimited & Rapid first, down to fast Bullet
+const BEGINNER_SORTED_TIME_CONTROLS = [...TIME_CONTROLS].sort((a, b) => {
+  if (a.initialSeconds === 0) return -1;
+  if (b.initialSeconds === 0) return 1;
+  return b.initialSeconds - a.initialSeconds;
+});
 
 export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const {
     profile,
     prefs,
+    botStats,
+    adaptiveBot,
     updatePreferences,
     notify,
     handleGoogleLogin,
     saveLocalGame,
+    recordBotResult,
     openGameInAnalysis,
     activeOnlineGameId,
     setActiveOnlineGameId,
     refreshProfile,
+    grantReward,
   } = useApp();
 
   // Lobby vs Active Game
@@ -112,11 +153,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [rated, setRated] = useState(true);
   const [roomVisibility, setRoomVisibility] = useState<'public' | 'private'>('private');
 
-  // AI settings
-  const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('Medium');
-  const [aiThinkMs, setAiThinkMs] = useState(600);
-  const [aiWhiteLevel, setAiWhiteLevel] = useState<AiDifficulty>('Medium');
-  const [aiBlackLevel, setAiBlackLevel] = useState<AiDifficulty>('Hard');
+  // AI settings: Adaptive 400-ELO+ Bot ON by default (never 1400 default!)
+  const [adaptiveBotEnabled, setAdaptiveBotEnabled] = useState(true);
+  const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('Beginner');
+  const [aiThinkMs, setAiThinkMs] = useState(DIFFICULTY_CONFIG.Beginner.defaultTimeMs);
+  const [aiWhiteLevel, setAiWhiteLevel] = useState<AiDifficulty>('Beginner');
+  const [aiBlackLevel, setAiBlackLevel] = useState<AiDifficulty>('Easy');
   const [aiVsAiRunning, setAiVsAiRunning] = useState(false);
 
   // Local / AI game state
@@ -141,21 +183,39 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [searchingOnline, setSearchingOnline] = useState(false);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [chatMessages, setChatMessages] = useState<GameChatMessage[]>([]);
+  const [localChatMessages, setLocalChatMessages] = useState<LocalChatEntry[]>([
+    { id: 'init', senderName: 'IND Bot', text: 'Ready for a match! Send a quick message anytime.', isBot: true },
+  ]);
   const [chatInput, setChatInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState<'cheating' | 'chat_abuse' | 'harassment' | 'other'>('cheating');
   const [reportDetails, setReportDetails] = useState('');
   const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
+  const [actionBusy, setActionBusy] = useState(false);
 
   const savedGameIdsRef = useRef<Set<string>>(new Set());
   const onlineStatsAppliedRef = useRef<Set<string>>(new Set());
+  const timeoutClaimedRef = useRef<Set<string>>(new Set());
+  const abandonClaimedRef = useRef<Set<string>>(new Set());
+  const actionBusyRef = useRef(false);
+  const matchPollUnsubRef = useRef<(() => void) | null>(null);
   const currentSessionIdRef = useRef(`local_${Date.now()}`);
 
   const isOnlineSession = Boolean(onlineGame);
   const isUnlimitedTime = onlineGame
     ? onlineGame.initialSeconds === 0 || isUnlimitedTimeControl(onlineGame.timeControl)
     : isUnlimitedTimeControl(timeControl);
+
+  // Prime salted client fingerprint & server time offset on mount
+  useEffect(() => {
+    void getClientFingerprint();
+    return () => {
+      matchPollUnsubRef.current?.();
+      matchPollUnsubRef.current = null;
+    };
+  }, []);
 
   // Initialize a local/AI/AI-vs-AI match (with optional custom army composition)
   const startOfflineMatch = useCallback(
@@ -164,10 +224,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       tcStr: string,
       chosenColor: 'white' | 'black' | 'random' = 'white',
       customArmies?: { white: CustomArmyCounts; black: CustomArmyCounts } | null,
+      initialMove?: { from: Square; to: Square; promotion?: PieceSymbol },
     ) => {
       const tc = parseTimeControl(tcStr);
-      const resolved: PieceColor =
-        chosenColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : chosenColor === 'white' ? 'w' : 'b';
+      const resolved: PieceColor = initialMove
+        ? 'w'
+        : chosenColor === 'random'
+          ? Math.random() < 0.5
+            ? 'w'
+            : 'b'
+          : chosenColor === 'white'
+            ? 'w'
+            : 'b';
       setOnlineGame(null);
       setActiveOnlineGameId(null);
       setMode(nextMode);
@@ -182,8 +250,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         setEvalCp(evaluateCustomPositionWhiteCp(nextCustom));
       } else {
         setCustomGame(null);
-        setChess(new Chess());
-        setEvalCp(0);
+        const fresh = new Chess();
+        if (initialMove) {
+          try {
+            const mv = fresh.move({
+              from: initialMove.from,
+              to: initialMove.to,
+              promotion: initialMove.promotion,
+            });
+            if (mv) {
+              if (mv.captured) chessSound.playCapture();
+              else chessSound.playMove();
+            }
+          } catch {
+            // Ignore invalid initial move
+          }
+        }
+        setChess(fresh);
+        setEvalCp(evaluatePositionWhiteCp(fresh));
       }
 
       setWhiteTimeMs(tc.initialSeconds * 1000);
@@ -192,6 +276,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setMateIn(null);
       setHintMove(null);
       setAiVsAiRunning(nextMode === 'ai_vs_ai');
+      setLocalChatMessages([
+        {
+          id: `start_${Date.now()}`,
+          senderName: nextMode === 'ai' ? 'IND Bot' : nextMode === 'ai_vs_ai' ? 'Exhibition' : 'Match Room',
+          text:
+            nextMode === 'ai'
+              ? 'Good luck! Use Takeback to rewind your move and mine.'
+              : nextMode === 'ai_vs_ai'
+                ? 'Engines warmed up — live commentary enabled.'
+                : 'Two-player match ready. Share notes or quick GG reactions here.',
+          isBot: nextMode !== 'local',
+        },
+      ]);
       currentSessionIdRef.current = `local_${Date.now()}`;
       setView('playing');
     },
@@ -212,7 +309,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setCustomModalOpen(true);
       setView('lobby');
     } else if (launchConfig.mode === 'ai' || launchConfig.mode === 'local' || launchConfig.mode === 'ai_vs_ai') {
-      startOfflineMatch(launchConfig.mode, launchConfig.timeControl ?? timeControl, colorChoice);
+      startOfflineMatch(
+        launchConfig.mode,
+        launchConfig.timeControl ?? timeControl,
+        colorChoice,
+        null,
+        launchConfig.initialMove,
+      );
     } else {
       setMode(launchConfig.mode);
       setView('lobby');
@@ -220,7 +323,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     onClearLaunch();
   }, [launchConfig, onClearLaunch, startOfflineMatch, timeControl, colorChoice, setActiveOnlineGameId]);
 
-  // Subscribe to active online Firestore game
+  // Subscribe to active online Firestore game (only active game room uses realtime onSnapshot)
   useEffect(() => {
     if (!activeOnlineGameId) {
       setOnlineGame(null);
@@ -228,12 +331,25 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       return;
     }
     setView('playing');
+    void getClientFingerprint();
     const unsubGame = subscribeToGame(activeOnlineGameId, (docData) => {
       setOnlineGame(docData);
       if (docData) {
         setMode(docData.mode);
-        setWhiteTimeMs(docData.whiteTimeMs);
-        setBlackTimeMs(docData.blackTimeMs);
+        const nowServer = getEstimatedServerNowMs();
+        const computed = computeServerClockRemaining({
+          whiteTimeMs: docData.whiteTimeMs,
+          blackTimeMs: docData.blackTimeMs,
+          turn: docData.turn,
+          turnStartedAtMs: timestampToMs(docData.turnStartedAt || docData.updatedAt),
+          nowMs: nowServer,
+          isActive: docData.status === 'active',
+          moveCount: docData.moveCount,
+          isUnlimited: docData.initialSeconds === 0,
+        });
+        setWhiteTimeMs(computed.whiteMs);
+        setBlackTimeMs(computed.blackMs);
+        setClockNowMs(nowServer);
         if (profile && docData.blackUid === profile.uid) {
           setOrientation('black');
         } else if (profile && docData.whiteUid === profile.uid) {
@@ -248,13 +364,32 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     };
   }, [activeOnlineGameId, profile]);
 
-  // Apply ELO update once when an online game finishes
+  // 5-second serverTimestamp heartbeat while participating in an active online game
+  useEffect(() => {
+    if (!onlineGame || !profile || onlineGame.status !== 'active') return;
+    const mySide: PieceColor | null =
+      onlineGame.whiteUid === profile.uid
+        ? 'w'
+        : onlineGame.blackUid === profile.uid
+          ? 'b'
+          : null;
+    if (!mySide) return;
+
+    void sendOnlineHeartbeat(onlineGame.id, mySide);
+    const beat = window.setInterval(() => {
+      void sendOnlineHeartbeat(onlineGame.id, mySide);
+    }, 5000);
+    return () => window.clearInterval(beat);
+  }, [onlineGame?.id, onlineGame?.status, onlineGame?.whiteUid, onlineGame?.blackUid, profile?.uid]);
+
+  // Apply ELO update strictly ONCE via Firestore transaction when an online game finishes
   useEffect(() => {
     if (!onlineGame || !profile) return;
     if (onlineGame.status !== 'completed' || onlineGame.result === '*') return;
     if (!onlineGame.participantUids.includes(profile.uid)) return;
     if (onlineStatsAppliedRef.current.has(onlineGame.id)) return;
     onlineStatsAppliedRef.current.add(onlineGame.id);
+    clearActiveOnlineGameSession();
 
     const amWhite = onlineGame.whiteUid === profile.uid;
     const outcome: 'win' | 'loss' | 'draw' =
@@ -265,7 +400,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           : 'loss';
     const delta = onlineGame.rated ? (amWhite ? onlineGame.ratingDeltaWhite : onlineGame.ratingDeltaBlack) : 0;
 
-    chessSound.playGameOver(outcome === 'win');
+    chessSound.playGameOver(outcome === 'win', onlineGame.resultReason);
+    grantReward(
+      outcome === 'win'
+        ? { coins: 40, gems: 6, exp: 55 }
+        : outcome === 'draw'
+          ? { coins: 20, gems: 3, exp: 35 }
+          : { coins: 10, gems: 1, exp: 20 },
+    );
     saveLocalGame({
       id: onlineGame.id,
       mode: onlineGame.mode,
@@ -281,10 +423,17 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       dateIso: new Date().toISOString(),
     });
 
-    void applyOwnCompletedGameStats(profile, outcome, delta)
-      .then(() => refreshProfile())
-      .catch(() => {});
-  }, [onlineGame, profile, saveLocalGame, refreshProfile]);
+    if (onlineGame.rated) {
+      void applyOwnCompletedGameStats(onlineGame, profile.uid)
+        .then((res) => {
+          if (res.applied) {
+            return refreshProfile();
+          }
+          return undefined;
+        })
+        .catch(() => {});
+    }
+  }, [onlineGame, profile, saveLocalGame, refreshProfile, grantReward]);
 
   // Active board instance (either synced online game or local chess state)
   const displayChess = useMemo(() => {
@@ -411,7 +560,61 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     return { result: '*', label: `${chess.turn() === 'w' ? 'White' : 'Black'} to move`, reason: '' };
   }, [onlineGame, manualResult, customGame, chess, displayChess]);
 
-  // Persist completed offline games automatically
+  // Active bot ELO and label (adaptive by default, or manual override)
+  const activeBotElo = adaptiveBotEnabled
+    ? adaptiveBot.targetElo
+    : DIFFICULTY_CONFIG[aiDifficulty].estimatedElo;
+  const activeBotDifficulty: AiDifficulty = adaptiveBotEnabled ? adaptiveBot.difficulty : aiDifficulty;
+  const activeBotName = adaptiveBotEnabled
+    ? `IND Bot (${adaptiveBot.targetElo} ELO)`
+    : `IND Engine (${aiDifficulty})`;
+
+  const boardIsCheck = useMemo(() => {
+    if (isGameOver) return false;
+    if (customGame) return getAttackedKingSquares(customGame, customGame.turn).length > 0;
+    return displayChess.inCheck();
+  }, [isGameOver, customGame, displayChess]);
+
+  const boardResultBanner = useMemo<BoardGameOverBanner | null>(() => {
+    if (!isGameOver || gameResult.result === '*') return null;
+    const reason = gameResult.reason;
+    const badge =
+      reason === 'checkmate'
+        ? 'Checkmate'
+        : reason === 'stalemate'
+          ? 'Stalemate'
+          : reason === 'repetition' || reason === 'insufficient' || reason === 'fifty_move' || reason === 'draw'
+            ? 'Draw'
+            : reason === 'timeout'
+              ? 'Time Out'
+              : reason === 'resignation'
+                ? 'Resigned'
+                : reason === 'abandoned'
+                  ? 'Opponent Left'
+                  : reason === 'all_kings_captured' || reason === 'king_captured'
+                    ? 'King Captured'
+                    : 'Match Over';
+
+    const title =
+      gameResult.result === '1/2-1/2'
+        ? 'Game Drawn'
+        : onlineGame
+          ? gameResult.result === '1-0'
+            ? `${onlineGame.whiteName} Wins`
+            : `${onlineGame.blackName} Wins`
+          : gameResult.result === '1-0'
+            ? 'White Wins'
+            : 'Black Wins';
+
+    return {
+      result: gameResult.result,
+      badge,
+      title,
+      subtitle: `${gameResult.result} · ${gameResult.label}`,
+    };
+  }, [isGameOver, gameResult, onlineGame]);
+
+  // Persist completed offline games automatically & update adaptive bot win/loss streak
   useEffect(() => {
     if (isOnlineSession || !isGameOver || gameResult.result === '*') return;
     const sid = currentSessionIdRef.current;
@@ -422,7 +625,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       mode === 'ai'
         ? humanColor === 'w'
           ? profile?.username || 'You'
-          : `IND Engine (${aiDifficulty})`
+          : activeBotName
         : mode === 'ai_vs_ai'
           ? `Engine (${aiWhiteLevel})`
           : 'White';
@@ -430,7 +633,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       mode === 'ai'
         ? humanColor === 'b'
           ? profile?.username || 'You'
-          : `IND Engine (${aiDifficulty})`
+          : activeBotName
         : mode === 'ai_vs_ai'
           ? `Engine (${aiBlackLevel})`
           : 'Black';
@@ -460,7 +663,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const userWon =
       (humanColor === 'w' && gameResult.result === '1-0') ||
       (humanColor === 'b' && gameResult.result === '0-1');
-    chessSound.playGameOver(userWon);
+    const isDraw = gameResult.result === '1/2-1/2';
+    chessSound.playGameOver(userWon, gameResult.reason);
+
+    if (mode !== 'ai_vs_ai') {
+      grantReward(
+        userWon
+          ? { coins: 30, gems: 5, exp: 45 }
+          : isDraw
+            ? { coins: 15, gems: 2, exp: 25 }
+            : { coins: 8, gems: 1, exp: 15 },
+      );
+    }
+
+    // Update adaptive bot win/loss streak after standard AI games
+    if (mode === 'ai' && !customGame) {
+      const outcome = isDraw ? 'draw' : userWon ? 'win' : 'loss';
+      recordBotResult(outcome, activeBotElo);
+    }
 
     if (profile && !customGame) {
       const tc = parseTimeControl(timeControl);
@@ -486,19 +706,101 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     mode,
     humanColor,
     profile,
-    aiDifficulty,
+    activeBotName,
+    activeBotElo,
     aiWhiteLevel,
     aiBlackLevel,
     timeControl,
     chess,
     customGame,
     saveLocalGame,
+    recordBotResult,
+    grantReward,
   ]);
 
-  // Chess Clocks Ticker (skipped in Infinity / Unlimited time mode)
+  // Server-timestamp online clock + background-tab timeout claim + 20s disconnect ("Opponent left")
   useEffect(() => {
-    if (view !== 'playing' || isGameOver || isUnlimitedTime) return;
-    if (onlineGame && onlineGame.status !== 'active') return;
+    if (view !== 'playing' || !onlineGame || onlineGame.status !== 'active') return;
+
+    const syncOnlineTimers = () => {
+      const nowServer = getEstimatedServerNowMs();
+      setClockNowMs(nowServer);
+
+      const computed = computeServerClockRemaining({
+        whiteTimeMs: onlineGame.whiteTimeMs,
+        blackTimeMs: onlineGame.blackTimeMs,
+        turn: onlineGame.turn,
+        turnStartedAtMs: timestampToMs(onlineGame.turnStartedAt || onlineGame.updatedAt),
+        nowMs: nowServer,
+        isActive: true,
+        moveCount: onlineGame.moveCount,
+        isUnlimited: onlineGame.initialSeconds === 0,
+      });
+      setWhiteTimeMs(computed.whiteMs);
+      setBlackTimeMs(computed.blackMs);
+
+      if (!profile) return;
+      const mySide: PieceColor | null =
+        onlineGame.whiteUid === profile.uid
+          ? 'w'
+          : onlineGame.blackUid === profile.uid
+            ? 'b'
+            : null;
+      if (!mySide) return;
+
+      // Auto-claim timeout once when active player flags (works immediately after background tab resumes)
+      if (
+        computed.flaggedSide &&
+        onlineGame.initialSeconds > 0 &&
+        onlineGame.moveCount > 0 &&
+        !timeoutClaimedRef.current.has(onlineGame.id)
+      ) {
+        timeoutClaimedRef.current.add(onlineGame.id);
+        void claimOnlineTimeout(onlineGame.id, profile).then((claimed) => {
+          if (!claimed) {
+            timeoutClaimedRef.current.delete(onlineGame.id);
+          }
+        });
+      }
+
+      // 20-second disconnect detection ("Opponent left") -> awards win once
+      const oppLastSeenMs = timestampToMs(
+        mySide === 'w' ? onlineGame.blackLastSeenAt : onlineGame.whiteLastSeenAt,
+      );
+      const disconnect = getOpponentDisconnectState(
+        oppLastSeenMs,
+        nowServer,
+        DISCONNECT_TIMEOUT_MS,
+      );
+      if (disconnect.disconnected && !abandonClaimedRef.current.has(onlineGame.id)) {
+        abandonClaimedRef.current.add(onlineGame.id);
+        void claimOnlineAbandonment(onlineGame.id, profile).then((claimed) => {
+          if (claimed) {
+            notify('Opponent left. You win by abandonment.', 'success');
+          } else {
+            abandonClaimedRef.current.delete(onlineGame.id);
+          }
+        });
+      }
+    };
+
+    syncOnlineTimers();
+    const timer = window.setInterval(syncOnlineTimers, 250);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncOnlineTimers();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [view, onlineGame, profile, notify]);
+
+  // Offline Chess Clocks Ticker (skipped in Infinity / Unlimited time mode and online games)
+  useEffect(() => {
+    if (view !== 'playing' || isOnlineSession || isGameOver || isUnlimitedTime) return;
     if (mode === 'ai_vs_ai' && !aiVsAiRunning) return;
     if (moveHistory.length === 0) return;
 
@@ -506,7 +808,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       if (activeTurn === 'w') {
         setWhiteTimeMs((prev) => {
           const next = Math.max(0, prev - 250);
-          if (next === 0 && !isOnlineSession) {
+          if (next === 0) {
             setManualResult({ result: '0-1', reason: 'timeout' });
           }
           return next;
@@ -514,7 +816,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       } else {
         setBlackTimeMs((prev) => {
           const next = Math.max(0, prev - 250);
-          if (next === 0 && !isOnlineSession) {
+          if (next === 0) {
             setManualResult({ result: '1-0', reason: 'timeout' });
           }
           return next;
@@ -523,9 +825,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }, 250);
 
     return () => window.clearInterval(timer);
-  }, [view, isGameOver, isUnlimitedTime, onlineGame, mode, aiVsAiRunning, moveHistory.length, activeTurn, isOnlineSession]);
+  }, [view, isOnlineSession, isGameOver, isUnlimitedTime, mode, aiVsAiRunning, moveHistory.length, activeTurn]);
 
-  // AI Engine Turn Execution (Web Worker for standard chess, custom alpha-beta search for custom armies)
+  // AI Engine Turn Execution (strictly in Web Worker for both standard and custom chess)
   useEffect(() => {
     if (view !== 'playing' || isOnlineSession || isGameOver) return;
     const turnNow = customGame ? customGame.turn : chess.turn();
@@ -536,14 +838,29 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     let cancelled = false;
     setThinking(true);
     const level =
-      mode === 'ai_vs_ai' ? (turnNow === 'w' ? aiWhiteLevel : aiBlackLevel) : aiDifficulty;
-    const thinkBudget = mode === 'ai_vs_ai' ? 350 : aiThinkMs;
-    const delayMs = mode === 'ai_vs_ai' ? 420 : 180;
+      mode === 'ai_vs_ai' ? (turnNow === 'w' ? aiWhiteLevel : aiBlackLevel) : activeBotDifficulty;
+    const thinkBudget =
+      mode === 'ai_vs_ai'
+        ? 350
+        : adaptiveBotEnabled
+          ? adaptiveBot.thinkTimeMs
+          : aiThinkMs;
+    const delayMs = mode === 'ai_vs_ai' ? 420 : 220;
+    const adaptiveOverrides =
+      mode === 'ai' && adaptiveBotEnabled
+        ? {
+            maxDepth: adaptiveBot.maxDepth,
+            noiseCp: adaptiveBot.noiseCp,
+            blunderRate: adaptiveBot.blunderRate,
+            skipQuiescence: adaptiveBot.skipQuiescence,
+            useBook: adaptiveBot.useBook,
+          }
+        : undefined;
 
     const timeout = window.setTimeout(async () => {
       try {
         if (customGame) {
-          const pick = chooseCustomAiMove(customGame, level, thinkBudget);
+          const pick = await engineClient.searchCustomMove(customGame, level, thinkBudget);
           if (cancelled || !pick) return;
           const applied = applyCustomMove(customGame, pick.move.from, pick.move.to, pick.move.promotion);
           if (applied) {
@@ -568,7 +885,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           return;
         }
 
-        const res = await engineClient.searchBestMove(chess.fen(), level, thinkBudget);
+        const res = await engineClient.searchBestMove(
+          chess.fen(),
+          level,
+          thinkBudget,
+          false,
+          adaptiveOverrides,
+        );
         if (cancelled || !res) return;
         const next = new Chess();
         if (chess.pgn()) next.loadPgn(chess.pgn());
@@ -589,10 +912,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               setBlackTimeMs((t) => t + tc.incrementSeconds * 1000);
             }
           }
-          if (next.inCheck()) chessSound.playCheck();
-          else if (applied.captured) chessSound.playCapture();
-          else if (applied.san.startsWith('O-O')) chessSound.playCastle();
-          else chessSound.playMove();
+          if (!next.isGameOver()) {
+            if (next.inCheck()) chessSound.playCheck();
+            else if (applied.captured) chessSound.playCapture();
+            else if (applied.san.startsWith('O-O')) chessSound.playCastle();
+            else chessSound.playMove();
+          } else if (applied.captured) {
+            chessSound.playCapture();
+          }
 
           setChess(next);
           setEvalCp(res.evalCpWhite);
@@ -619,7 +946,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     aiVsAiRunning,
     aiWhiteLevel,
     aiBlackLevel,
-    aiDifficulty,
+    activeBotDifficulty,
+    adaptiveBotEnabled,
+    adaptiveBot,
     aiThinkMs,
     timeControl,
   ]);
@@ -641,12 +970,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
       try {
         const ok = await submitOnlineMove(
-          onlineGame,
+          onlineGame.id,
           from,
           to,
           promotion,
-          whiteTimeMs,
-          blackTimeMs,
           profile,
         );
         if (ok) {
@@ -709,10 +1036,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       }
     }
 
-    if (next.inCheck()) chessSound.playCheck();
-    else if (applied.captured) chessSound.playCapture();
-    else if (applied.san.startsWith('O-O')) chessSound.playCastle();
-    else chessSound.playMove();
+    if (!next.isGameOver()) {
+      if (next.inCheck()) chessSound.playCheck();
+      else if (applied.captured) chessSound.playCapture();
+      else if (applied.san.startsWith('O-O')) chessSound.playCastle();
+      else chessSound.playMove();
+    } else if (applied.captured) {
+      chessSound.playCapture();
+    }
 
     setChess(next);
     setEvalCp(evaluatePositionWhiteCp(next));
@@ -728,7 +1059,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     setThinking(true);
     try {
       if (customGame) {
-        const pick = chooseCustomAiMove(customGame, 'Hard', 300);
+        const pick = await engineClient.searchCustomMove(customGame, 'Hard', 300);
         if (pick) {
           setHintMove({ from: pick.move.from, to: pick.move.to });
           setEvalCp(pick.evalCpWhite);
@@ -794,8 +1125,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         notify('Match found! Game started.', 'success');
       } else if (res.ticketId) {
         setMatchTicketId(res.ticketId);
-        const unsub = subscribeToMatchmakingTicket(res.ticketId, (gid) => {
-          unsub();
+        matchPollUnsubRef.current?.();
+        matchPollUnsubRef.current = pollMatchmakingTicket(res.ticketId, (gid) => {
+          matchPollUnsubRef.current?.();
+          matchPollUnsubRef.current = null;
           setSearchingOnline(false);
           setMatchTicketId(null);
           setActiveOnlineGameId(gid);
@@ -809,11 +1142,28 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   }
 
   async function handleCancelMatchmaking() {
+    matchPollUnsubRef.current?.();
+    matchPollUnsubRef.current = null;
     if (matchTicketId) {
       await cancelMatchmakingTicket(matchTicketId);
     }
     setMatchTicketId(null);
     setSearchingOnline(false);
+  }
+
+  // Guarded single-flight runner for online end-of-game & draw actions (prevents double-click)
+  async function runGuardedOnlineAction(fn: () => Promise<void>) {
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
+    setActionBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Action could not be completed.', 'error');
+    } finally {
+      actionBusyRef.current = false;
+      setActionBusy(false);
+    }
   }
 
   async function handleCreateFriendRoom(customVisibility?: 'public' | 'private') {
@@ -855,15 +1205,52 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
   }
 
+  async function sendChatText(rawText: string) {
+    const clean = rawText.trim().slice(0, 280);
+    if (!clean) return;
+
+    if (onlineGame) {
+      if (!profile) {
+        notify('Sign in to send messages in online rooms.', 'info');
+        return;
+      }
+      try {
+        await sendGameChatMessage(onlineGame.id, profile, clean);
+        setChatInput('');
+      } catch (err) {
+        notify(err instanceof Error ? err.message : 'Could not send message.', 'error');
+      }
+      return;
+    }
+
+    const sender = profile?.username || (mode === 'local' ? 'Player' : 'You');
+    const entry: LocalChatEntry = {
+      id: `lc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      senderName: sender,
+      text: clean,
+    };
+    setLocalChatMessages((prev) => [...prev.slice(-39), entry]);
+    setChatInput('');
+
+    if (mode === 'ai') {
+      const reply = BOT_REPLIES[Math.floor(Math.random() * BOT_REPLIES.length)];
+      window.setTimeout(() => {
+        setLocalChatMessages((prev) => [
+          ...prev.slice(-39),
+          {
+            id: `bot_${Date.now()}`,
+            senderName: 'IND Bot',
+            text: reply,
+            isBot: true,
+          },
+        ]);
+      }, 380);
+    }
+  }
+
   async function handleSendChat(e: React.FormEvent) {
     e.preventDefault();
-    if (!onlineGame || !profile || !chatInput.trim()) return;
-    try {
-      await sendGameChatMessage(onlineGame.id, profile, chatInput);
-      setChatInput('');
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not send message.', 'error');
-    }
+    await sendChatText(chatInput);
   }
 
   async function handleReportSubmit(e: React.FormEvent) {
@@ -923,6 +1310,28 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   const isSpectating = Boolean(onlineGame && !myOnlineColor);
 
+  const oppDisconnectState = useMemo(() => {
+    if (!onlineGame || onlineGame.status !== 'active' || !myOnlineColor) {
+      return { disconnected: false, elapsedMs: 0, remainingSec: 20 };
+    }
+    const oppLastSeenMs = timestampToMs(
+      myOnlineColor === 'w' ? onlineGame.blackLastSeenAt : onlineGame.whiteLastSeenAt,
+    );
+    return getOpponentDisconnectState(oppLastSeenMs, clockNowMs, DISCONNECT_TIMEOUT_MS);
+  }, [onlineGame, myOnlineColor, clockNowMs]);
+
+  const drawOfferState = useMemo(() => {
+    if (!onlineGame || onlineGame.status !== 'active') {
+      return { allowed: false, cooldownRemainingSec: 0 };
+    }
+    return canOfferDrawNow(
+      onlineGame.drawOfferBy,
+      timestampToMs(onlineGame.drawOfferAt),
+      timestampToMs(onlineGame.createdAt),
+      clockNowMs,
+    );
+  }, [onlineGame, clockNowMs]);
+
   const allowedColor: PieceColor | 'both' = onlineGame
     ? myOnlineColor ?? 'w'
     : mode === 'ai'
@@ -937,6 +1346,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const blackKingsLeft = customGame ? countKingsOnBoard(customGame.board, 'b') : 1;
 
   // Player banners (top vs bottom based on board orientation)
+  const botSubtitle = adaptiveBotEnabled
+    ? `${adaptiveBot.targetElo} ELO · ${adaptiveBot.streakStatus}`
+    : `~${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo} ELO · Manual`;
+
   const whiteBanner = onlineGame
     ? { name: onlineGame.whiteName, sub: `${onlineGame.whiteRating} ELO`, time: whiteTimeMs, isTurn: activeTurn === 'w' }
     : {
@@ -944,16 +1357,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           mode === 'ai'
             ? humanColor === 'w'
               ? profile?.username || 'You'
-              : `IND Engine (${aiDifficulty})`
+              : activeBotName
             : mode === 'ai_vs_ai'
               ? `White Engine (${aiWhiteLevel})`
               : 'White Player',
         sub: [
           mode === 'ai' && humanColor === 'b'
-            ? `~${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo} ELO`
+            ? botSubtitle
             : mode === 'ai_vs_ai'
               ? `~${DIFFICULTY_CONFIG[aiWhiteLevel].estimatedElo} ELO`
-              : 'White',
+              : mode === 'ai'
+                ? `${profile ? profile.rating : botStats.practiceElo} ELO · White`
+                : 'White',
           customGame?.startingMultiKing ? `♔ ${whiteKingsLeft} king${whiteKingsLeft === 1 ? '' : 's'}` : '',
         ]
           .filter(Boolean)
@@ -969,16 +1384,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           mode === 'ai'
             ? humanColor === 'b'
               ? profile?.username || 'You'
-              : `IND Engine (${aiDifficulty})`
+              : activeBotName
             : mode === 'ai_vs_ai'
               ? `Black Engine (${aiBlackLevel})`
               : 'Black Player',
         sub: [
           mode === 'ai' && humanColor === 'w'
-            ? `~${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo} ELO`
+            ? botSubtitle
             : mode === 'ai_vs_ai'
               ? `~${DIFFICULTY_CONFIG[aiBlackLevel].estimatedElo} ELO`
-              : 'Black',
+              : mode === 'ai'
+                ? `${profile ? profile.rating : botStats.practiceElo} ELO · Black`
+                : 'Black',
           customGame?.startingMultiKing ? `♚ ${blackKingsLeft} king${blackKingsLeft === 1 ? '' : 's'}` : '',
         ]
           .filter(Boolean)
@@ -993,28 +1410,28 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   // --- LOBBY VIEW ---
   if (view === 'lobby') {
     return (
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#222222] pb-5">
           <div>
-            <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
               Play Chess
             </h1>
-            <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
-              Choose your opponent, time control, and arena.
+            <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+              Adaptive bot starts at 400 ELO and adjusts to your rating and win/loss streaks.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setCustomModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-white dark:bg-[#151D19] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#1E1E1E] hover:bg-[#E0E0DA] dark:hover:bg-[#282828] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] transition-colors whitespace-nowrap"
           >
             <Settings2 size={15} />
-            Custom game setup
+            Custom army setup
           </button>
         </div>
 
-        {/* Mode Selector Tabs */}
-        <div className="flex flex-wrap gap-1.5 p-1.5 rounded-xl bg-[#EAEFE8] dark:bg-[#151D19] border border-[#DCE3DA] dark:border-[#28352E]">
+        {/* Clean Segmented Mode Selector */}
+        <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#161616] w-fit max-w-full">
           {[
             { id: 'ai' as GameMode, label: 'Play vs Computer', icon: Bot },
             { id: 'online' as GameMode, label: 'Play Online', icon: Swords },
@@ -1028,71 +1445,138 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setMode(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setMode(tab.id);
+                }}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-white dark:bg-[#223026] text-[#141D18] dark:text-[#B8E08A] shadow-xs'
-                    : 'text-[#55635B] dark:text-[#9AA89F] hover:text-[#141D18] dark:hover:text-white'
+                    ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                    : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
                 }`}
               >
-                <Icon size={15} />
+                <Icon size={14} />
                 {tab.label}
               </button>
             );
           })}
         </div>
 
-        {/* Mode Configuration Card */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6 space-y-5">
+        {/* Two-Column Flat Setup */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6 space-y-6">
             {mode === 'ai' && (
               <>
-                <div>
-                  <h2 className="text-xl font-semibold">Play vs Computer</h2>
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F] mt-1">
-                    Powered by an off-thread iterative-deepening alpha-beta engine with quiescence search and opening book.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold mb-2">Engine Strength</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {AI_LEVELS.map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => {
-                          setAiDifficulty(lvl);
-                          setAiThinkMs(DIFFICULTY_CONFIG[lvl].defaultTimeMs);
-                        }}
-                        className={`p-3 rounded-lg border text-left transition-colors ${
-                          aiDifficulty === lvl
-                            ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                            : 'border-[#DCE3DA] dark:border-[#2A3730] bg-[#F7F8F5] dark:bg-[#1A241F]'
-                        }`}
-                      >
-                        <div className="text-sm font-semibold">{lvl}</div>
-                        <div className="text-xs font-mono-num text-[#55635B] dark:text-[#9AA89F]">
-                          ~{DIFFICULTY_CONFIG[lvl].estimatedElo} ELO
-                        </div>
-                      </button>
-                    ))}
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-display text-xl font-bold text-[#141518] dark:text-[#F4F5F7]">
+                    Computer Opponent
+                  </h2>
+                  <div className="inline-flex rounded-lg p-1 bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                    <button
+                      type="button"
+                      onClick={() => setAdaptiveBotEnabled(true)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                        adaptiveBotEnabled
+                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          : 'text-[#52555E] dark:text-[#9CA3AF]'
+                      }`}
+                    >
+                      <Sparkles size={13} />
+                      Auto-Adaptive
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdaptiveBotEnabled(false)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                        !adaptiveBotEnabled
+                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          : 'text-[#52555E] dark:text-[#9CA3AF]'
+                      }`}
+                    >
+                      Manual
+                    </button>
                   </div>
                 </div>
 
+                {adaptiveBotEnabled ? (
+                  <div className="py-4 border-y border-[#ECECE8] dark:border-[#242424] space-y-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-3">
+                      <div>
+                        <div className="text-xs text-[#52555E] dark:text-[#8E93A0]">
+                          Current Bot Strength
+                        </div>
+                        <div className="mt-1 flex items-baseline gap-2.5">
+                          <span className="font-mono-num text-3xl font-bold text-[#B58900] dark:text-[#E8B400]">
+                            {adaptiveBot.targetElo} ELO
+                          </span>
+                          <span className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                            {adaptiveBot.tierLabel}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xs text-[#52555E] dark:text-[#8E93A0]">Your Rating</div>
+                        <div className="font-mono-num text-lg font-bold text-[#B58900] dark:text-[#E8B400]">
+                          {adaptiveBot.baseElo}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <TrendingUp size={14} className="text-[#779952]" />
+                        {adaptiveBot.streakStatus}
+                      </span>
+                      <span className="font-mono-num">
+                        Record: {botStats.wins}W · {botStats.losses}L · {botStats.draws}D
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2.5">
+                      Bot Strength (Easiest → Hardest)
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {AI_LEVELS.map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => {
+                            setAiDifficulty(lvl);
+                            setAiThinkMs(DIFFICULTY_CONFIG[lvl].defaultTimeMs);
+                          }}
+                          className={`p-3 rounded-lg border text-left transition-colors ${
+                            aiDifficulty === lvl
+                              ? 'border-[#E8B400] bg-[#F5F5F3] dark:bg-[#222222]'
+                              : 'border-[#E5E5E2] dark:border-[#242424] bg-[#F8F8F6] dark:bg-[#121212] hover:border-[#737373]'
+                          }`}
+                        >
+                          <div className="text-sm font-semibold">{lvl}</div>
+                          <div className="text-xs font-mono-num text-[#B58900] dark:text-[#E8B400]">
+                            {DIFFICULTY_CONFIG[lvl].estimatedElo} ELO
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold mb-2">Your Color</label>
-                    <div className="grid grid-cols-3 gap-2">
+                    <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
+                      Play As
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
                       {(['white', 'random', 'black'] as const).map((c) => (
                         <button
                           key={c}
                           type="button"
                           onClick={() => setColorChoice(c)}
-                          className={`py-2 rounded-lg border text-xs font-semibold capitalize ${
+                          className={`py-2 rounded-md text-xs font-semibold capitalize transition-colors ${
                             colorChoice === c
-                              ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                              : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                              ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                              : 'text-[#52555E] dark:text-[#9CA3AF]'
                           }`}
                         >
                           {c}
@@ -1101,29 +1585,33 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     </div>
                   </div>
 
-                  <div>
-                    <label htmlFor="ai-think-time" className="block text-xs font-semibold mb-2">
-                      Thinking time: <span className="font-mono-num">{aiThinkMs}ms</span>
-                    </label>
-                    <input
-                      id="ai-think-time"
-                      type="range"
-                      min={200}
-                      max={2600}
-                      step={100}
-                      value={aiThinkMs}
-                      onChange={(e) => setAiThinkMs(Number(e.target.value))}
-                      className="w-full accent-[#1F5E3B]"
-                    />
-                  </div>
+                  {!adaptiveBotEnabled && (
+                    <div>
+                      <label htmlFor="ai-think-time" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
+                        Thinking time: <span className="font-mono-num">{aiThinkMs}ms</span>
+                      </label>
+                      <input
+                        id="ai-think-time"
+                        type="range"
+                        min={160}
+                        max={2400}
+                        step={100}
+                        value={aiThinkMs}
+                        onChange={(e) => setAiThinkMs(Number(e.target.value))}
+                        className="w-full accent-[#E8B400] mt-2"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => startOfflineMatch('ai', timeControl, colorChoice)}
-                  className="w-full py-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                 >
-                  Start match vs {aiDifficulty} engine
+                  {adaptiveBotEnabled
+                    ? `Start match vs ${adaptiveBot.targetElo} ELO ${adaptiveBot.tierLabel}`
+                    : `Start match vs ${aiDifficulty} (${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo} ELO)`}
                 </button>
               </>
             )}
@@ -1131,22 +1619,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             {mode === 'online' && (
               <>
                 <div>
-                  <h2 className="text-xl font-semibold">Online Matchmaking</h2>
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F] mt-1">
-                    Join the live Firebase matchmaking queue for synchronized 1v1 matches.
+                  <h2 className="font-display text-xl font-bold">Online Matchmaking</h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                    Join the live matchmaking queue for real-time 1v1 matches.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-2">Match Type</label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
+                    Match Type
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
                     <button
                       type="button"
                       onClick={() => setRated(true)}
-                      className={`py-2.5 rounded-lg border text-xs font-semibold ${
+                      className={`py-2 rounded-md text-xs font-semibold transition-colors ${
                         rated
-                          ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                          : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
                       Rated (Updates ELO)
@@ -1154,10 +1644,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <button
                       type="button"
                       onClick={() => setRated(false)}
-                      className={`py-2.5 rounded-lg border text-xs font-semibold ${
+                      className={`py-2 rounded-md text-xs font-semibold transition-colors ${
                         !rated
-                          ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                          : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
                       Casual (Unrated)
@@ -1166,12 +1656,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 </div>
 
                 {searchingOnline ? (
-                  <div className="p-5 rounded-xl border border-[#1F5E3B]/40 dark:border-[#B8E08A]/40 bg-[#EFF5EE] dark:bg-[#1C2A21] flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl bg-[#F5F5F3] dark:bg-[#121212] border border-[#E8B400]/50 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <Loader2 size={20} className="animate-spin text-[#1F5E3B] dark:text-[#B8E08A]" />
+                      <Loader2 size={18} className="animate-spin text-[#E8B400]" />
                       <div>
                         <div className="text-sm font-semibold">Searching for opponent ({timeControl})</div>
-                        <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+                        <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
                           Waiting in live matchmaking queue...
                         </div>
                       </div>
@@ -1179,7 +1669,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <button
                       type="button"
                       onClick={() => void handleCancelMatchmaking()}
-                      className="px-3.5 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold"
+                      className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] text-xs font-semibold"
                     >
                       Cancel
                     </button>
@@ -1188,7 +1678,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => void handleStartMatchmaking()}
-                    className="w-full py-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+                    className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                   >
                     {profile ? `Find ${rated ? 'rated' : 'casual'} opponent (${timeControl})` : 'Sign in with Google to play online'}
                   </button>
@@ -1199,24 +1689,26 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             {mode === 'friend' && (
               <>
                 <div>
-                  <h2 className="text-xl font-semibold">Play a Friend</h2>
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F] mt-1">
-                    Create a private room with a shareable 6-character code, or enter a code from a friend.
+                  <h2 className="font-display text-xl font-bold">Play a Friend</h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                    Create a private room with a shareable 6-character code, or enter a friend’s code.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-2">Choose Your Color</label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
+                    Play As
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
                     {(['white', 'random', 'black'] as const).map((c) => (
                       <button
                         key={c}
                         type="button"
                         onClick={() => setColorChoice(c)}
-                        className={`py-2 rounded-lg border text-xs font-semibold capitalize ${
+                        className={`py-2 rounded-md text-xs font-semibold capitalize ${
                           colorChoice === c
-                            ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                            : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                            ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                            : 'text-[#52555E] dark:text-[#9CA3AF]'
                         }`}
                       >
                         {c}
@@ -1228,13 +1720,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 <button
                   type="button"
                   onClick={() => void handleCreateFriendRoom('private')}
-                  className="w-full py-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                 >
                   Create private room ({timeControl})
                 </button>
 
-                <form onSubmit={handleJoinRoomCode} className="pt-4 border-t border-[#E7ECE5] dark:border-[#24312A] space-y-2">
-                  <label htmlFor="join-room-input" className="block text-xs font-semibold">
+                <form onSubmit={handleJoinRoomCode} className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] space-y-2">
+                  <label htmlFor="join-room-input" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
                     Join an existing room by code
                   </label>
                   <div className="flex gap-2">
@@ -1245,11 +1737,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                       placeholder="Enter 6-character code (e.g. K7M4P2)"
                       maxLength={12}
-                      className="flex-1 px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-sm font-mono-num uppercase"
+                      className="flex-1 px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm font-mono-num uppercase"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2.5 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold hover:bg-[#EFF5EE] dark:hover:bg-[#202F24] whitespace-nowrap shrink-0"
+                      className="px-4 py-2.5 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#D5D5CE] dark:hover:bg-[#303030] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                     >
                       Join room
                     </button>
@@ -1261,9 +1753,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             {mode === 'local' && (
               <>
                 <div>
-                  <h2 className="text-xl font-semibold">Two Players (Same Device)</h2>
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F] mt-1">
-                    Full over-the-board play with dual chess clocks, undo, flip, and move recording.
+                  <h2 className="font-display text-xl font-bold">Two Players (Same Device)</h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                    Over-the-board play with dual clocks, takeback, board flip, and move history.
                   </p>
                 </div>
                 <label className="flex items-center gap-2.5 text-sm cursor-pointer">
@@ -1271,14 +1763,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     type="checkbox"
                     checked={autoFlipLocal}
                     onChange={(e) => setAutoFlipLocal(e.target.checked)}
-                    className="accent-[#1F5E3B]"
+                    className="accent-[#E8B400]"
                   />
                   <span>Automatically flip board after each turn</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => startOfflineMatch('local', timeControl, 'white')}
-                  className="w-full py-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                 >
                   Start 2-player local match ({timeControl})
                 </button>
@@ -1288,42 +1780,42 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             {mode === 'ai_vs_ai' && (
               <>
                 <div>
-                  <h2 className="text-xl font-semibold">AI vs AI Exhibition</h2>
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F] mt-1">
-                    Watch two engine levels battle with live evaluation bar and pause/resume controls.
+                  <h2 className="font-display text-xl font-bold">AI vs AI Exhibition</h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                    Watch two bot levels play with live evaluation bar and pause/resume controls.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="ai-white-sel" className="block text-xs font-semibold mb-1.5">
+                    <label htmlFor="ai-white-sel" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1.5">
                       White Engine
                     </label>
                     <select
                       id="ai-white-sel"
                       value={aiWhiteLevel}
                       onChange={(e) => setAiWhiteLevel(e.target.value as AiDifficulty)}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-sm"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
                     >
                       {AI_LEVELS.map((l) => (
                         <option key={l} value={l}>
-                          {l} (~{DIFFICULTY_CONFIG[l].estimatedElo})
+                          {l} ({DIFFICULTY_CONFIG[l].estimatedElo} ELO)
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="ai-black-sel" className="block text-xs font-semibold mb-1.5">
+                    <label htmlFor="ai-black-sel" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1.5">
                       Black Engine
                     </label>
                     <select
                       id="ai-black-sel"
                       value={aiBlackLevel}
                       onChange={(e) => setAiBlackLevel(e.target.value as AiDifficulty)}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-sm"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
                     >
                       {AI_LEVELS.map((l) => (
                         <option key={l} value={l}>
-                          {l} (~{DIFFICULTY_CONFIG[l].estimatedElo})
+                          {l} ({DIFFICULTY_CONFIG[l].estimatedElo} ELO)
                         </option>
                       ))}
                     </select>
@@ -1332,7 +1824,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 <button
                   type="button"
                   onClick={() => startOfflineMatch('ai_vs_ai', timeControl, 'white')}
-                  className="w-full py-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-sm font-semibold hover:opacity-90"
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                 >
                   Start AI vs AI match
                 </button>
@@ -1340,25 +1832,35 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             )}
           </div>
 
-          {/* Right Panel: Time Control Grid */}
-          <div className="lg:col-span-5 rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6">
-            <h3 className="text-sm font-semibold mb-3">Time Control</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {TIME_CONTROLS.map((tc) => (
-                <button
-                  key={tc.id}
-                  type="button"
-                  onClick={() => setTimeControl(tc.id)}
-                  className={`p-3 rounded-lg border text-left transition-colors ${
-                    timeControl === tc.id
-                      ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                      : 'border-[#DCE3DA] dark:border-[#2A3730] bg-[#F7F8F5] dark:bg-[#1A241F]'
-                  }`}
-                >
-                  <div className="font-mono-num text-sm font-semibold">{tc.label}</div>
-                  <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] mt-0.5">{tc.category}</div>
-                </button>
-              ))}
+          {/* Right Column: Clean Time Control Selector (Relaxed -> Fast) */}
+          <div className="lg:col-span-5 space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">Time Control</h3>
+              <span className="text-xs text-[#52555E] dark:text-[#8E93A0]">Relaxed → Fast</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {BEGINNER_SORTED_TIME_CONTROLS.map((tc) => {
+                const active = timeControl === tc.id;
+                return (
+                  <button
+                    key={tc.id}
+                    type="button"
+                    onClick={() => setTimeControl(tc.id)}
+                    className={`px-3.5 py-3 rounded-xl border text-left transition-colors ${
+                      active
+                        ? 'border-[#E8B400] bg-white dark:bg-[#1E1E1E] text-[#141518] dark:text-white'
+                        : 'border-[#E5E5E2] dark:border-[#242424] bg-white/60 dark:bg-[#161616] hover:bg-white dark:hover:bg-[#1C1C1C]'
+                    }`}
+                  >
+                    <div className="font-mono-num text-sm font-semibold">
+                      {tc.id === '∞' ? '∞ Infinity' : tc.label}
+                    </div>
+                    <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0] mt-0.5">
+                      {tc.category}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1407,21 +1909,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             setActiveOnlineGameId(null);
             setView('lobby');
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#55635B] dark:text-[#9AA89F] hover:text-[#141D18] dark:hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white transition-colors"
         >
           <ArrowLeft size={15} />
-          Back to play lobby
+          Play lobby
         </button>
 
-        <div className="flex items-center gap-3 text-xs text-[#55635B] dark:text-[#9AA89F]">
-          <span className="font-semibold text-[#141D18] dark:text-[#F2F4EE] uppercase">
+        <div className="flex items-center gap-2.5 text-xs text-[#52555E] dark:text-[#9CA3AF]">
+          <span className="font-semibold text-[#141518] dark:text-[#F4F5F7]">
             {onlineGame
               ? isSpectating
                 ? 'Spectating Live'
                 : `${onlineGame.mode} · ${onlineGame.rated ? 'Rated' : 'Casual'}`
               : customGame
                 ? `Custom Army · ${mode.replace('_', ' ')}`
-                : mode.replace('_', ' ')}
+                : mode === 'ai' && adaptiveBotEnabled
+                  ? `Adaptive Bot · ${adaptiveBot.targetElo} ELO`
+                  : mode.replace('_', ' ')}
           </span>
           <span aria-hidden="true">·</span>
           <span className="font-mono-num">{onlineGame ? onlineGame.timeControl : timeControl}</span>
@@ -1437,7 +1941,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   notify(`Copied invite link for room ${onlineGame.roomCode}`, 'success');
                   setTimeout(() => setCopiedCode(false), 2000);
                 }}
-                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#1F5E3B] dark:text-[#B8E08A]"
+                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400]"
               >
                 Code {onlineGame.roomCode}
                 {copiedCode ? <Check size={13} /> : <Copy size={13} />}
@@ -1447,23 +1951,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         </div>
       </div>
 
-      {/* Main Board + Sidebar Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Balanced Tournament Board + Full-Height Match Sheet */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start lg:items-stretch">
         {/* Board Column */}
-        <div className="lg:col-span-7 xl:col-span-7 flex flex-col gap-2.5 max-w-[650px] w-full mx-auto lg:mx-0">
+        <div className="lg:col-span-7 flex flex-col gap-2.5 max-w-[640px] w-full mx-auto lg:mx-0">
           {/* Top Player Bar */}
-          <div className="flex items-center justify-between gap-3 px-1">
+          <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate text-[#141D18] dark:text-[#F2F4EE]">
+              <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7]">
                 {topPlayer.name}
               </div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{topPlayer.sub}</div>
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">{topPlayer.sub}</div>
             </div>
             <div
-              className={`px-3 py-1.5 rounded-lg font-mono-num text-base font-semibold border ${
+              className={`px-3.5 py-1.5 rounded-lg font-mono-num text-base font-bold shrink-0 transition-colors ${
                 topPlayer.isTurn && !isGameOver
-                  ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#203125] text-[#141D18] dark:text-[#F2F4EE]'
-                  : 'border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] text-[#55635B] dark:text-[#9AA89F]'
+                  ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
+                  : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
               {formatClock(topPlayer.time, isUnlimitedTime)}
@@ -1481,100 +1985,77 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 customState={customGame}
                 orientation={orientation}
                 boardTheme={prefs.boardTheme}
+                pieceStyle={prefs.pieceStyle}
+                animationStyle={prefs.pieceAnimation}
+                animationPack={prefs.animationPack}
                 showCoordinates={prefs.showCoordinates}
                 interactive={boardInteractive}
                 allowedColor={allowedColor}
                 lastMove={lastMove}
                 hintMove={hintMove}
+                isCheck={boardIsCheck}
+                gameOverBanner={boardResultBanner}
+                onPlayAgain={() => {
+                  if (!isOnlineSession) {
+                    startOfflineMatch(
+                      mode,
+                      timeControl,
+                      colorChoice,
+                      customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
+                    );
+                  } else {
+                    void handleCreateFriendRoom('private');
+                  }
+                }}
+                onAnalyzeGame={
+                  !customGame && displayChess.pgn()
+                    ? () => openGameInAnalysis(displayChess.pgn())
+                    : undefined
+                }
                 onMove={handleBoardMove}
               />
             </div>
           </div>
 
           {/* Bottom Player Bar */}
-          <div className="flex items-center justify-between gap-3 px-1">
+          <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate text-[#141D18] dark:text-[#F2F4EE]">
+              <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7]">
                 {bottomPlayer.name}
               </div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F]">{bottomPlayer.sub}</div>
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">{bottomPlayer.sub}</div>
             </div>
             <div
-              className={`px-3 py-1.5 rounded-lg font-mono-num text-base font-semibold border ${
+              className={`px-3.5 py-1.5 rounded-lg font-mono-num text-base font-bold shrink-0 transition-colors ${
                 bottomPlayer.isTurn && !isGameOver
-                  ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#203125] text-[#141D18] dark:text-[#F2F4EE]'
-                  : 'border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] text-[#55635B] dark:text-[#9AA89F]'
+                  ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
+                  : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
               {formatClock(bottomPlayer.time, isUnlimitedTime)}
             </div>
           </div>
-
-          {/* Compact Board Toolbar */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-              aria-label="Flip board"
-              title="Flip board"
-              className="p-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
-            >
-              <ArrowLeftRight size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => updatePreferences({ soundEnabled: !prefs.soundEnabled })}
-              aria-label={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
-              title={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
-              className="p-2.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
-            >
-              {prefs.soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
-            </button>
-
-            {!isOnlineSession && mode !== 'ai_vs_ai' && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={moveHistory.length === 0 || thinking}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] text-xs font-semibold disabled:opacity-40"
-                >
-                  <RotateCcw size={14} />
-                  Takeback
-                </button>
-                {mode === 'ai' && (
-                  <button
-                    type="button"
-                    onClick={() => void handleHint()}
-                    disabled={isGameOver || thinking}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] text-xs font-semibold disabled:opacity-40"
-                  >
-                    <Lightbulb size={14} />
-                    Hint
-                  </button>
-                )}
-              </>
-            )}
-
-            {mode === 'ai_vs_ai' && !isGameOver && (
-              <button
-                type="button"
-                onClick={() => setAiVsAiRunning((r) => !r)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
-              >
-                {aiVsAiRunning ? <Pause size={14} /> : <Play size={14} />}
-                {aiVsAiRunning ? 'Pause' : 'Resume'}
-              </button>
-            )}
-
-            <span className="ml-auto text-xs font-medium text-[#55635B] dark:text-[#9AA89F]">
-              {thinking ? 'Engine thinking...' : gameResult.label}
-            </span>
-          </div>
         </div>
 
-        {/* Right Sidebar: Controls, Move Notation, Online Chat */}
-        <aside className="lg:col-span-5 space-y-4">
+        {/* Full-Height Match Control & Notation Sheet */}
+        <aside className="lg:col-span-5 flex flex-col gap-4 min-h-0">
+          {/* Opponent Disconnect Warning / 20s Abandonment Banner */}
+          {onlineGame &&
+            onlineGame.status === 'active' &&
+            myOnlineColor &&
+            oppDisconnectState.elapsedMs >= 8000 && (
+              <div
+                role="status"
+                className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 flex items-center justify-between gap-3"
+              >
+                <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {oppDisconnectState.disconnected
+                    ? 'Opponent left — finalizing win...'
+                    : `Opponent reconnecting... (${oppDisconnectState.remainingSec}s)`}
+                </span>
+              </div>
+            )}
+
           {/* Online Draw Offer Banner */}
           {onlineGame &&
             profile &&
@@ -1582,20 +2063,30 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             onlineGame.drawOfferBy &&
             onlineGame.drawOfferBy !== profile.uid &&
             myOnlineColor && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-center justify-between gap-3">
+              <div className="rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 p-4 flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold">Opponent offered a draw</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => void acceptOnlineDraw(onlineGame, profile)}
-                    className="px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                    disabled={actionBusy}
+                    onClick={() =>
+                      void runGuardedOnlineAction(async () => {
+                        await acceptOnlineDraw(onlineGame.id, profile);
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
                   >
                     Accept
                   </button>
                   <button
                     type="button"
-                    onClick={() => void declineOnlineDraw(onlineGame.id)}
-                    className="px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold"
+                    disabled={actionBusy}
+                    onClick={() =>
+                      void runGuardedOnlineAction(async () => {
+                        await declineOnlineDraw(onlineGame.id);
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] text-xs font-semibold disabled:opacity-50"
                   >
                     Decline
                   </button>
@@ -1603,14 +2094,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               </div>
             )}
 
-          {/* Game Over Summary Card */}
+          {/* Game Over Summary */}
           {isGameOver && (
-            <div className="rounded-xl border border-[#1F5E3B]/40 dark:border-[#B8E08A]/40 bg-[#EFF5EE] dark:bg-[#1B2B20] p-4 space-y-3">
+            <div className="rounded-xl border border-[#E8B400]/50 bg-white dark:bg-[#161616] p-4 space-y-3">
               <div>
-                <div className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A]">
+                <div className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400]">
                   Match finished · {gameResult.result}
                 </div>
-                <div className="text-base font-semibold mt-0.5">{gameResult.label}</div>
+                <div className="text-base font-bold mt-0.5">
+                  {onlineGame?.resultReason === 'abandoned'
+                    ? `Opponent left · ${gameResult.label}`
+                    : gameResult.label}
+                </div>
+                {mode === 'ai' && adaptiveBotEnabled && !customGame && (
+                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                    Next game bot: <strong className="font-mono-num text-[#B58900] dark:text-[#E8B400]">{adaptiveBot.targetElo} ELO</strong> · {adaptiveBot.streakStatus}
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {!isOnlineSession ? (
@@ -1624,7 +2124,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
                       )
                     }
-                    className="px-3.5 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                    className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
                   >
                     Play again
                   </button>
@@ -1632,7 +2132,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => void handleCreateFriendRoom('private')}
-                    className="px-3.5 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold"
+                    className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
                   >
                     Rematch room
                   </button>
@@ -1642,7 +2142,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     type="button"
                     onClick={() => openGameInAnalysis(displayChess.pgn())}
                     disabled={!displayChess.pgn()}
-                    className="px-3.5 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-white dark:bg-[#151D19] text-xs font-semibold disabled:opacity-40"
+                    className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] text-xs font-semibold disabled:opacity-40"
                   >
                     Analyze game
                   </button>
@@ -1651,155 +2151,61 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             </div>
           )}
 
-          {/* Move List Panel */}
-          <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-semibold">Move History</h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyPgn}
-                  disabled={moveHistory.length === 0}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#55635B] dark:text-[#9AA89F] hover:text-[#141D18] dark:hover:text-white disabled:opacity-40"
-                >
-                  <Download size={13} />
-                  PGN
-                </button>
-                <span className="font-mono-num text-xs text-[#55635B] dark:text-[#9AA89F]">
-                  {moveHistory.length} plies
-                </span>
+          {/* Match Chat Above Move History (Available in ALL Modes) */}
+          <div
+            data-testid="match-chat-card"
+            className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-3.5 flex flex-col gap-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
+                <MessageSquare size={14} className="text-[#B58900] dark:text-[#E8B400]" />
+                Match Chat
               </div>
+              <span className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">
+                {onlineGame ? 'Live room' : mode === 'ai' ? 'Bot chat' : 'Table chat'}
+              </span>
             </div>
 
-            <div className="max-h-56 overflow-y-auto divide-y divide-[#EFF2EC] dark:divide-[#222E27]">
-              {movePairs.length === 0 ? (
-                <p className="text-xs text-[#55635B] dark:text-[#9AA89F] py-8 text-center">
-                  Make the first move to begin the game record.
+            <div className="max-h-24 overflow-y-auto space-y-1.5 pr-1">
+              {(onlineGame ? chatMessages : localChatMessages).length === 0 ? (
+                <p className="text-xs text-[#52555E] dark:text-[#8E93A0]">
+                  Say hello or good luck. Links and spam are automatically blocked.
                 </p>
+              ) : onlineGame ? (
+                chatMessages.map((m) => (
+                  <div key={m.id} className="text-xs leading-snug">
+                    <span className="font-semibold text-[#B58900] dark:text-[#E8B400] mr-1.5">
+                      {m.senderName}:
+                    </span>
+                    <span>{m.text}</span>
+                  </div>
+                ))
               ) : (
-                movePairs.map((row) => (
-                  <div
-                    key={row.num}
-                    className="grid grid-cols-12 py-1.5 px-2 text-xs font-mono-num odd:bg-[#F7F8F5] dark:odd:bg-[#1A241F]"
-                  >
-                    <span className="col-span-2 text-[#6B7A70] dark:text-[#7E8E84]">{row.num}.</span>
-                    <span className="col-span-5 font-medium">{row.white}</span>
-                    <span className="col-span-5 font-medium">{row.black}</span>
+                localChatMessages.map((m) => (
+                  <div key={m.id} className="text-xs leading-snug">
+                    <span className="font-semibold text-[#B58900] dark:text-[#E8B400] mr-1.5">
+                      {m.senderName}:
+                    </span>
+                    <span>{m.text}</span>
                   </div>
                 ))
               )}
             </div>
 
-            {/* Game Action Buttons */}
-            <div className="mt-4 pt-3 border-t border-[#E7ECE5] dark:border-[#24312A] flex flex-wrap gap-2">
-              {!isOnlineSession ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      startOfflineMatch(
-                        mode,
-                        timeControl,
-                        colorChoice,
-                        customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
-                      )
-                    }
-                    className="flex-1 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:bg-[#F6F7F4] dark:hover:bg-[#1C2620]"
-                  >
-                    New game
-                  </button>
-                  {!isGameOver && mode !== 'ai_vs_ai' && (
+            {(!onlineGame || myOnlineColor) && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1">
+                  {QUICK_CHAT_CHIPS.map((chip) => (
                     <button
+                      key={chip}
                       type="button"
-                      onClick={() =>
-                        setManualResult({
-                          result: activeTurn === 'w' ? '0-1' : '1-0',
-                          reason: 'resignation',
-                        })
-                      }
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-500/10"
+                      onClick={() => void sendChatText(chip)}
+                      className="px-2 py-1 rounded-md bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E4E4DC] dark:hover:bg-[#2E2E2E] text-[11px] font-medium text-[#52555E] dark:text-[#CBD5E1] transition-colors"
                     >
-                      <Flag size={13} />
-                      Resign
+                      {chip}
                     </button>
-                  )}
-                </>
-              ) : (
-                onlineGame &&
-                profile &&
-                myOnlineColor &&
-                onlineGame.status === 'active' && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void offerOnlineDraw(onlineGame.id, profile.uid)}
-                      disabled={onlineGame.drawOfferBy === profile.uid}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold disabled:opacity-50"
-                    >
-                      <Handshake size={14} />
-                      {onlineGame.drawOfferBy === profile.uid ? 'Draw offered' : 'Offer draw'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void resignOnlineGame(onlineGame, profile.uid, profile)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold"
-                    >
-                      <Flag size={14} />
-                      Resign
-                    </button>
-                    {!isUnlimitedTime &&
-                      ((myOnlineColor === 'w' && blackTimeMs <= 0) ||
-                        (myOnlineColor === 'b' && whiteTimeMs <= 0)) && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void claimOnlineTimeout(
-                              onlineGame,
-                              myOnlineColor === 'w' ? 'b' : 'w',
-                              profile,
-                            )
-                          }
-                          className="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold"
-                        >
-                          Claim timeout
-                        </button>
-                      )}
-                    <button
-                      type="button"
-                      onClick={() => setReportOpen(true)}
-                      aria-label="Report player"
-                      title="Report player"
-                      className="ml-auto p-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-[#55635B] dark:text-[#9AA89F] hover:text-red-500"
-                    >
-                      <ShieldAlert size={15} />
-                    </button>
-                  </>
-                )
-              )}
-            </div>
-          </div>
-
-          {/* Live In-Game Chat (Online Games) */}
-          {onlineGame && (
-            <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 flex flex-col">
-              <h3 className="text-sm font-semibold mb-2">Match Chat</h3>
-              <div className="max-h-44 overflow-y-auto space-y-2 mb-3 pr-1">
-                {chatMessages.length === 0 ? (
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
-                    Say hello or good luck. Links and spam are automatically blocked.
-                  </p>
-                ) : (
-                  chatMessages.map((m) => (
-                    <div key={m.id} className="text-xs leading-relaxed">
-                      <span className="font-semibold text-[#1F5E3B] dark:text-[#B8E08A] mr-1.5">
-                        {m.senderName}:
-                      </span>
-                      <span>{m.text}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-              {myOnlineColor && (
+                  ))}
+                </div>
                 <form onSubmit={handleSendChat} className="flex gap-2">
                   <input
                     type="text"
@@ -1807,19 +2213,232 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     onChange={(e) => setChatInput(e.target.value)}
                     maxLength={280}
                     placeholder="Type a message..."
-                    className="flex-1 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-xs"
+                    className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-xs"
                   />
                   <button
                     type="submit"
                     aria-label="Send chat message"
-                    className="px-3 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411]"
+                    className="px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] font-semibold shrink-0"
                   >
-                    <Send size={14} />
+                    <Send size={13} />
                   </button>
                 </form>
+              </div>
+            )}
+          </div>
+
+          {/* Unified Match Sheet: Status + Move Notation + Controls */}
+          <div className="flex-1 min-h-0 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] flex flex-col overflow-hidden">
+            {/* Sheet Header */}
+            <div className="shrink-0 px-4 py-3.5 border-b border-[#ECECE8] dark:border-[#242424] flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
+                  {thinking ? 'IND Bot is thinking...' : gameResult.label}
+                </div>
+                <div className="text-[11px] font-mono-num text-[#52555E] dark:text-[#8E93A0]">
+                  {moveHistory.length} plies
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyPgn}
+                disabled={moveHistory.length === 0}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#F0F0EC] dark:bg-[#242424] text-xs font-semibold text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-white disabled:opacity-40"
+              >
+                <Download size={12} />
+                PGN
+              </button>
+            </div>
+
+            {/* Scrollable Two-Column Notation Sheet */}
+            <div className="flex-1 min-h-[220px] max-h-[380px] lg:max-h-none overflow-y-auto">
+              {movePairs.length === 0 ? (
+                <div className="h-full min-h-[200px] flex flex-col items-center justify-center px-6 text-center text-xs text-[#52555E] dark:text-[#8E93A0]">
+                  <p>Make a move on the board to begin recording notation.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#F0F0EC] dark:divide-[#202020]">
+                  {movePairs.map((row) => (
+                    <div
+                      key={row.num}
+                      className="grid grid-cols-12 py-2 px-4 text-xs font-mono-num odd:bg-[#FAFAF8] dark:odd:bg-[#1A1A1A]"
+                    >
+                      <span className="col-span-2 text-[#8E93A0]">{row.num}.</span>
+                      <span className="col-span-5 font-semibold text-[#141518] dark:text-[#F4F5F7]">{row.white}</span>
+                      <span className="col-span-5 font-semibold text-[#141518] dark:text-[#F4F5F7]">{row.black}</span>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
-          )}
+
+            {/* Docked Match Controls */}
+            <div className="shrink-0 p-3.5 border-t border-[#ECECE8] dark:border-[#242424] bg-[#FAFAF8] dark:bg-[#121212] space-y-2.5">
+              {/* Quick Board Utility Row */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+                  aria-label="Flip board"
+                  title="Flip board"
+                  className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
+                >
+                  <ArrowLeftRight size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePreferences({ soundEnabled: !prefs.soundEnabled })}
+                  aria-label={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+                  title={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+                  className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
+                >
+                  {prefs.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                </button>
+
+                {!isOnlineSession && mode !== 'ai_vs_ai' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      disabled={moveHistory.length === 0 || thinking}
+                      title={mode === 'ai' ? 'Undo your last move and the AI reply' : 'Undo last move'}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
+                    >
+                      <RotateCcw size={13} />
+                      {mode === 'ai' ? 'Takeback (You + AI)' : 'Takeback'}
+                    </button>
+                    {mode === 'ai' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleHint()}
+                        disabled={isGameOver || thinking}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
+                      >
+                        <Lightbulb size={13} />
+                        Hint
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {mode === 'ai_vs_ai' && !isGameOver && (
+                  <button
+                    type="button"
+                    onClick={() => setAiVsAiRunning((r) => !r)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold"
+                  >
+                    {aiVsAiRunning ? <Pause size={13} /> : <Play size={13} />}
+                    {aiVsAiRunning ? 'Pause' : 'Resume'}
+                  </button>
+                )}
+              </div>
+
+              {/* Primary Match Actions Row */}
+              <div className="flex flex-wrap gap-2">
+                {!isOnlineSession ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startOfflineMatch(
+                          mode,
+                          timeControl,
+                          colorChoice,
+                          customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
+                        )
+                      }
+                      className="flex-1 py-2.5 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-semibold transition-colors"
+                    >
+                      New game
+                    </button>
+                    {!isGameOver && mode !== 'ai_vs_ai' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setManualResult({
+                            result: activeTurn === 'w' ? '0-1' : '1-0',
+                            reason: 'resignation',
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition-colors"
+                      >
+                        <Flag size={13} />
+                        Resign
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  onlineGame &&
+                  profile &&
+                  myOnlineColor &&
+                  onlineGame.status === 'active' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={actionBusy || !drawOfferState.allowed}
+                        onClick={() =>
+                          void runGuardedOnlineAction(async () => {
+                            await offerOnlineDraw(onlineGame.id, profile.uid);
+                            notify('Draw offer sent.', 'info');
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Handshake size={14} />
+                        {onlineGame.drawOfferBy
+                          ? onlineGame.drawOfferBy === profile.uid
+                            ? 'Draw offered'
+                            : 'Offer pending'
+                          : drawOfferState.cooldownRemainingSec > 0
+                            ? `Wait ${drawOfferState.cooldownRemainingSec}s`
+                            : 'Offer draw'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() =>
+                          void runGuardedOnlineAction(async () => {
+                            await resignOnlineGame(onlineGame.id, profile.uid, profile);
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Flag size={14} />
+                        Resign
+                      </button>
+                      {!isUnlimitedTime &&
+                        onlineGame.moveCount > 0 &&
+                        ((myOnlineColor === 'w' && blackTimeMs <= 0) ||
+                          (myOnlineColor === 'b' && whiteTimeMs <= 0)) && (
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() =>
+                              void runGuardedOnlineAction(async () => {
+                                await claimOnlineTimeout(onlineGame.id, profile);
+                              })
+                            }
+                            className="px-3 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
+                          >
+                            Claim timeout
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => setReportOpen(true)}
+                        aria-label="Report player"
+                        title="Report player"
+                        className="ml-auto p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF] hover:text-rose-500"
+                      >
+                        <ShieldAlert size={15} />
+                      </button>
+                    </>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+
         </aside>
       </div>
 
@@ -1833,9 +2452,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         >
           <form
             onSubmit={handleReportSubmit}
-            className="w-full max-w-md rounded-2xl border border-[#DCE3DA] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] p-6 space-y-4"
+            className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] p-6 space-y-4"
           >
-            <h2 className="font-display text-xl font-semibold">Report Fair Play or Chat Abuse</h2>
+            <h2 className="font-display text-xl font-bold">Report Fair Play or Chat Abuse</h2>
             <div>
               <label htmlFor="rep-cat" className="block text-xs font-semibold mb-1.5">
                 Category
@@ -1846,7 +2465,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 onChange={(e) =>
                   setReportCategory(e.target.value as 'cheating' | 'chat_abuse' | 'harassment' | 'other')
                 }
-                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
               >
                 <option value="cheating">Suspected engine assistance</option>
                 <option value="chat_abuse">Chat abuse or spam</option>
@@ -1867,20 +2486,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Describe what happened..."
-                className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-sm resize-none"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm resize-none"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setReportOpen(false)}
-                className="px-4 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold"
               >
                 Submit report
               </button>

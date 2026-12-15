@@ -176,10 +176,10 @@ export function HistoryPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
             Game History
           </h1>
-          <p className="text-sm text-[#55635B] dark:text-[#9AA89F] mt-1">
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
             Review every completed match, export PGN notation, or launch engine analysis in one click.
           </p>
         </div>
@@ -189,7 +189,7 @@ export function HistoryPage() {
               type="button"
               onClick={() => void loadCloudHistory(profile.uid)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-50 whitespace-nowrap"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               Sync cloud games
@@ -198,7 +198,7 @@ export function HistoryPage() {
           <button
             type="button"
             onClick={() => setPage('Play')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap"
           >
             Play new game
           </button>
@@ -206,15 +206,15 @@ export function HistoryPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-4 flex flex-col md:flex-row gap-3">
+      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7A71]" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#717580]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by opponent, time control, or finish..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-sm text-[#141D18] dark:text-[#F2F4EE] focus:outline-none focus:border-[#1F5E3B] dark:focus:border-[#B8E08A]"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] bg-[#F8F8F6] dark:bg-[#101010] text-sm text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:border-[#E8B400]"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -222,7 +222,7 @@ export function HistoryPage() {
             aria-label="Filter by game mode"
             value={modeFilter}
             onChange={(e) => setModeFilter(e.target.value as 'all' | GameMode)}
-            className="px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-xs font-medium text-[#141D18] dark:text-[#F2F4EE]"
+            className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-[#F8F8F6] dark:bg-[#12141A] text-xs font-medium text-[#141518] dark:text-[#F4F5F7]"
           >
             <option value="all">All modes</option>
             <option value="online">Online</option>
@@ -236,7 +236,7 @@ export function HistoryPage() {
             aria-label="Filter by result"
             value={resultFilter}
             onChange={(e) => setResultFilter(e.target.value as 'all' | 'win' | 'loss' | 'draw')}
-            className="px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] bg-[#F7F8F5] dark:bg-[#101713] text-xs font-medium text-[#141D18] dark:text-[#F2F4EE]"
+            className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-[#F8F8F6] dark:bg-[#12141A] text-xs font-medium text-[#141518] dark:text-[#F4F5F7]"
           >
             <option value="all">All results</option>
             <option value="win">Wins</option>
@@ -247,32 +247,32 @@ export function HistoryPage() {
       </div>
 
       {/* Game Archive Table / Cards */}
-      <div className="rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] overflow-hidden">
+      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <History size={28} className="mx-auto text-[#7B8A80]" />
-            <div className="text-base font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+            <div className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
               {rows.length === 0 ? 'No completed games yet' : 'No games match your filters'}
             </div>
-            <p className="text-sm text-[#55635B] dark:text-[#9AA89F] max-w-md mx-auto">
+            <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] max-w-md mx-auto">
               {rows.length === 0
                 ? 'Finish an online, friend, computer, or local match and it will be archived automatically with full PGN notation.'
                 : 'Try clearing your search or switching mode and result filters.'}
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
+          <div className="divide-y divide-[#E2E8F0] dark:divide-[#242424]">
             {filtered.map((row) => (
               <div
                 key={row.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F7F9F5] dark:hover:bg-[#1A241E] transition-colors"
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F7F9F5] dark:hover:bg-[#1C1C1C] transition-colors"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-sm text-[#141D18] dark:text-[#F2F4EE] truncate">
+                    <span className="font-semibold text-sm text-[#141518] dark:text-[#F4F5F7] truncate">
                       {row.whiteName} vs {row.blackName}
                     </span>
-                    <span className="font-mono-num text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A]">
+                    <span className="font-mono-num text-xs font-bold text-[#D4A400] dark:text-[#E8B400]">
                       {row.result}
                     </span>
                     {row.ratingDelta !== 0 && (
@@ -287,7 +287,7 @@ export function HistoryPage() {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-[#55635B] dark:text-[#9AA89F] flex flex-wrap items-center gap-1.5">
+                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5">
                     <span>{formatModeLabel(row.mode)}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-num">{row.timeControl}</span>
@@ -307,7 +307,7 @@ export function HistoryPage() {
                     type="button"
                     onClick={() => openGameInAnalysis(row.pgn)}
                     disabled={!row.pgn}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90 disabled:opacity-40 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40 whitespace-nowrap"
                   >
                     <Microscope size={13} />
                     Analyze
@@ -316,7 +316,7 @@ export function HistoryPage() {
                     type="button"
                     onClick={() => void handleCopyPgn(row)}
                     disabled={!row.pgn}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold text-[#141D18] dark:text-[#F2F4EE] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] disabled:opacity-40 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] hover:border-[#E8B400] disabled:opacity-40 whitespace-nowrap"
                   >
                     {copiedId === row.id ? <Check size={13} /> : <Copy size={13} />}
                     PGN

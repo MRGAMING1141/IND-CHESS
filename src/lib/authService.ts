@@ -14,7 +14,13 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
-import type { BoardThemeId, ThemeMode, UserPrivateSettings, UserPublicProfile } from '../chess/types';
+import type {
+  AvatarModerationStatus,
+  BoardThemeId,
+  ThemeMode,
+  UserPrivateSettings,
+  UserPublicProfile,
+} from '../chess/types';
 import {
   canChangeUsername,
   canClaimOfficialHandle,
@@ -123,6 +129,7 @@ export interface OnboardingPayload {
   username: string;
   displayName: string;
   avatar: string;
+  avatarModerationStatus?: AvatarModerationStatus;
   country: string;
   bio: string;
   termsAccepted: boolean;
@@ -172,6 +179,8 @@ export async function completeUserOnboarding(user: User, payload: OnboardingPayl
     usernameLower: check.normalized,
     displayName,
     avatar,
+    avatarModerationStatus:
+      payload.avatarModerationStatus === 'pending' ? ('pending' as const) : ('approved' as const),
     country,
     bio,
     rating: startingElo,
@@ -224,6 +233,7 @@ export async function updateUserProfile(
   updates: {
     displayName?: string;
     avatar?: string;
+    avatarModerationStatus?: AvatarModerationStatus;
     country?: string;
     bio?: string;
     showFriendsPublicly?: boolean;
@@ -238,6 +248,9 @@ export async function updateUserProfile(
   };
   if (typeof updates.displayName === 'string') clean.displayName = updates.displayName.trim().slice(0, 40) || 'Player';
   if (typeof updates.avatar === 'string') clean.avatar = sanitizeAvatarUrl(updates.avatar);
+  if (updates.avatarModerationStatus === 'approved' || updates.avatarModerationStatus === 'pending') {
+    clean.avatarModerationStatus = updates.avatarModerationStatus;
+  }
   if (typeof updates.country === 'string' && /^[A-Z]{2,3}$/.test(updates.country)) clean.country = updates.country;
   if (typeof updates.bio === 'string') clean.bio = updates.bio.trim().slice(0, 200);
   if (typeof updates.showFriendsPublicly === 'boolean') clean.showFriendsPublicly = updates.showFriendsPublicly;
@@ -307,7 +320,21 @@ export async function changeUserUsername(
 
 export async function updateUserPrivateSettings(
   uid: string,
-  updates: Partial<Pick<UserPrivateSettings, 'theme' | 'boardTheme' | 'soundEnabled' | 'showCoordinates' | 'blockedUids'>>,
+  updates: Partial<
+    Pick<
+      UserPrivateSettings,
+      | 'theme'
+      | 'boardTheme'
+      | 'pieceStyle'
+      | 'soundPack'
+      | 'animationPack'
+      | 'soundEnabled'
+      | 'soundVolume'
+      | 'pieceAnimation'
+      | 'showCoordinates'
+      | 'blockedUids'
+    >
+  >,
 ): Promise<void> {
   const path = `userPrivate/${uid}`;
   try {

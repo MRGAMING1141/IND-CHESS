@@ -139,6 +139,16 @@ export const ACTIVE_PUZZLES: ChessPuzzle[] = [
   },
 ];
 
+export function getSortedPuzzlesByDifficulty(): ChessPuzzle[] {
+  return [...ACTIVE_PUZZLES].sort((a, b) => a.rating - b.rating);
+}
+
+export function getEasiestUnsolvedPuzzle(solvedIds: string[] = []): ChessPuzzle {
+  const sorted = getSortedPuzzlesByDifficulty();
+  const nextUnsolved = sorted.find((p) => !solvedIds.includes(p.id));
+  return nextUnsolved ?? sorted[0];
+}
+
 export function getDailyPuzzle(date: Date = new Date()): ChessPuzzle {
   const dayNumber = Math.floor(
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86400000,

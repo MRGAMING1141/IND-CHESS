@@ -1,17 +1,58 @@
-import type { BoardThemeId, LocalGameRecord, ThemeMode } from '../chess/types';
+import type {
+  AnimationPackId,
+  BoardThemeId,
+  ChessLesson,
+  ChessPuzzle,
+  LocalGameRecord,
+  PieceAnimationStyle,
+  PieceStyleId,
+  SoundPackId,
+  ThemeMode,
+} from '../chess/types';
+import {
+  DEFAULT_BOT_STREAK_STATS,
+  type BotMatchOutcome,
+  type BotStreakStats,
+} from '../chess/adaptiveBot';
+import {
+  canClaimDailyReward,
+  getUtcDateKey,
+  INITIAL_PLAYER_WALLET,
+  type PlayerWallet,
+} from '../chess/progression';
+import { DEFAULT_OWNED_SHOP_ITEMS } from '../chess/shop';
 import { DEFAULT_STARTING_ELO } from '../chess/validation';
+import { ACTIVE_PUZZLES } from '../chess/puzzles';
+import { CHESS_LESSONS } from '../chess/lessons';
 
 const KEYS = {
-  prefs: 'indchess_prefs_v2',
+  prefs: 'indchess_prefs_v4',
+  legacyPrefs: 'indchess_prefs_v2',
   games: 'indchess_local_games_v2',
   puzzles: 'indchess_puzzle_progress_v2',
   lessons: 'indchess_lessons_done_v2',
+  botStats: 'indchess_bot_stats_v1',
+  walletPrefix: 'indchess_wallet_v1_',
+  ownedShopPrefix: 'indchess_shop_owned_v1_',
+  deviceId: 'indchess_device_id_v1',
+  activeOnlineSession: 'indchess_active_online_v1',
+  recentRatedPeers: 'indchess_recent_rated_peers_v1',
+  puzzlesCatalogCache: 'indchess_puzzles_catalog_v1',
+  lessonsCatalogCache: 'indchess_lessons_catalog_v1',
 };
+
+export const PUZZLES_CACHE_VERSION = '2026-05-puzzles-12';
+export const LESSONS_CACHE_VERSION = '2026-05-lessons-9';
 
 export interface LocalPreferences {
   theme: ThemeMode;
   boardTheme: BoardThemeId;
+  pieceStyle: PieceStyleId;
+  soundPack: SoundPackId;
+  animationPack: AnimationPackId;
   soundEnabled: boolean;
+  soundVolume: number;
+  pieceAnimation: PieceAnimationStyle;
   showCoordinates: boolean;
 }
 
@@ -29,10 +70,28 @@ export interface LocalPuzzleProgress {
   }[];
 }
 
-const DEFAULT_PREFS: LocalPreferences = {
+const VALID_BOARDS = new Set<BoardThemeId>([
+  'forest',
+  'walnut',
+  'slate',
+  'marble',
+  'obsidian_gold',
+  'sandstone',
+]);
+const VALID_PIECE_STYLES = new Set<PieceStyleId>(['classic', 'royal_gold', 'neo_minimal']);
+const VALID_SOUND_PACKS = new Set<SoundPackId>(['classic_wood', 'marble_click', 'studio_bass']);
+const VALID_ANIMATION_PACKS = new Set<AnimationPackId>(['standard', 'cinema_reel']);
+const VALID_ANIMATIONS = new Set<PieceAnimationStyle>(['slide', 'jump', 'off']);
+
+export const DEFAULT_PREFS: LocalPreferences = {
   theme: 'dark',
   boardTheme: 'forest',
+  pieceStyle: 'classic',
+  soundPack: 'classic_wood',
+  animationPack: 'standard',
   soundEnabled: true,
+  soundVolume: 0.8,
+  pieceAnimation: 'slide',
   showCoordinates: true,
 };
 
@@ -46,16 +105,34 @@ const DEFAULT_PUZZLES: LocalPuzzleProgress = {
 
 export function loadLocalPrefs(): LocalPreferences {
   try {
-    const raw = localStorage.getItem(KEYS.prefs);
+    const raw = localStorage.getItem(KEYS.prefs) ?? localStorage.getItem(KEYS.legacyPrefs);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<LocalPreferences>;
     return {
       theme: parsed.theme === 'light' ? 'light' : 'dark',
       boardTheme:
-        parsed.boardTheme === 'walnut' || parsed.boardTheme === 'slate' || parsed.boardTheme === 'marble'
-          ? parsed.boardTheme
-          : 'forest',
+        parsed.boardTheme && VALID_BOARDS.has(parsed.boardTheme) ? parsed.boardTheme : 'forest',
+      pieceStyle:
+        parsed.pieceStyle && VALID_PIECE_STYLES.has(parsed.pieceStyle)
+          ? parsed.pieceStyle
+          : 'classic',
+      soundPack:
+        parsed.soundPack && VALID_SOUND_PACKS.has(parsed.soundPack)
+          ? parsed.soundPack
+          : 'classic_wood',
+      animationPack:
+        parsed.animationPack && VALID_ANIMATION_PACKS.has(parsed.animationPack)
+          ? parsed.animationPack
+          : 'standard',
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      soundVolume:
+        typeof parsed.soundVolume === 'number' && Number.isFinite(parsed.soundVolume)
+          ? Math.min(1, Math.max(0, parsed.soundVolume))
+          : 0.8,
+      pieceAnimation:
+        parsed.pieceAnimation && VALID_ANIMATIONS.has(parsed.pieceAnimation)
+          ? parsed.pieceAnimation
+          : 'slide',
       showCoordinates: typeof parsed.showCoordinates === 'boolean' ? parsed.showCoordinates : true,
     };
   } catch {
@@ -69,6 +146,88 @@ export function saveLocalPrefs(prefs: LocalPreferences): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function loadOwnedShopItems(uid?: string | null): string[] {
+  const key = `${KEYS.ownedShopPrefix}${uid || 'guest'}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [...DEFAULT_OWNED_SHOP_ITEMS];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...DEFAULT_OWNED_SHOP_ITEMS];
+    const clean = parsed.filter((id): id is string => typeof id === 'string');
+    return Array.from(new Set([...DEFAULT_OWNED_SHOP_ITEMS, ...clean]));
+  } catch {
+    return [...DEFAULT_OWNED_SHOP_ITEMS];
+  }
+}
+
+export function saveOwnedShopItems(items: string[], uid?: string | null): void {
+  const key = `${KEYS.ownedShopPrefix}${uid || 'guest'}`;
+  try {
+    const clean = Array.from(new Set([...DEFAULT_OWNED_SHOP_ITEMS, ...items]));
+    localStorage.setItem(key, JSON.stringify(clean));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadPlayerWallet(uid?: string | null, baselineExp: number = 0): PlayerWallet {
+  const key = `${KEYS.walletPrefix}${uid || 'guest'}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) {
+      return {
+        ...INITIAL_PLAYER_WALLET,
+        exp: Math.max(0, Math.floor(baselineExp)),
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<PlayerWallet>;
+    const savedExp = typeof parsed.exp === 'number' && parsed.exp >= 0 ? Math.floor(parsed.exp) : 0;
+    return {
+      coins:
+        typeof parsed.coins === 'number' && parsed.coins >= 0
+          ? Math.floor(parsed.coins)
+          : INITIAL_PLAYER_WALLET.coins,
+      gems:
+        typeof parsed.gems === 'number' && parsed.gems >= 0
+          ? Math.floor(parsed.gems)
+          : INITIAL_PLAYER_WALLET.gems,
+      exp: Math.max(savedExp, Math.max(0, Math.floor(baselineExp))),
+      lastDailyClaimDate:
+        typeof parsed.lastDailyClaimDate === 'string' ? parsed.lastDailyClaimDate : '',
+    };
+  } catch {
+    return {
+      ...INITIAL_PLAYER_WALLET,
+      exp: Math.max(0, Math.floor(baselineExp)),
+    };
+  }
+}
+
+export function savePlayerWallet(wallet: PlayerWallet, uid?: string | null): void {
+  const key = `${KEYS.walletPrefix}${uid || 'guest'}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(wallet));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function applyDailyClaimToWallet(
+  wallet: PlayerWallet,
+  nowMs: number = Date.now(),
+): { nextWallet: PlayerWallet; claimed: boolean } {
+  if (!canClaimDailyReward(wallet.lastDailyClaimDate, nowMs)) {
+    return { nextWallet: wallet, claimed: false };
+  }
+  const nextWallet: PlayerWallet = {
+    coins: wallet.coins + 60,
+    gems: wallet.gems + 12,
+    exp: wallet.exp + 35,
+    lastDailyClaimDate: getUtcDateKey(nowMs),
+  };
+  return { nextWallet, claimed: true };
 }
 
 export function loadLocalGames(): LocalGameRecord[] {
@@ -139,4 +298,177 @@ export function markLessonCompleted(lessonId: string): string[] {
     // Ignore storage quota errors
   }
   return next;
+}
+
+export function loadBotStreakStats(): BotStreakStats {
+  try {
+    const raw = localStorage.getItem(KEYS.botStats);
+    if (!raw) return DEFAULT_BOT_STREAK_STATS;
+    const parsed = JSON.parse(raw) as Partial<BotStreakStats>;
+    return {
+      winStreak: typeof parsed.winStreak === 'number' && parsed.winStreak >= 0 ? parsed.winStreak : 0,
+      lossStreak: typeof parsed.lossStreak === 'number' && parsed.lossStreak >= 0 ? parsed.lossStreak : 0,
+      wins: typeof parsed.wins === 'number' && parsed.wins >= 0 ? parsed.wins : 0,
+      losses: typeof parsed.losses === 'number' && parsed.losses >= 0 ? parsed.losses : 0,
+      draws: typeof parsed.draws === 'number' && parsed.draws >= 0 ? parsed.draws : 0,
+      practiceElo:
+        typeof parsed.practiceElo === 'number' && parsed.practiceElo >= DEFAULT_STARTING_ELO
+          ? parsed.practiceElo
+          : DEFAULT_STARTING_ELO,
+      recentResults: Array.isArray(parsed.recentResults)
+        ? (parsed.recentResults.filter((r) => r === 'win' || r === 'loss' || r === 'draw') as BotMatchOutcome[]).slice(0, 10)
+        : [],
+    };
+  } catch {
+    return DEFAULT_BOT_STREAK_STATS;
+  }
+}
+
+export function saveBotStreakStats(stats: BotStreakStats): void {
+  try {
+    localStorage.setItem(KEYS.botStats, JSON.stringify(stats));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/** Persistent per-device identifier used to prevent same-device rated self-farming */
+export function getOrCreateDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(KEYS.deviceId);
+    if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
+      return existing;
+    }
+    const randomPart =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const next = `dev_${randomPart.slice(0, 32)}`;
+    localStorage.setItem(KEYS.deviceId, next);
+    return next;
+  } catch {
+    return 'dev_ephemeral';
+  }
+}
+
+/** Reconnect session store: allows automatic rejoin if the player refreshes within 30s */
+export interface ActiveOnlineSession {
+  gameId: string;
+  uid: string;
+  savedAtMs: number;
+}
+
+export function saveActiveOnlineGameSession(gameId: string, uid: string): void {
+  try {
+    const payload: ActiveOnlineSession = { gameId, uid, savedAtMs: Date.now() };
+    localStorage.setItem(KEYS.activeOnlineSession, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadActiveOnlineGameSession(
+  uid: string,
+  maxAgeMs: number = 30_000,
+): string | null {
+  try {
+    const raw = localStorage.getItem(KEYS.activeOnlineSession);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveOnlineSession>;
+    if (!parsed.gameId || parsed.uid !== uid || typeof parsed.savedAtMs !== 'number') {
+      return null;
+    }
+    if (Date.now() - parsed.savedAtMs > maxAgeMs) {
+      localStorage.removeItem(KEYS.activeOnlineSession);
+      return null;
+    }
+    return parsed.gameId;
+  } catch {
+    return null;
+  }
+}
+
+export function clearActiveOnlineGameSession(): void {
+  try {
+    localStorage.removeItem(KEYS.activeOnlineSession);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/** 10-minute recent rated match peer cache for same-IP / same-device anti-farming checks */
+export interface RecentPeerRecord {
+  key: string;
+  timestampMs: number;
+}
+
+export function loadRecentRatedPeers(nowMs: number = Date.now(), windowMs: number = 600_000): RecentPeerRecord[] {
+  try {
+    const raw = localStorage.getItem(KEYS.recentRatedPeers);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as RecentPeerRecord[]).filter(
+      (r) => typeof r.key === 'string' && typeof r.timestampMs === 'number' && nowMs - r.timestampMs <= windowMs,
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentRatedMatchPeer(key: string, nowMs: number = Date.now()): void {
+  if (!key) return;
+  try {
+    const active = loadRecentRatedPeers(nowMs).filter((r) => r.key !== key);
+    const next = [{ key, timestampMs: nowMs }, ...active].slice(0, 20);
+    localStorage.setItem(KEYS.recentRatedPeers, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/** Versioned localStorage cache for static 12 puzzles and 9 lessons (only refreshes when version changes) */
+interface VersionedCache<T> {
+  version: string;
+  items: T[];
+}
+
+export function loadCachedPuzzles(): ChessPuzzle[] {
+  try {
+    const raw = localStorage.getItem(KEYS.puzzlesCatalogCache);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<VersionedCache<ChessPuzzle>>;
+      if (parsed.version === PUZZLES_CACHE_VERSION && Array.isArray(parsed.items) && parsed.items.length === ACTIVE_PUZZLES.length) {
+        return parsed.items;
+      }
+    }
+    const fresh: VersionedCache<ChessPuzzle> = {
+      version: PUZZLES_CACHE_VERSION,
+      items: ACTIVE_PUZZLES,
+    };
+    localStorage.setItem(KEYS.puzzlesCatalogCache, JSON.stringify(fresh));
+    return ACTIVE_PUZZLES;
+  } catch {
+    return ACTIVE_PUZZLES;
+  }
+}
+
+export function loadCachedLessons(): ChessLesson[] {
+  try {
+    const raw = localStorage.getItem(KEYS.lessonsCatalogCache);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<VersionedCache<ChessLesson>>;
+      if (parsed.version === LESSONS_CACHE_VERSION && Array.isArray(parsed.items) && parsed.items.length === CHESS_LESSONS.length) {
+        return parsed.items;
+      }
+    }
+    const fresh: VersionedCache<ChessLesson> = {
+      version: LESSONS_CACHE_VERSION,
+      items: CHESS_LESSONS,
+    };
+    localStorage.setItem(KEYS.lessonsCatalogCache, JSON.stringify(fresh));
+    return CHESS_LESSONS;
+  } catch {
+    return CHESS_LESSONS;
+  }
 }

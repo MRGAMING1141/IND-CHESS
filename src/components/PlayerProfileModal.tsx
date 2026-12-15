@@ -75,7 +75,7 @@ export function PlayerProfileModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] p-6 space-y-5 shadow-2xl my-auto"
+        className="w-full max-w-lg rounded-2xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-6 space-y-5 shadow-2xl my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -86,13 +86,13 @@ export function PlayerProfileModal({
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h2
                   id="player-profile-modal-title"
-                  className="font-display text-xl font-semibold text-[#141D18] dark:text-[#F2F4EE] truncate"
+                  className="font-display text-xl font-semibold text-[#141518] dark:text-[#F4F5F7] truncate"
                 >
                   {player.displayName}
                 </h2>
                 {player.verified && <VerifiedBadge size={18} />}
               </div>
-              <div className="text-xs text-[#55635B] dark:text-[#9AA89F] flex flex-wrap items-center gap-1.5 mt-0.5">
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span className="font-mono-num">@{player.username}</span>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
@@ -110,7 +110,7 @@ export function PlayerProfileModal({
             type="button"
             onClick={onClose}
             aria-label="Close player profile"
-            className="p-1.5 rounded-lg text-[#55635B] dark:text-[#9AA89F] hover:bg-[#F3F5F0] dark:hover:bg-[#1E2A23]"
+            className="p-1.5 rounded-lg text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F3F5F0] dark:hover:bg-[#1D212B]"
           >
             <X size={18} />
           </button>
@@ -124,30 +124,30 @@ export function PlayerProfileModal({
 
         {/* Stats Strip */}
         <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-3">
-            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Rating</div>
-            <div className="font-mono-num text-lg font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Rating</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
               {player.rating}
             </div>
-            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
               Peak {player.highestRating}
             </div>
           </div>
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-3">
-            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Record</div>
-            <div className="font-mono-num text-lg font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Record</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
               {player.wins}-{player.losses}-{player.draws}
             </div>
-            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
               {winRate}% score
             </div>
           </div>
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-3">
-            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F]">Puzzles</div>
-            <div className="font-mono-num text-lg font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Puzzles</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
               {player.puzzleRating}
             </div>
-            <div className="text-[11px] text-[#55635B] dark:text-[#9AA89F] font-mono-num">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
               {player.puzzlesSolved} solved
             </div>
           </div>
@@ -155,9 +155,9 @@ export function PlayerProfileModal({
 
         {/* Friend Actions */}
         {!isSelf && currentUid && (
-          <div className="pt-3 border-t border-[#E7ECE5] dark:border-[#24312A] space-y-4">
+          <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#22252E] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+              <span className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
                 Friendship
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -185,7 +185,7 @@ export function PlayerProfileModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => void runAction('accept', () => onAcceptRequest(incomingReq))}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
                       >
                         <Check size={13} /> Accept request
                       </button>
@@ -195,7 +195,7 @@ export function PlayerProfileModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => void runAction('reject', () => onRejectRequest(incomingReq))}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold disabled:opacity-50"
                       >
                         Decline
                       </button>
@@ -203,13 +203,13 @@ export function PlayerProfileModal({
                   </>
                 ) : outgoingReq ? (
                   <>
-                    <span className="text-xs text-[#55635B] dark:text-[#9AA89F]">Request pending</span>
+                    <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Request pending</span>
                     {onCancelRequest && (
                       <button
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => void runAction('cancel', () => onCancelRequest(outgoingReq))}
-                        className="px-3 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold disabled:opacity-50"
                       >
                         Cancel request
                       </button>
@@ -221,7 +221,7 @@ export function PlayerProfileModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => void runAction('add', () => onAddFriend(player))}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold hover:bg-[#EFF4EE] dark:hover:bg-[#1E2B23] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#E8B400] text-[#D4A400] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/10 disabled:opacity-50"
                     >
                       {busyAction === 'add' ? <Loader2 size={13} className="animate-spin" /> : <UserPlus size={13} />}
                       Add friend
@@ -233,25 +233,25 @@ export function PlayerProfileModal({
 
             {/* Direct Match Challenge */}
             {onChallenge && (
-              <div className="rounded-xl border border-[#E4EAE2] dark:border-[#24312A] bg-[#F7F9F5] dark:bg-[#101713] p-4 space-y-3">
+              <div className="rounded-xl border border-[#E4EAE2] dark:border-[#242424] bg-[#F7F9F5] dark:bg-[#101010] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141D18] dark:text-[#F2F4EE]">
-                    <Clock size={14} className="text-[#1F5E3B] dark:text-[#B8E08A]" />
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                    <Clock size={14} className="text-[#E8B400]" />
                     Challenge to a match
                   </div>
-                  <label className="inline-flex items-center gap-1.5 text-xs text-[#55635B] dark:text-[#9AA89F] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#52555E] dark:text-[#9CA3AF] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={rated}
                       onChange={(e) => setRated(e.target.checked)}
-                      className="accent-[#1F5E3B]"
+                      className="accent-[#E8B400]"
                     />
                     Rated
                   </label>
                 </div>
 
                 {!player.allowChallenges ? (
-                  <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
                     This player has disabled direct match challenges in their privacy settings.
                   </p>
                 ) : (
@@ -264,8 +264,8 @@ export function PlayerProfileModal({
                           onClick={() => setTimeControl(tc)}
                           className={`py-1.5 rounded-lg border font-mono-num text-xs font-semibold transition-colors ${
                             timeControl === tc
-                              ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF4EE] dark:bg-[#202D24] text-[#1F5E3B] dark:text-[#B8E08A]'
-                              : 'border-[#DCE3DA] dark:border-[#28352E] text-[#425048] dark:text-[#A4B2A9]'
+                              ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#D4A400] dark:text-[#E8B400]'
+                              : 'border-[#E5E5E2] dark:border-[#2A2A2A] text-[#52555E] dark:text-[#9CA3AF]'
                           }`}
                         >
                           {tc}
@@ -282,7 +282,7 @@ export function PlayerProfileModal({
                           onClose();
                         })
                       }
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
                     >
                       {busyAction === 'challenge' ? (
                         <Loader2 size={14} className="animate-spin" />

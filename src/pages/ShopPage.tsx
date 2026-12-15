@@ -1,0 +1,413 @@
+import { useState } from 'react';
+import {
+  Check,
+  Crown,
+  Palette,
+  Play,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { formatAbbreviatedNumber } from '../chess/progression';
+import {
+  canAffordShopItem,
+  SHOP_ITEMS,
+  type ShopCategory,
+  type ShopItem,
+} from '../chess/shop';
+import { buildDustBurstParticles } from '../chess/boardAnimation';
+import { chessSound } from '../chess/sound';
+import {
+  BOARD_THEMES,
+  type AnimationPackId,
+  type BoardThemeId,
+  type PieceStyleId,
+  type SoundPackId,
+} from '../chess/types';
+import { ChessPieceSvg } from '../components/ChessPieceSvg';
+import { AnimationPreviewBoard } from '../components/AnimationPreviewBoard';
+
+type CategoryFilter = 'all' | ShopCategory;
+
+const SHOP_TABS: { id: CategoryFilter; label: string }[] = [
+  { id: 'all', label: 'All Items' },
+  { id: 'board', label: 'Boards' },
+  { id: 'pieces', label: 'Pieces' },
+  { id: 'sound', label: 'Sounds' },
+  { id: 'animation', label: 'Animations & Reels' },
+];
+
+const PREVIEW_DUST = buildDustBurstParticles(14);
+
+function isItemEquipped(
+  item: ShopItem,
+  prefs: {
+    boardTheme: BoardThemeId;
+    pieceStyle: PieceStyleId;
+    soundPack: SoundPackId;
+    animationPack: AnimationPackId;
+  },
+): boolean {
+  if (item.category === 'board') return prefs.boardTheme === item.itemKey;
+  if (item.category === 'pieces') return prefs.pieceStyle === item.itemKey;
+  if (item.category === 'sound') return prefs.soundPack === item.itemKey;
+  if (item.category === 'animation') return prefs.animationPack === item.itemKey;
+  return false;
+}
+
+export function ShopPage() {
+  const {
+    prefs,
+    wallet,
+    ownedShopItems,
+    buyShopItem,
+    equipShopItem,
+    notify,
+  } = useApp();
+
+  const [category, setCategory] = useState<CategoryFilter>('all');
+  const [animPreviewId, setAnimPreviewId] = useState<string | null>(null);
+  const [animPreviewTick, setAnimPreviewTick] = useState(0);
+
+  const visibleItems =
+    category === 'all' ? SHOP_ITEMS : SHOP_ITEMS.filter((item) => item.category === category);
+
+  function triggerAnimationPreview(packId: string) {
+    const isCinema = packId.includes('cinema');
+    chessSound.playCapture();
+    if (isCinema) {
+      window.setTimeout(() => chessSound.playCheckmate(true), 120);
+    }
+    setAnimPreviewId(packId);
+    setAnimPreviewTick((t) => t + 1);
+    window.setTimeout(() => {
+      setAnimPreviewId((curr) => (curr === packId ? null : curr));
+    }, 1250);
+  }
+
+  function handleSoundPreview(pack: SoundPackId) {
+    if (!prefs.soundEnabled) {
+      notify('Sound is currently muted. Unmute in Top Bar or Settings to hear audio.', 'info');
+      return;
+    }
+    chessSound.previewSoundPack(pack);
+  }
+
+  return (
+    <div data-testid="shop-page" className="space-y-6">
+      {/* Header + Balances */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#222222] pb-5">
+        <div>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
+            IND Chess Shop
+          </h1>
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+            Preview and unlock boards, piece styles, wooden/studio sound packs, and checkmate reel animations.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626]">
+            <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Coins</span>
+            <span className="font-mono-num text-sm font-bold text-[#B58900] dark:text-[#E8B400]">
+              {formatAbbreviatedNumber(wallet.coins)}
+            </span>
+          </div>
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626]">
+            <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Gems</span>
+            <span className="font-mono-num text-sm font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              {formatAbbreviatedNumber(wallet.gems)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Category Filter Tabs */}
+      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#161616] w-fit max-w-full">
+        {SHOP_TABS.map((t) => {
+          const active = category === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                chessSound.playUiClick();
+                setCategory(t.id);
+              }}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                active
+                  ? 'bg-[#E8B400] text-[#0F0F0F]'
+                  : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Interactive Full-Board Tester when browsing Animations & Reels */}
+      {category === 'animation' && (
+        <AnimationPreviewBoard
+          boardTheme={prefs.boardTheme}
+          pieceStyle={prefs.pieceStyle}
+          animationStyle={prefs.pieceAnimation === 'off' ? 'slide' : prefs.pieceAnimation}
+          animationPack={prefs.animationPack}
+        />
+      )}
+
+      {/* Shop Catalog Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {visibleItems.map((item) => {
+          const owned = ownedShopItems.includes(item.id) || item.price === 0;
+          const equipped = isItemEquipped(item, prefs);
+          const affordable = canAffordShopItem(wallet, item);
+
+          return (
+            <article
+              key={item.id}
+              data-testid={`shop-item-${item.id}`}
+              className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#161616] transition-colors ${
+                equipped
+                  ? 'border-[#E8B400]'
+                  : 'border-[#E5E5E2] dark:border-[#242424]'
+              }`}
+            >
+              <div className="space-y-3.5">
+                {/* Interactive Product Preview Stage */}
+                {item.category === 'board' && (() => {
+                  const theme = BOARD_THEMES[item.itemKey as BoardThemeId] ?? BOARD_THEMES.forest;
+                  return (
+                    <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 grid grid-cols-4 grid-rows-2">
+                      {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => {
+                        const r = Math.floor(idx / 4);
+                        const c = idx % 4;
+                        const isLight = (r + c) % 2 === 0;
+                        const bg =
+                          idx === 5 ? theme.lastDark : idx === 2 ? theme.lastLight : isLight ? theme.light : theme.dark;
+                        return (
+                          <div
+                            key={idx}
+                            style={{ backgroundColor: bg }}
+                            className="flex items-center justify-center p-1"
+                          >
+                            {idx === 1 && <ChessPieceSvg type="n" color="b" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />}
+                            {idx === 2 && <ChessPieceSvg type="q" color="w" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />}
+                            {idx === 5 && <ChessPieceSvg type="k" color="w" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />}
+                            {idx === 6 && <ChessPieceSvg type="p" color="b" pieceStyle={prefs.pieceStyle} className="w-7 h-7" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
+                {item.category === 'pieces' && (
+                  <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 grid grid-cols-4">
+                    {(['k', 'q', 'n', 'r'] as const).map((sym, idx) => {
+                      const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
+                      const bg = idx % 2 === 0 ? t.light : t.dark;
+                      return (
+                        <div
+                          key={sym}
+                          style={{ backgroundColor: bg }}
+                          className="flex flex-col items-center justify-center gap-1 p-1.5"
+                        >
+                          <ChessPieceSvg
+                            type={sym}
+                            color={idx % 2 === 0 ? 'w' : 'b'}
+                            pieceStyle={item.itemKey as PieceStyleId}
+                            className="w-11 h-11"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {item.category === 'sound' && (
+                  <div className="h-32 rounded-xl bg-[#F4F4F0] dark:bg-[#111111] border border-[#E5E5E2] dark:border-[#242424] p-4 flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+                        <Volume2 size={14} /> Audio Pack
+                      </div>
+                      <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                        Tap preview to hear move + capture acoustics.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSoundPreview(item.itemKey as SoundPackId)}
+                      className="shrink-0 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-bold text-[#141518] dark:text-white transition-colors"
+                    >
+                      <Play size={13} /> Sample
+                    </button>
+                  </div>
+                )}
+
+                {item.category === 'animation' && (() => {
+                  const isPlaying = animPreviewId === item.id;
+                  const isCinema = item.itemKey === 'cinema_reel';
+                  const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
+                  return (
+                    <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 relative flex items-center justify-between px-4 bg-[#121212]">
+                      <div className="relative grid grid-cols-2 w-24 h-24 rounded-lg overflow-hidden shrink-0">
+                        <div style={{ backgroundColor: t.light }} className="flex items-center justify-center">
+                          <ChessPieceSvg type="n" color="w" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />
+                        </div>
+                        <div
+                          style={{ backgroundColor: isPlaying ? t.lastDark : t.dark }}
+                          className="relative flex items-center justify-center"
+                        >
+                          {!isPlaying ? (
+                            <ChessPieceSvg type="p" color="b" pieceStyle={prefs.pieceStyle} className="w-7 h-7 opacity-85" />
+                          ) : (
+                            <>
+                              <span
+                                key={`queen-fly-${animPreviewTick}`}
+                                className="w-full h-full flex items-center justify-center z-10 transition-transform duration-300"
+                                style={{
+                                  animation: 'ind-banner-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                                }}
+                              >
+                                <ChessPieceSvg type="q" color="w" pieceStyle={prefs.pieceStyle} className="w-9 h-9" />
+                              </span>
+                              <span
+                                key={`fx-${animPreviewTick}`}
+                                className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
+                              >
+                                <span className="absolute w-9 h-9 rounded-full bg-[#FFF7D6]/80 animate-impact-flash" />
+                                <span className="absolute inset-0 flex items-center justify-center animate-captured-shatter">
+                                  <ChessPieceSvg type="p" color="b" pieceStyle={prefs.pieceStyle} className="w-7 h-7" />
+                                </span>
+                                {isCinema && (
+                                  <>
+                                    <span className="absolute w-11 h-11 rounded-full border-2 border-[#E8B400] animate-reel-ring" />
+                                    <span className="absolute w-11 h-11 rounded-full border border-[#FFF3B0] animate-reel-ring-delayed" />
+                                  </>
+                                )}
+                                {PREVIEW_DUST.map((p) => (
+                                  <span
+                                    key={p.id}
+                                    className="absolute rounded-full animate-dust-burst"
+                                    style={
+                                      {
+                                        width: `${p.sizePx}px`,
+                                        height: `${p.sizePx}px`,
+                                        backgroundColor: isCinema && p.id % 2 === 0 ? '#E8B400' : p.color,
+                                        animationDelay: `${p.delayMs}ms`,
+                                        '--dust-x': `${p.dxPx}px`,
+                                        '--dust-y': `${p.dyPx}px`,
+                                      } as React.CSSProperties
+                                    }
+                                  />
+                                ))}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <div
+                          style={{ backgroundColor: isPlaying ? t.lastLight : t.dark }}
+                          className="flex items-center justify-center"
+                        >
+                          {!isPlaying && (
+                            <ChessPieceSvg type="q" color="w" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />
+                          )}
+                        </div>
+                        <div style={{ backgroundColor: t.light }} className="relative flex items-center justify-center">
+                          <ChessPieceSvg type="k" color="b" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />
+                          {isPlaying && isCinema && (
+                            <span className="absolute inset-0 bg-rose-600/45 ring-2 ring-inset ring-rose-500 pointer-events-none" />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pl-3 flex-1 flex flex-col items-end gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E8B400]">
+                          <Sparkles size={13} />
+                          {isCinema ? 'Reel Impact' : 'Standard'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => triggerAnimationPreview(item.id)}
+                          className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold transition-colors"
+                        >
+                          <Play size={12} /> Test FX
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Item Title & Description */}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5">
+                      {item.category === 'board' && <Palette size={14} className="text-[#E8B400] shrink-0" />}
+                      {item.category === 'pieces' && <Crown size={14} className="text-[#E8B400] shrink-0" />}
+                      {item.category === 'sound' && <Volume2 size={14} className="text-[#38BDF8] shrink-0" />}
+                      {item.category === 'animation' && <Sparkles size={14} className="text-[#E8B400] shrink-0" />}
+                      <span>{item.name}</span>
+                    </h2>
+                    {equipped ? (
+                      <span className="text-[11px] font-bold text-[#779952] inline-flex items-center gap-1 shrink-0">
+                        <Check size={12} /> Equipped
+                      </span>
+                    ) : owned ? (
+                      <span className="text-[11px] font-semibold text-[#52555E] dark:text-[#9CA3AF] shrink-0">
+                        Owned
+                      </span>
+                    ) : (
+                      <span className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400] shrink-0">
+                        {item.price} {item.currency === 'coins' ? 'Coins' : 'Gems'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              </div>
+
+              {/* Action CTA */}
+              {equipped ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full min-h-[42px] rounded-xl bg-[#779952]/15 text-[#779952] text-xs font-bold cursor-default"
+                >
+                  Active on board
+                </button>
+              ) : owned ? (
+                <button
+                  type="button"
+                  data-testid={`shop-equip-${item.id}`}
+                  onClick={() => equipShopItem(item.id)}
+                  className="w-full min-h-[42px] rounded-xl bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-[#141518] dark:text-[#F4F5F7] text-xs font-bold transition-colors"
+                >
+                  Equip
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid={`shop-buy-${item.id}`}
+                  disabled={!affordable}
+                  onClick={() => buyShopItem(item.id)}
+                  className={`w-full min-h-[42px] rounded-xl text-xs font-bold transition-colors ${
+                    affordable
+                      ? 'bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F]'
+                      : 'bg-[#F0F0EC] dark:bg-[#1E1E1E] text-[#8E93A0] cursor-not-allowed'
+                  }`}
+                >
+                  {affordable
+                    ? `Buy · ${item.price} ${item.currency === 'coins' ? 'Coins' : 'Gems'}`
+                    : `Need ${item.price} ${item.currency === 'coins' ? 'Coins' : 'Gems'}`}
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

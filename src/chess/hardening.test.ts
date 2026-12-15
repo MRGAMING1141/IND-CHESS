@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  canOfferDrawNow,
+  capEngineBudgetForDevice,
+  checkRatedSelfFarming,
+  computeServerClockRemaining,
+  DISCONNECT_TIMEOUT_MS,
+  DRAW_OFFER_COOLDOWN_MS,
+  getLeaderboardWindowStartMs,
+  getOpponentDisconnectState,
+} from './hardening';
+import { canChangeUsername } from './validation';
+
+test('server-timestamp clock computes accurate delta across background tab suspension and never goes negative', () => {
+  const turnStart = 1_700_000_000_000;
+  // Simulate 45s spent in a background tab when White had 30s left
+  const res = computeServerClockRemaining({
+    whiteTimeMs: 30_000,
+    blackTimeMs: 60_000,
+    turn: 'w',
+    turnStartedAtMs: turnStart,
+    nowMs: turnStart + 45_000,
+    isActive: true,
+    moveCount: 4,
+    isUnlimited: false,
+  });
+  assert.equal(res.whiteMs, 0);
+  assert.equal(res.blackMs, 60_000);
+  assert.equal(res.flaggedSide, 'w');
+
+  // Unlimited mode never flags and never decrements
+  const inf = computeServerClockRemaining({
+    whiteTimeMs: 0,
+    blackTimeMs: 0,
+    turn: 'w',
+    turnStartedAtMs: turnStart,
+    nowMs: turnStart + 999_000,
+    isActive: true,
+    moveCount: 10,
+    isUnlimited: true,
+  });
+  assert.equal(inf.flaggedSide, null);
+  assert.equal(inf.whiteMs, 0);
+});
+
+test('disconnect detection triggers exactly at 20 seconds', () => {
+  const seenAt = 1_700_000_000_000;
+  const before = getOpponentDisconnectState(seenAt, seenAt + 19_500);
+  assert.equal(before.disconnected, false);
+  assert.equal(before.remainingSec, 1);
+
+  const atLimit = getOpponentDisconnectState(seenAt, seenAt + DISCONNECT_TIMEOUT_MS);
+  assert.equal(atLimit.disconnected, true);
+  assert.equal(atLimit.remainingSec, 0);
+});
+
+test('draw offer allows only 1 pending offer and enforces 30s cooldown', () => {
+  const created = 1_700_000_000_000;
+  // First offer allowed
+  assert.equal(canOfferDrawNow('', created, created, created + 5_000).allowed, true);
+  // Pending offer blocks second offer
+  assert.equal(canOfferDrawNow('uid_a', created + 5_000, created, created + 10_000).allowed, false);
+  // After decline, blocked inside 30s cooldown
+  const insideCooldown = canOfferDrawNow('', created + 5_000, created, created + 20_000);
+  assert.equal(insideCooldown.allowed, false);
+  assert.equal(insideCooldown.cooldownRemainingSec, 15);
+  // Allowed once 30s elapsed
+  const afterCooldown = canOfferDrawNow('', created + 5_000, created, created + 5_000 + DRAW_OFFER_COOLDOWN_MS);
+  assert.equal(afterCooldown.allowed, true);
+});
+
+test('anti-self-farming blocks same UID, same device ID, and same IP hash within 10 mins for rated games', () => {
+  assert.equal(
+    checkRatedSelfFarming({ rated: true, uidA: 'u1', uidB: 'u1' }).code,
+    'same_uid',
+  );
+  assert.equal(
+    checkRatedSelfFarming({ rated: true, uidA: 'u1', uidB: 'u2', deviceIdA: 'dev_1', deviceIdB: 'dev_1' }).code,
+    'same_device',
+  );
+  assert.equal(
+    checkRatedSelfFarming({
+      rated: true,
+      uidA: 'u1',
+      uidB: 'u2',
+      deviceIdA: 'dev_1',
+      deviceIdB: 'dev_2',
+      ipHashA: 'hash_abc',
+      ipHashB: 'hash_abc',
+    }).code,
+    'same_ip_recent',
+  );
+  // Casual games are always allowed (0 ELO)
+  assert.equal(
+    checkRatedSelfFarming({ rated: false, uidA: 'u1', uidB: 'u2', deviceIdA: 'dev_1', deviceIdB: 'dev_1' }).allowedRated,
+    true,
+  );
+});
+
+test('leaderboard UTC weekly and monthly reset boundaries calculate deterministically', () => {
+  // Wednesday, 2026-05-13 15:30:00 UTC
+  const sampleMs = Date.UTC(2026, 4, 13, 15, 30, 0);
+  assert.equal(getLeaderboardWindowStartMs('global', sampleMs), null);
+  // Monday 2026-05-11 00:00:00 UTC
+  assert.equal(getLeaderboardWindowStartMs('weekly', sampleMs), Date.UTC(2026, 4, 11, 0, 0, 0));
+  // 1st of May 2026 00:00:00 UTC
+  assert.equal(getLeaderboardWindowStartMs('monthly', sampleMs), Date.UTC(2026, 4, 1, 0, 0, 0));
+});
+
+test('14-day username change cooldown enforces exact day boundary', () => {
+  const start = 1_700_000_000_000;
+  const dayMs = 24 * 60 * 60 * 1000;
+  assert.equal(canChangeUsername(start, start + 13 * dayMs).allowed, false);
+  assert.equal(canChangeUsername(start, start + 14 * dayMs).allowed, true);
+});
+
+test('low-end mobile engine budget caps time and search depth', () => {
+  const mobile = capEngineBudgetForDevice(2000, 5, 4, 3, true);
+  assert.equal(mobile.capped, true);
+  assert.ok(mobile.timeLimitMs <= 850);
+  assert.ok((mobile.maxDepth ?? 99) <= 3);
+
+  const desktop = capEngineBudgetForDevice(1500, 4, 8, 16, false);
+  assert.equal(desktop.capped, false);
+  assert.equal(desktop.timeLimitMs, 1500);
+  assert.equal(desktop.maxDepth, 4);
+});

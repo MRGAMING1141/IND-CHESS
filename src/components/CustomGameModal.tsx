@@ -96,31 +96,31 @@ export function CustomGameModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0A0F0C]/90 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#050811]/90 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Custom game setup"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl rounded-2xl border border-[#DCE3DA] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] p-4 sm:p-6 space-y-5 my-4 shadow-2xl"
+        className="w-full max-w-3xl rounded-2xl border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] p-4 sm:p-6 space-y-5 my-4 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#141518] dark:text-[#F8F8F6]">
               Custom Game Builder
             </h2>
-            <p className="text-xs text-[#55635B] dark:text-[#9AA89F] mt-0.5">
-              Choose kings & pieces for both teams, plus any clock including Infinity.
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
+              Choose kings &amp; pieces for both teams, plus any clock including Infinity.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close custom game builder"
-            className="p-2 rounded-lg border border-[#DCE3DA] dark:border-[#2E3C34] text-[#55635B] dark:text-[#9AA89F] hover:text-[#141D18] dark:hover:text-white"
+            className="p-2 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white"
           >
             <X size={16} />
           </button>
@@ -129,14 +129,14 @@ export function CustomGameModal({
         {/* Quick Presets */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+            <span className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
               Army Presets
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onChangeBlackArmy({ ...whiteArmy })}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#CFD8CB] dark:border-[#314138] text-[11px] font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E5E2] dark:border-[#262A34] text-[11px] font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
               >
                 <Copy size={12} />
                 Mirror White → Black
@@ -147,7 +147,7 @@ export function CustomGameModal({
                   onChangeWhiteArmy({ ...STANDARD_ARMY });
                   onChangeBlackArmy({ ...STANDARD_ARMY });
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#CFD8CB] dark:border-[#314138] text-[11px] font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E5E2] dark:border-[#262A34] text-[11px] font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
               >
                 <RotateCcw size={12} />
                 Reset
@@ -163,7 +163,7 @@ export function CustomGameModal({
                   onChangeWhiteArmy({ ...preset.white });
                   onChangeBlackArmy({ ...preset.black });
                 }}
-                className="px-3 py-1.5 rounded-lg border border-[#DCE3DA] dark:border-[#2A3730] bg-[#F7F8F5] dark:bg-[#1B2520] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] text-xs font-semibold"
+                className="px-3 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] text-xs font-semibold"
               >
                 {preset.label}
               </button>
@@ -174,12 +174,12 @@ export function CustomGameModal({
         {/* Team Builders + Live Mini Board Preview */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Your Team (White) */}
-          <div className="md:col-span-4 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-[#F7F9F5] dark:bg-[#101713] p-3.5 space-y-2.5">
+          <div className="md:col-span-4 rounded-xl border border-[#E5E5E2] dark:border-[#22252E] bg-[#F8F8F6] dark:bg-[#0C0D10] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <span className="text-xs font-semibold text-[#141518] dark:text-[#F8F8F6]">
                 White Team (You)
               </span>
-              <span className="font-mono-num text-[11px] text-[#55635B] dark:text-[#9AA89F]">
+              <span className="font-mono-num text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
                 {whiteTotal}/32
               </span>
             </div>
@@ -196,7 +196,7 @@ export function CustomGameModal({
                       aria-label={`Decrease White ${row.label}`}
                       onClick={() => adjustCount('white', row.key, -1)}
                       disabled={whiteArmy[row.key] <= row.min}
-                      className="w-7 h-7 rounded-md border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] flex items-center justify-center disabled:opacity-35 hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
                     >
                       <Minus size={12} />
                     </button>
@@ -208,7 +208,7 @@ export function CustomGameModal({
                       aria-label={`Increase White ${row.label}`}
                       onClick={() => adjustCount('white', row.key, 1)}
                       disabled={whiteArmy[row.key] >= row.max || whiteTotal >= 32}
-                      className="w-7 h-7 rounded-md border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] flex items-center justify-center disabled:opacity-35 hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
                     >
                       <Plus size={12} />
                     </button>
@@ -219,12 +219,12 @@ export function CustomGameModal({
           </div>
 
           {/* Enemy Team (Black) */}
-          <div className="md:col-span-4 rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-[#F7F9F5] dark:bg-[#101713] p-3.5 space-y-2.5">
+          <div className="md:col-span-4 rounded-xl border border-[#E5E5E2] dark:border-[#22252E] bg-[#F8F8F6] dark:bg-[#0C0D10] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#141D18] dark:text-[#F2F4EE]">
+              <span className="text-xs font-semibold text-[#141518] dark:text-[#F8F8F6]">
                 Black Team (Enemy)
               </span>
-              <span className="font-mono-num text-[11px] text-[#55635B] dark:text-[#9AA89F]">
+              <span className="font-mono-num text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
                 {blackTotal}/32
               </span>
             </div>
@@ -241,7 +241,7 @@ export function CustomGameModal({
                       aria-label={`Decrease Black ${row.label}`}
                       onClick={() => adjustCount('black', row.key, -1)}
                       disabled={blackArmy[row.key] <= row.min}
-                      className="w-7 h-7 rounded-md border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] flex items-center justify-center disabled:opacity-35 hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
                     >
                       <Minus size={12} />
                     </button>
@@ -253,7 +253,7 @@ export function CustomGameModal({
                       aria-label={`Increase Black ${row.label}`}
                       onClick={() => adjustCount('black', row.key, 1)}
                       disabled={blackArmy[row.key] >= row.max || blackTotal >= 32}
-                      className="w-7 h-7 rounded-md border border-[#CFD8CB] dark:border-[#2E3C34] bg-white dark:bg-[#151D19] flex items-center justify-center disabled:opacity-35 hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
                     >
                       <Plus size={12} />
                     </button>
@@ -265,10 +265,10 @@ export function CustomGameModal({
 
           {/* Live Board Preview */}
           <div className="md:col-span-4 space-y-2">
-            <div className="text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+            <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
               Board Preview
             </div>
-            <div className="w-full max-w-[240px] mx-auto aspect-square rounded-lg overflow-hidden border border-[#CFD8CB] dark:border-[#2E3C34] grid grid-cols-8 grid-rows-8">
+            <div className="w-full max-w-[240px] mx-auto aspect-square rounded-lg overflow-hidden border border-[#E5E5E2] dark:border-[#262A34] grid grid-cols-8 grid-rows-8">
               {previewBoard.flatMap((row, r) =>
                 row.map((cell, c) => {
                   const isLight = (r + c) % 2 === 0;
@@ -285,7 +285,7 @@ export function CustomGameModal({
               )}
             </div>
             {isMultiKing && (
-              <p className="text-[11px] text-[#1F5E3B] dark:text-[#B8E08A] text-center font-medium">
+              <p className="text-[11px] text-[#1D4ED8] dark:text-[#38BDF8] text-center font-medium">
                 Multi-King mode: capture all enemy kings to win!
               </p>
             )}
@@ -293,7 +293,7 @@ export function CustomGameModal({
         </div>
 
         {/* Clock & Options Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E7ECE5] dark:border-[#24312A]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#ECECE8] dark:border-[#1F222A]">
           <div className="space-y-2">
             <label htmlFor="custom-tc" className="block text-xs font-semibold">
               Time Control
@@ -306,8 +306,8 @@ export function CustomGameModal({
                   onClick={() => onChangeTimeControl(tc.id)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono-num font-semibold ${
                     timeControl === tc.id
-                      ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24] text-[#1F5E3B] dark:text-[#B8E08A]'
-                      : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                      ? 'border-[#1D4ED8] dark:border-[#38BDF8] bg-[#EFF6FF] dark:bg-[#1E222D] text-[#1D4ED8] dark:text-[#60A5FA]'
+                      : 'border-[#E5E5E2] dark:border-[#262A34]'
                   }`}
                 >
                   {tc.id === '∞' && <InfinityIcon size={13} />}
@@ -321,7 +321,7 @@ export function CustomGameModal({
               value={timeControl}
               onChange={(e) => onChangeTimeControl(e.target.value)}
               placeholder="e.g. ∞, 10+5, 25+0"
-              className="w-full px-3 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-base sm:text-sm font-mono-num"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] text-base sm:text-sm font-mono-num"
             />
           </div>
 
@@ -336,8 +336,8 @@ export function CustomGameModal({
                     onClick={() => onChangeColorChoice(c)}
                     className={`py-1.5 rounded-lg border text-xs font-semibold capitalize ${
                       colorChoice === c
-                        ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                        : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                        ? 'border-[#1D4ED8] dark:border-[#38BDF8] bg-[#EFF6FF] dark:bg-[#1E222D] text-[#1D4ED8] dark:text-[#60A5FA]'
+                        : 'border-[#E5E5E2] dark:border-[#262A34]'
                     }`}
                   >
                     {c}
@@ -355,7 +355,7 @@ export function CustomGameModal({
                   id="custom-ai-lvl"
                   value={aiDifficulty}
                   onChange={(e) => onChangeAiDifficulty(e.target.value as AiDifficulty)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F7F8F5] dark:bg-[#1B2520] text-xs font-medium"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] text-xs font-medium"
                 >
                   {(['Beginner', 'Easy', 'Medium', 'Hard', 'Expert', 'Max'] as AiDifficulty[]).map((l) => (
                     <option key={l} value={l}>
@@ -375,8 +375,8 @@ export function CustomGameModal({
                         onClick={() => onChangeRoomVisibility(vis)}
                         className={`py-1.5 rounded-lg border text-[11px] font-semibold capitalize ${
                           roomVisibility === vis
-                            ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF5EE] dark:bg-[#202F24]'
-                            : 'border-[#DCE3DA] dark:border-[#2A3730]'
+                            ? 'border-[#1D4ED8] dark:border-[#38BDF8] bg-[#EFF6FF] dark:bg-[#1E222D] text-[#1D4ED8] dark:text-[#60A5FA]'
+                            : 'border-[#E5E5E2] dark:border-[#262A34]'
                         }`}
                       >
                         {vis}
@@ -393,7 +393,7 @@ export function CustomGameModal({
                   type="checkbox"
                   checked={rated}
                   onChange={(e) => onChangeRated(e.target.checked)}
-                  className="accent-[#1F5E3B]"
+                  className="accent-[#1D4ED8]"
                 />
                 <span>Rated online room</span>
               </label>
@@ -406,21 +406,21 @@ export function CustomGameModal({
           <button
             type="button"
             onClick={() => onStartOffline('ai')}
-            className="py-2.5 px-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90"
+            className="py-2.5 px-3 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6]"
           >
             Play vs Computer
           </button>
           <button
             type="button"
             onClick={() => onStartOffline('local')}
-            className="py-2.5 px-3 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold hover:bg-[#EFF5EE] dark:hover:bg-[#1E2B23]"
+            className="py-2.5 px-3 rounded-lg border border-[#1D4ED8] dark:border-[#38BDF8] text-[#1D4ED8] dark:text-[#38BDF8] text-xs font-semibold hover:bg-[#EFF6FF] dark:hover:bg-[#1E222D]"
           >
             2 Players (Local)
           </button>
           <button
             type="button"
             onClick={() => onStartOffline('ai_vs_ai')}
-            className="py-2.5 px-3 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A]"
+            className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
           >
             Watch AI vs AI
           </button>
@@ -429,7 +429,7 @@ export function CustomGameModal({
             disabled={!isStandard}
             onClick={onCreateOnlineRoom}
             title={isStandard ? 'Create an online room with these clock settings' : 'Online rooms use standard pieces'}
-            className="py-2.5 px-3 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] disabled:opacity-40"
+            className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] disabled:opacity-40"
           >
             {isStandard ? 'Online Room' : 'Offline Only'}
           </button>

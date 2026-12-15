@@ -9,7 +9,8 @@
         "username": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-zA-Z0-9_]{3,20}$" },
         "usernameLower": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]{3,20}$" },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "avatar": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "avatar": { "type": "string", "minLength": 1, "maxLength": 60000 },
+        "avatarModerationStatus": { "type": "string", "enum": ["approved", "pending", "rejected"] },
         "country": { "type": "string", "minLength": 2, "maxLength": 3, "pattern": "^[A-Z]{2,3}$" },
         "bio": { "type": "string", "maxLength": 200 },
         "rating": { "type": "number" },
@@ -25,6 +26,8 @@
         "allowChallenges": { "type": "boolean" },
         "status": { "type": "string", "enum": ["active", "suspended", "banned"] },
         "isOnline": { "type": "boolean" },
+        "lastRatedGameId": { "type": "string", "maxLength": 128 },
+        "lastRatedAt": { "type": "string", "format": "date-time" },
         "lastSeenAt": { "type": "string", "format": "date-time" },
         "usernameChangedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -47,8 +50,13 @@
         "email": { "type": "string", "maxLength": 160 },
         "termsAccepted": { "type": "boolean" },
         "theme": { "type": "string", "enum": ["dark", "light"] },
-        "boardTheme": { "type": "string", "enum": ["forest", "walnut", "slate", "marble"] },
+        "boardTheme": { "type": "string", "enum": ["forest", "walnut", "slate", "marble", "obsidian_gold", "sandstone"] },
+        "pieceStyle": { "type": "string", "enum": ["classic", "royal_gold", "neo_minimal"] },
+        "soundPack": { "type": "string", "enum": ["classic_wood", "marble_click", "studio_bass"] },
+        "animationPack": { "type": "string", "enum": ["standard", "cinema_reel"] },
         "soundEnabled": { "type": "boolean" },
+        "soundVolume": { "type": "number" },
+        "pieceAnimation": { "type": "string", "enum": ["slide", "jump", "off"] },
         "showCoordinates": { "type": "boolean" },
         "blockedUids": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -81,6 +89,19 @@
       },
       "required": ["uid", "grantedBy", "createdAt"]
     },
+    "EloClaim": {
+      "title": "EloClaim",
+      "description": "Immutable per-game per-player ELO claim ensuring rating updates strictly once per rated match.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "delta": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["win", "loss", "draw"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "uid", "delta", "outcome", "createdAt"]
+    },
     "ChessGame": {
       "title": "ChessGame",
       "description": "Real-time multiplayer, friend room, custom, or saved chess match.",
@@ -106,6 +127,14 @@
         "turn": { "type": "string", "enum": ["w", "b"] },
         "whiteTimeMs": { "type": "number" },
         "blackTimeMs": { "type": "number" },
+        "turnStartedAt": { "type": "string", "format": "date-time" },
+        "whiteLastSeenAt": { "type": "string", "format": "date-time" },
+        "blackLastSeenAt": { "type": "string", "format": "date-time" },
+        "drawOfferAt": { "type": "string", "format": "date-time" },
+        "whiteDeviceId": { "type": "string", "maxLength": 64 },
+        "blackDeviceId": { "type": "string", "maxLength": 64 },
+        "whiteIpHash": { "type": "string", "maxLength": 64 },
+        "blackIpHash": { "type": "string", "maxLength": 64 },
         "status": { "type": "string", "enum": ["waiting", "active", "completed", "aborted"] },
         "result": { "type": "string", "enum": ["*", "1-0", "0-1", "1/2-1/2"] },
         "resultReason": { "type": "string", "maxLength": 40 },
@@ -277,6 +306,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["adminUid", "action", "targetId", "summary", "createdAt"]
+    },
+    "AppEventsConfig": {
+      "title": "AppEventsConfig",
+      "description": "Admin-managed live reward multiplier event flags (2x Coins, 2x EXP, 2x Gems).",
+      "type": "object",
+      "properties": {
+        "doubleCoins": { "type": "boolean" },
+        "doubleExp": { "type": "boolean" },
+        "doubleGems": { "type": "boolean" },
+        "eventTitle": { "type": "string", "maxLength": 80 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["doubleCoins", "doubleExp", "doubleGems", "eventTitle", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -295,6 +338,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Administrator role registry."
+    },
+    "/eloClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/EloClaim" },
+      "description": "Immutable per-game per-user ELO claim records."
     },
     "/games/{gameId}": {
       "schema": { "$ref": "#/entities/ChessGame" },
@@ -339,6 +386,10 @@
     "/adminLogs/{logId}": {
       "schema": { "$ref": "#/entities/AdminLog" },
       "description": "Immutable administrative audit logs."
+    },
+    "/appConfig/{docId}": {
+      "schema": { "$ref": "#/entities/AppEventsConfig" },
+      "description": "Global application configuration and active 2x event flags."
     }
   }
 }

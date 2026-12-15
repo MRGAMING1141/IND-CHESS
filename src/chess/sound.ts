@@ -1,66 +1,483 @@
+import type { SoundPackId } from './types';
+
 class ChessSoundEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   public enabled = true;
+  public pack: SoundPackId = 'classic_wood';
+  private _volume = 0.85;
 
-  private ensureContext(): AudioContext | null {
-    if (!this.enabled || typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+  get volume(): number {
+    return this._volume;
+  }
+
+  set volume(val: number) {
+    if (!Number.isFinite(val)) return;
+    this._volume = Math.min(1, Math.max(0, val));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.effectiveGain(), this.ctx.currentTime, 0.015);
     }
+  }
+
+  private effectiveGain(): number {
+    if (!this.enabled) return 0;
+    return this._volume;
+  }
+
+  private ensureContext(): { ctx: AudioContext; out: AudioNode } | null {
+    if (this.effectiveGain() <= 0 || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      const ctx = new AudioCtx();
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+      compressor.knee.setValueAtTime(14, ctx.currentTime);
+      compressor.ratio.setValueAtTime(5, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.002, ctx.currentTime);
+      compressor.release.setValueAtTime(0.14, ctx.currentTime);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(this.effectiveGain(), ctx.currentTime);
+
+      compressor.connect(master);
+      master.connect(ctx.destination);
+
+      this.ctx = ctx;
+      this.compressor = compressor;
+      this.masterGain = master;
+    }
+
+    if (this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.effectiveGain(), this.ctx.currentTime);
+    }
+
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
-    return this.ctx;
+
+    if (!this.compressor) return null;
+    return { ctx: this.ctx, out: this.compressor };
   }
 
-  private playTone(freq: number, duration: number, type: OscillatorType, gainPeak: number, endFreq?: number) {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
+  public unlock() {
+    this.ensureContext();
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.floor(ctx.sampleRate * 0.4);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private triggerWoodResonance(
+    ctx: AudioContext,
+    out: AudioNode,
+    startTime: number,
+    options: {
+      startFreq: number;
+      endFreq: number;
+      duration: number;
+      peak: number;
+      type?: OscillatorType;
+      filterFreq?: number;
+      q?: number;
+    },
+  ) {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = options.type ?? 'triangle';
+    osc.frequency.setValueAtTime(options.startFreq, startTime);
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(24, options.endFreq),
+      startTime + options.duration,
+    );
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(options.filterFreq ?? 1100, startTime);
+    filter.Q.setValueAtTime(options.q ?? 1.8, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, options.peak), startTime + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + options.duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+
+    osc.start(startTime);
+    osc.stop(startTime + options.duration + 0.025);
+  }
+
+  private triggerNoiseBurst(
+    ctx: AudioContext,
+    out: AudioNode,
+    startTime: number,
+    options: {
+      centerFreq: number;
+      q: number;
+      duration: number;
+      peak: number;
+      filterType?: BiquadFilterType;
+    },
+  ) {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = options.filterType ?? 'bandpass';
+    filter.frequency.setValueAtTime(options.centerFreq, startTime);
+    filter.Q.setValueAtTime(options.q, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, options.peak), startTime + 0.0018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + options.duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+
+    src.start(startTime);
+    src.stop(startTime + options.duration + 0.02);
+  }
+
+  private triggerTone(
+    ctx: AudioContext,
+    out: AudioNode,
+    startTime: number,
+    freq: number,
+    duration: number,
+    type: OscillatorType,
+    peak: number,
+    endFreq?: number,
+    attackSec: number = 0.008,
+  ) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(freq, startTime);
     if (endFreq) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), startTime + duration);
     }
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, peak), startTime + attackSec);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
     osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
+    gain.connect(out);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.025);
   }
 
-  playMove() {
-    this.playTone(190, 0.07, 'triangle', 0.14, 115);
+  /** Rich wooden "tok" (or active equipped pack variation) for standard piece placement */
+  playMove(overridePack?: SoundPackId) {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      const pack = overridePack ?? this.pack;
+
+      if (pack === 'marble_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 2100, q: 3.1, duration: 0.022, peak: 0.36 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 760,
+          endFreq: 260,
+          duration: 0.055,
+          peak: 0.42,
+          type: 'sine',
+          filterFreq: 2400,
+        });
+        this.triggerWoodResonance(ctx, out, now + 0.004, {
+          startFreq: 310,
+          endFreq: 135,
+          duration: 0.048,
+          peak: 0.24,
+          type: 'triangle',
+          filterFreq: 950,
+        });
+        return;
+      }
+
+      if (pack === 'studio_bass') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 680, q: 2.0, duration: 0.032, peak: 0.3 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 205,
+          endFreq: 58,
+          duration: 0.11,
+          peak: 0.62,
+          type: 'sine',
+          filterFreq: 520,
+        });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 340,
+          endFreq: 120,
+          duration: 0.07,
+          peak: 0.34,
+          type: 'triangle',
+          filterFreq: 860,
+        });
+        return;
+      }
+
+      // Default: Warm tournament wooden "tok"
+      this.triggerNoiseBurst(ctx, out, now, {
+        centerFreq: 980,
+        q: 2.4,
+        duration: 0.024,
+        peak: 0.32,
+      });
+      this.triggerWoodResonance(ctx, out, now, {
+        startFreq: 335,
+        endFreq: 132,
+        duration: 0.072,
+        peak: 0.48,
+        type: 'triangle',
+        filterFreq: 1050,
+      });
+      this.triggerWoodResonance(ctx, out, now + 0.002, {
+        startFreq: 175,
+        endFreq: 76,
+        duration: 0.068,
+        peak: 0.36,
+        type: 'sine',
+        filterFreq: 580,
+      });
+    } catch {
+      // Ignore audio errors cleanly
+    }
   }
 
-  playCapture() {
-    this.playTone(270, 0.09, 'sawtooth', 0.14, 95);
+  /** Sharper, heavier wooden snap + chesty thud for captures */
+  playCapture(overridePack?: SoundPackId) {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      const pack = overridePack ?? this.pack;
+
+      if (pack === 'marble_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 2800, q: 1.8, duration: 0.048, peak: 0.52 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 960,
+          endFreq: 230,
+          duration: 0.078,
+          peak: 0.52,
+          type: 'triangle',
+          filterFreq: 2900,
+        });
+        this.triggerWoodResonance(ctx, out, now + 0.012, {
+          startFreq: 250,
+          endFreq: 78,
+          duration: 0.115,
+          peak: 0.52,
+          type: 'sine',
+          filterFreq: 720,
+        });
+        return;
+      }
+
+      if (pack === 'studio_bass') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1450, q: 1.5, duration: 0.056, peak: 0.46 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 490,
+          endFreq: 112,
+          duration: 0.088,
+          peak: 0.52,
+          type: 'triangle',
+          filterFreq: 1550,
+        });
+        this.triggerWoodResonance(ctx, out, now + 0.008, {
+          startFreq: 160,
+          endFreq: 38,
+          duration: 0.175,
+          peak: 0.78,
+          type: 'sine',
+          filterFreq: 340,
+        });
+        return;
+      }
+
+      // Classic Wood Capture: crisp double-transient crack + weighted board thud
+      this.triggerNoiseBurst(ctx, out, now, {
+        centerFreq: 1850,
+        q: 1.6,
+        duration: 0.052,
+        peak: 0.52,
+      });
+      this.triggerWoodResonance(ctx, out, now, {
+        startFreq: 640,
+        endFreq: 148,
+        duration: 0.075,
+        peak: 0.5,
+        type: 'triangle',
+        filterFreq: 2150,
+      });
+      this.triggerWoodResonance(ctx, out, now + 0.014, {
+        startFreq: 215,
+        endFreq: 52,
+        duration: 0.135,
+        peak: 0.66,
+        type: 'sine',
+        filterFreq: 460,
+      });
+    } catch {
+      // Ignore audio errors cleanly
+    }
   }
 
-  playCheck() {
-    this.playTone(580, 0.12, 'sine', 0.13, 440);
-    setTimeout(() => this.playTone(720, 0.14, 'sine', 0.11, 520), 60);
+  /** Plays a rhythmic Move -> Capture -> Check preview sequence for Shop sound pack previews */
+  previewSoundPack(pack: SoundPackId) {
+    this.playMove(pack);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => this.playCapture(pack), 260);
+      window.setTimeout(() => this.playCheck(), 560);
+    }
   }
 
+  /** Double wooden knock for castling */
   playCastle() {
-    this.playTone(210, 0.06, 'triangle', 0.12, 130);
-    setTimeout(() => this.playTone(240, 0.07, 'triangle', 0.12, 140), 75);
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      this.triggerNoiseBurst(ctx, out, now, { centerFreq: 920, q: 2.5, duration: 0.022, peak: 0.28 });
+      this.triggerWoodResonance(ctx, out, now, {
+        startFreq: 295,
+        endFreq: 118,
+        duration: 0.068,
+        peak: 0.44,
+        type: 'triangle',
+      });
+
+      const second = now + 0.095;
+      this.triggerNoiseBurst(ctx, out, second, { centerFreq: 1080, q: 2.4, duration: 0.024, peak: 0.3 });
+      this.triggerWoodResonance(ctx, out, second, {
+        startFreq: 350,
+        endFreq: 142,
+        duration: 0.072,
+        peak: 0.48,
+        type: 'triangle',
+      });
+    } catch {
+      // Ignore audio errors cleanly
+    }
   }
 
-  playGameOver(win: boolean) {
-    if (win) {
-      this.playTone(440, 0.16, 'sine', 0.12);
-      setTimeout(() => this.playTone(554, 0.18, 'sine', 0.12), 110);
-      setTimeout(() => this.playTone(659, 0.28, 'sine', 0.14), 220);
-    } else {
-      this.playTone(360, 0.18, 'triangle', 0.12, 260);
-      setTimeout(() => this.playTone(260, 0.25, 'triangle', 0.12, 190), 140);
+  /** Clear alert harmonic chime when king is placed in check */
+  playCheck() {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1650, q: 2.0, duration: 0.03, peak: 0.28 });
+      this.triggerWoodResonance(ctx, out, now, {
+        startFreq: 310,
+        endFreq: 120,
+        duration: 0.065,
+        peak: 0.36,
+      });
+      this.triggerTone(ctx, out, now, 740.0, 0.14, 'triangle', 0.32, 710, 0.005);
+      this.triggerTone(ctx, out, now + 0.072, 1108.73, 0.22, 'sine', 0.36, 1080, 0.005);
+    } catch {
+      // Ignore audio errors cleanly
+    }
+  }
+
+  /** Dramatic cinematic finish boom & fanfare on checkmate */
+  playCheckmate(win: boolean) {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+
+      // Impactful board finality crack + sub boom
+      this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1500, q: 1.4, duration: 0.06, peak: 0.42 });
+      this.triggerWoodResonance(ctx, out, now, {
+        startFreq: 165,
+        endFreq: 40,
+        duration: 0.24,
+        peak: 0.72,
+        type: 'sine',
+        filterFreq: 360,
+      });
+
+      if (win) {
+        this.triggerTone(ctx, out, now + 0.03, 523.25, 0.22, 'triangle', 0.32);
+        this.triggerTone(ctx, out, now + 0.13, 659.25, 0.22, 'triangle', 0.34);
+        this.triggerTone(ctx, out, now + 0.23, 783.99, 0.26, 'triangle', 0.36);
+        this.triggerTone(ctx, out, now + 0.34, 1046.5, 0.62, 'sine', 0.42);
+        this.triggerTone(ctx, out, now + 0.34, 523.25, 0.62, 'triangle', 0.26);
+        this.triggerTone(ctx, out, now + 0.36, 1567.98, 0.55, 'sine', 0.16);
+      } else {
+        this.triggerTone(ctx, out, now + 0.03, 392.0, 0.24, 'triangle', 0.32, 370);
+        this.triggerTone(ctx, out, now + 0.18, 311.13, 0.26, 'triangle', 0.3, 293);
+        this.triggerTone(ctx, out, now + 0.34, 261.63, 0.54, 'sine', 0.36, 232);
+      }
+    } catch {
+      // Ignore audio errors cleanly
+    }
+  }
+
+  /** Balanced neutral tone for stalemate / draw agreement */
+  playDraw() {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      this.triggerTone(ctx, out, now, 440, 0.2, 'triangle', 0.26);
+      this.triggerTone(ctx, out, now + 0.13, 554.37, 0.32, 'sine', 0.24);
+    } catch {
+      // Ignore audio errors cleanly
+    }
+  }
+
+  /** Backward-compatible finish dispatcher */
+  playGameOver(win: boolean, reason?: string) {
+    if (
+      reason === 'stalemate' ||
+      reason === 'draw_agreement' ||
+      reason === 'repetition' ||
+      reason === 'insufficient' ||
+      reason === 'fifty_move'
+    ) {
+      this.playDraw();
+      return;
+    }
+    this.playCheckmate(win);
+  }
+
+  /** Subtle tactile mechanical click for UI buttons and menu navigation */
+  playUiClick() {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      this.triggerTone(ctx, out, now, 980, 0.022, 'sine', 0.14, 420, 0.002);
+    } catch {
+      // Ignore audio errors cleanly
     }
   }
 }

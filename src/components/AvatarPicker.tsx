@@ -1,16 +1,22 @@
 import { useRef, useState } from 'react';
 import { CheckCircle2, ImagePlus, Loader2, ShieldAlert, Trash2 } from 'lucide-react';
-import { AVATAR_PRESETS } from '../chess/types';
+import { AVATAR_PRESETS, type AvatarModerationStatus } from '../chess/types';
 import { processAndModerateAvatarFile } from '../lib/avatarService';
 import { AvatarDisplay, isImageAvatar } from './AvatarDisplay';
 
 interface AvatarPickerProps {
   value: string;
   onChange: (nextAvatar: string) => void;
+  onModerationStatusChange?: (status: AvatarModerationStatus) => void;
   label?: string;
 }
 
-export function AvatarPicker({ value, onChange, label = 'Profile photo or emblem' }: AvatarPickerProps) {
+export function AvatarPicker({
+  value,
+  onChange,
+  onModerationStatusChange,
+  label = 'Profile photo or emblem',
+}: AvatarPickerProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [checking, setChecking] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
@@ -26,9 +32,13 @@ export function AvatarPicker({ value, onChange, label = 'Profile photo or emblem
       const result = await processAndModerateAvatarFile(file);
       if (result.safe && result.dataUrl) {
         onChange(result.dataUrl);
+        onModerationStatusChange?.(result.moderationStatus);
         setStatusMsg({
           tone: 'ok',
-          text: 'Photo passed automated safety check.',
+          text:
+            result.moderationStatus === 'pending'
+              ? 'Photo uploaded (<200 KB) and marked pending review.'
+              : 'Photo passed automated safety check.',
         });
       } else {
         setStatusMsg({
@@ -49,10 +59,10 @@ export function AvatarPicker({ value, onChange, label = 'Profile photo or emblem
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="block text-xs font-semibold text-[#55635B] dark:text-[#9AA89F]">
+        <span className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
           {label}
         </span>
-        <span className="text-[11px] text-[#6B7A71] dark:text-[#8E9D93]">
+        <span className="text-[11px] text-[#717580] dark:text-[#8E9D93]">
           Auto-screened for all-ages safety
         </span>
       </div>
@@ -72,7 +82,7 @@ export function AvatarPicker({ value, onChange, label = 'Profile photo or emblem
             type="button"
             disabled={checking}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#1F5E3B] dark:border-[#B8E08A] text-[#1F5E3B] dark:text-[#B8E08A] text-xs font-semibold hover:bg-[#EFF4EE] dark:hover:bg-[#1E2B23] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#1D4ED8] dark:border-[#38BDF8] text-[#1D4ED8] dark:text-[#38BDF8] text-xs font-semibold hover:bg-[#EFF6FF] dark:hover:bg-[#1D212B] disabled:opacity-50"
           >
             {checking ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
             {checking ? 'Checking photo safety...' : 'Upload photo'}
@@ -84,9 +94,10 @@ export function AvatarPicker({ value, onChange, label = 'Profile photo or emblem
               disabled={checking}
               onClick={() => {
                 onChange(AVATAR_PRESETS[0].id);
+                onModerationStatusChange?.('approved');
                 setStatusMsg(null);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#CFD8CB] dark:border-[#314138] text-xs font-semibold text-[#55635B] dark:text-[#9AA89F] hover:text-rose-600"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-rose-600"
             >
               <Trash2 size={13} /> Remove photo
             </button>
@@ -120,13 +131,14 @@ export function AvatarPicker({ value, onChange, label = 'Profile photo or emblem
             disabled={checking}
             onClick={() => {
               onChange(preset.id);
+              onModerationStatusChange?.('approved');
               setStatusMsg(null);
             }}
             aria-label={`Select ${preset.label} emblem`}
             className={`h-11 rounded-lg border text-xl flex items-center justify-center transition-colors ${
               value === preset.id
-                ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#E8F1E7] dark:bg-[#243628]'
-                : 'border-[#CFD8CB] dark:border-[#2E3C34] bg-[#F6F7F4] dark:bg-[#1B2520] hover:border-[#9EB0A2]'
+                ? 'border-[#E8B400] bg-[#1F1D14] text-white'
+                : 'border-[#D8D8D4] dark:border-[#262626] bg-[#F5F5F3] dark:bg-[#171717] hover:border-[#9CA3AF]'
             }`}
           >
             {preset.symbol}

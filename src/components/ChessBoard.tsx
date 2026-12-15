@@ -1,12 +1,28 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { BOARD_THEMES, type BoardThemeId, type PieceColor } from '../chess/types';
+import {
+  BOARD_THEMES,
+  type AnimationPackId,
+  type BoardThemeId,
+  type PieceAnimationStyle,
+  type PieceColor,
+  type PieceStyleId,
+} from '../chess/types';
 import {
   getAttackedKingSquares,
   getCustomLegalMoves,
   squareToCoords,
   type CustomGameState,
 } from '../chess/customRules';
+import {
+  buildDustBurstParticles,
+  buildPieceFlightKeyframes,
+  computeMoveDeltaSquares,
+  detectCapturedPieceForMove,
+  snapshotBoardFromFen,
+  snapshotBoardFromMatrix,
+  type BoardPieceSnapshot,
+} from '../chess/boardAnimation';
 import { ChessPieceSvg } from './ChessPieceSvg';
 
 const FILES = 'abcdefgh';
@@ -20,16 +36,38 @@ const PIECE_NAMES: Record<PieceSymbol, string> = {
   k: 'king',
 };
 
+const DUST_PARTICLES = buildDustBurstParticles(14);
+
+interface CaptureEffectState {
+  key: number;
+  square: string;
+  piece: BoardPieceSnapshot;
+}
+
+export interface BoardGameOverBanner {
+  result: '1-0' | '0-1' | '1/2-1/2' | '*';
+  badge: string;
+  title: string;
+  subtitle: string;
+}
+
 interface ChessBoardProps {
   fen: string;
   customState?: CustomGameState | null;
   orientation?: 'white' | 'black';
   boardTheme?: BoardThemeId;
+  pieceStyle?: PieceStyleId;
+  animationStyle?: PieceAnimationStyle;
+  animationPack?: AnimationPackId;
   showCoordinates?: boolean;
   interactive?: boolean;
   allowedColor?: PieceColor | 'both';
   lastMove?: { from: string; to: string } | null;
   hintMove?: { from: string; to: string } | null;
+  isCheck?: boolean;
+  gameOverBanner?: BoardGameOverBanner | null;
+  onPlayAgain?: () => void;
+  onAnalyzeGame?: () => void;
   onMove: (from: Square, to: Square, promotion?: PieceSymbol) => void;
 }
 
@@ -38,11 +76,18 @@ export function ChessBoard({
   customState = null,
   orientation = 'white',
   boardTheme = 'forest',
+  pieceStyle = 'classic',
+  animationStyle = 'slide',
+  animationPack = 'standard',
   showCoordinates = true,
   interactive = true,
   allowedColor = 'both',
   lastMove = null,
   hintMove = null,
+  isCheck = false,
+  gameOverBanner = null,
+  onPlayAgain,
+  onAnalyzeGame,
   onMove,
 }: ChessBoardProps) {
   const [selected, setSelected] = useState<Square | null>(null);
@@ -52,12 +97,137 @@ export function ChessBoard({
     to: Square;
     color: PieceColor;
   } | null>(null);
+  const [animatingSquare, setAnimatingSquare] = useState<string | null>(null);
+  const [originTrailSquare, setOriginTrailSquare] = useState<string | null>(null);
+  const [captureEffect, setCaptureEffect] = useState<CaptureEffectState | null>(null);
+  const [dismissedBannerKey, setDismissedBannerKey] = useState<string | null>(null);
+  const [bannerReadyKey, setBannerReadyKey] = useState<string | null>(null);
+  const [reelShowcaseTick, setReelShowcaseTick] = useState<number>(0);
+
+  const bannerKey = gameOverBanner
+    ? `${gameOverBanner.result}:${gameOverBanner.badge}:${gameOverBanner.title}`
+    : null;
+
+  useEffect(() => {
+    setDismissedBannerKey(null);
+    if (!bannerKey || !gameOverBanner) {
+      setBannerReadyKey(null);
+      return;
+    }
+
+    const isCheckmateFinish = gameOverBanner.badge.toLowerCase() === 'checkmate';
+    if (isCheckmateFinish) {
+      setBannerReadyKey(null);
+      setReelShowcaseTick((t) => t + 1);
+      const timer = window.setTimeout(() => {
+        setBannerReadyKey(bannerKey);
+      }, 700);
+      return () => window.clearTimeout(timer);
+    }
+
+    setBannerReadyKey(bannerKey);
+  }, [bannerKey, gameOverBanner]);
+
+  const pieceElementRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const prevBoardSnapshotRef = useRef<{
+    boardKey: string;
+    pieces: Map<string, BoardPieceSnapshot>;
+  } | null>(null);
+  const captureTimerRef = useRef<number | null>(null);
+  const animTimerRef = useRef<number | null>(null);
 
   const chess = useMemo(() => (customState ? null : new Chess(fen)), [fen, customState]);
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.forest;
 
   const isBoardGameOver = customState ? customState.result !== '*' : Boolean(chess?.isGameOver());
   const currentTurn: PieceColor = customState ? customState.turn : chess ? chess.turn() : 'w';
+
+  const currentBoardKey = useMemo(
+    () => (customState ? `c:${customState.history.length}:${customState.turn}` : `f:${fen}`),
+    [customState, fen],
+  );
+
+  const currentSnapshot = useMemo(
+    () => (customState ? snapshotBoardFromMatrix(customState.board) : snapshotBoardFromFen(fen)),
+    [customState, fen],
+  );
+
+  // Clean up transient animation timers on unmount
+  useEffect(() => {
+    return () => {
+      if (captureTimerRef.current) window.clearTimeout(captureTimerRef.current);
+      if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  // Trigger smooth compositor piece movement, origin trail & capture dust burst on every move
+  useLayoutEffect(() => {
+    const prev = prevBoardSnapshotRef.current;
+    prevBoardSnapshotRef.current = { boardKey: currentBoardKey, pieces: currentSnapshot };
+
+    if (!prev || prev.boardKey === currentBoardKey || !lastMove) {
+      return;
+    }
+
+    if (animationStyle === 'off') {
+      return;
+    }
+
+    const { from, to } = lastMove;
+    const movedPiece = currentSnapshot.get(to);
+    if (!movedPiece) return;
+
+    // 1. Capture burst + fading/shattering captured piece ghost
+    const captured = detectCapturedPieceForMove(prev.pieces, currentSnapshot, from, to);
+    if (captured) {
+      if (captureTimerRef.current) window.clearTimeout(captureTimerRef.current);
+      setCaptureEffect({
+        key: Date.now() + Math.random(),
+        square: captured.square,
+        piece: captured.piece,
+      });
+      captureTimerRef.current = window.setTimeout(() => {
+        setCaptureEffect(null);
+      }, 500);
+    }
+
+    // 2. Smooth slide / jump flight from `from` -> `to`
+    const el = pieceElementRefs.current.get(to);
+    if (!el || typeof el.animate !== 'function') return;
+
+    const delta = computeMoveDeltaSquares(from, to, orientation);
+    if (delta.dxSquares === 0 && delta.dySquares === 0) return;
+
+    const flight = buildPieceFlightKeyframes({
+      dxSquares: delta.dxSquares,
+      dySquares: delta.dySquares,
+      style: animationStyle,
+      pieceType: movedPiece.type,
+    });
+
+    setAnimatingSquare(to);
+    setOriginTrailSquare(from);
+    if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+    animTimerRef.current = window.setTimeout(() => {
+      setAnimatingSquare((curr) => (curr === to ? null : curr));
+      setOriginTrailSquare((curr) => (curr === from ? null : curr));
+    }, flight.durationMs + 40);
+
+    try {
+      const anim = el.animate(flight.keyframes, {
+        duration: flight.durationMs,
+        easing: flight.easing,
+        fill: 'none',
+      });
+      anim.onfinish = () => {
+        setAnimatingSquare((curr) => (curr === to ? null : curr));
+        setOriginTrailSquare((curr) => (curr === from ? null : curr));
+      };
+    } catch {
+      setAnimatingSquare(null);
+      setOriginTrailSquare(null);
+    }
+  }, [currentBoardKey, currentSnapshot, lastMove, orientation, animationStyle]);
 
   const getPieceAt = (sq: Square): { type: PieceSymbol; color: PieceColor } | null => {
     if (customState) {
@@ -182,7 +352,10 @@ export function ChessBoard({
   }
 
   return (
-    <div className="relative w-full aspect-square rounded-xl overflow-hidden border border-[#CFD8CB] dark:border-[#2E3C34] shadow-sm select-none">
+    <div
+      data-animation-style={animationStyle}
+      className="relative w-full aspect-square rounded-lg overflow-hidden ring-1 ring-black/15 dark:ring-white/10 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.45)] select-none"
+    >
       <div
         className="grid grid-cols-8 grid-rows-8 w-full h-full touch-manipulation"
         role="grid"
@@ -195,6 +368,8 @@ export function ChessBoard({
           const isHint = hintMove?.from === square || hintMove?.to === square;
           const isTarget = legalTargets.has(square);
           const isCheckedKing = checkedKingSquares.has(square);
+          const isAnimating = animatingSquare === square;
+          const hasCaptureEffect = captureEffect?.square === square;
 
           let bg = isLight ? theme.light : theme.dark;
           if (isLast) bg = isLight ? theme.lastLight : theme.lastDark;
@@ -214,6 +389,7 @@ export function ChessBoard({
               role="gridcell"
               aria-label={ariaLabel}
               data-square={square}
+              data-animating={isAnimating ? 'true' : undefined}
               style={{ backgroundColor: bg }}
               onClick={() => handleSquareClick(square)}
               onDragOver={(e) => {
@@ -228,28 +404,91 @@ export function ChessBoard({
                 }
                 setDragFrom(null);
               }}
-              className="relative flex items-center justify-center p-0 border-0 aspect-square min-w-0 min-h-0 focus-visible:z-10"
+              className={`relative flex items-center justify-center p-0 border-0 aspect-square min-w-0 min-h-0 focus-visible:z-10 ${
+                isAnimating ? 'z-20' : ''
+              }`}
             >
+              {originTrailSquare === square && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-2 rounded-full border-2 border-[#E8B400]/75 animate-origin-trail pointer-events-none z-[2]"
+                />
+              )}
+
               {isCheckedKing && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background:
-                      'radial-gradient(circle, rgba(220,38,38,0.72) 0%, rgba(220,38,38,0.34) 55%, rgba(220,38,38,0) 78%)',
-                  }}
+                  className="absolute inset-0 pointer-events-none bg-rose-600/45 ring-2 ring-inset ring-rose-500"
                 />
               )}
+
+              {isCheckedKing &&
+                gameOverBanner?.badge.toLowerCase() === 'checkmate' &&
+                bannerReadyKey !== bannerKey && (
+                  <span
+                    key={`mate-king-${reelShowcaseTick}`}
+                    aria-hidden="true"
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none z-[18]"
+                  >
+                    <span className="absolute w-[110%] h-[110%] rounded-full border-[3px] border-[#E8B400] animate-reel-ring" />
+                    <span className="absolute w-[110%] h-[110%] rounded-full border-2 border-rose-400 animate-reel-ring-delayed" />
+                  </span>
+                )}
 
               {isHint && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0.5 rounded-sm border-2 border-amber-500/90 pointer-events-none"
+                  className="absolute inset-0.5 rounded-sm border-2 border-[#E8B400] pointer-events-none"
                 />
+              )}
+
+              {/* Captured piece shatter/fade ghost + dust burst particles */}
+              {hasCaptureEffect && captureEffect && (
+                <span
+                  key={captureEffect.key}
+                  data-testid="capture-burst"
+                  aria-hidden="true"
+                  className="absolute inset-0 flex items-center justify-center pointer-events-none z-[15]"
+                >
+                  <span className="absolute w-[88%] h-[88%] rounded-full bg-[#FFF7D6]/75 animate-impact-flash pointer-events-none" />
+                  <span className="w-full h-full flex items-center justify-center animate-captured-shatter">
+                    <ChessPieceSvg
+                      type={captureEffect.piece.type}
+                      color={captureEffect.piece.color}
+                      pieceStyle={pieceStyle}
+                    />
+                  </span>
+                  {animationPack === 'cinema_reel' && (
+                    <>
+                      <span className="absolute w-[95%] h-[95%] rounded-full border-[3px] border-[#E8B400] animate-reel-ring pointer-events-none" />
+                      <span className="absolute w-[95%] h-[95%] rounded-full border-2 border-[#FFF3B0] animate-reel-ring-delayed pointer-events-none" />
+                    </>
+                  )}
+                  {DUST_PARTICLES.map((p) => (
+                    <span
+                      key={p.id}
+                      className="absolute rounded-full animate-dust-burst shadow-[0_0_4px_rgba(0,0,0,0.35)]"
+                      style={
+                        {
+                          width: `${p.sizePx}px`,
+                          height: `${p.sizePx}px`,
+                          backgroundColor: animationPack === 'cinema_reel' && p.id % 2 === 0 ? '#E8B400' : p.color,
+                          animationDelay: `${p.delayMs}ms`,
+                          '--dust-x': `${p.dxPx}px`,
+                          '--dust-y': `${p.dyPx}px`,
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+                </span>
               )}
 
               {piece && (
                 <div
+                  ref={(node) => {
+                    if (node) pieceElementRefs.current.set(square, node);
+                    else pieceElementRefs.current.delete(square);
+                  }}
                   draggable={draggable}
                   onDragStart={(e) => {
                     if (!draggable) return;
@@ -259,11 +498,11 @@ export function ChessBoard({
                     e.dataTransfer.setData('text/plain', square);
                   }}
                   onDragEnd={() => setDragFrom(null)}
-                  className={`w-full h-full flex items-center justify-center z-[1] transition-transform duration-100 ${
-                    draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
-                  }`}
+                  className={`w-full h-full flex items-center justify-center will-change-transform ${
+                    isAnimating ? 'z-20' : 'z-[1]'
+                  } ${draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'}`}
                 >
-                  <ChessPieceSvg type={piece.type} color={piece.color} />
+                  <ChessPieceSvg type={piece.type} color={piece.color} pieceStyle={pieceStyle} />
                 </div>
               )}
 
@@ -308,12 +547,12 @@ export function ChessBoard({
       {/* Pawn Promotion Picker Modal */}
       {pendingPromotion && (
         <div
-          className="absolute inset-0 z-20 bg-black/55 flex items-center justify-center p-4"
+          className="absolute inset-0 z-30 bg-black/60 flex items-center justify-center p-4"
           role="dialog"
           aria-label="Choose promotion piece"
         >
-          <div className="rounded-xl border border-[#CFD8CB] dark:border-[#34443B] bg-white dark:bg-[#17201B] p-4 shadow-xl">
-            <p className="text-xs font-medium text-[#55635B] dark:text-[#9AA89F] mb-3 text-center">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] p-4 shadow-2xl">
+            <p className="text-xs font-medium text-[#52555E] dark:text-[#9CA3AF] mb-3 text-center">
               Promote pawn to
             </p>
             <div className="grid grid-cols-4 gap-2">
@@ -327,19 +566,118 @@ export function ChessBoard({
                     setPendingPromotion(null);
                     onMove(p.from, p.to, sym);
                   }}
-                  className="w-14 h-14 rounded-lg border border-[#D8DFD5] dark:border-[#2E3C34] bg-[#F6F7F4] dark:bg-[#202C25] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] flex items-center justify-center transition-colors"
+                  className="w-14 h-14 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F5F5F3] dark:bg-[#1F1F1F] hover:border-[#E8B400] flex items-center justify-center transition-colors"
                 >
-                  <ChessPieceSvg type={sym} color={pendingPromotion.color} className="w-11 h-11" />
+                  <ChessPieceSvg
+                    type={sym}
+                    color={pendingPromotion.color}
+                    pieceStyle={pieceStyle}
+                    className="w-11 h-11"
+                  />
                 </button>
               ))}
             </div>
             <button
               type="button"
               onClick={() => setPendingPromotion(null)}
-              className="mt-3 w-full py-1.5 text-xs text-[#55635B] dark:text-[#9AA89F] hover:text-[#151E19] dark:hover:text-white"
+              className="mt-3 w-full py-1.5 text-xs text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white"
             >
               Cancel
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Non-blocking CHECK! On-Board Alert Pill */}
+      {(isCheck || checkedKingSquares.size > 0) && !isBoardGameOver && !gameOverBanner && (
+        <div
+          data-testid="board-check-banner"
+          aria-live="polite"
+          className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold tracking-wider uppercase shadow-md"
+        >
+          CHECK!
+        </div>
+      )}
+
+      {/* On-board Checkmate Reel Showcase Stamp (visible right as mate lands before modal) */}
+      {gameOverBanner?.badge.toLowerCase() === 'checkmate' && bannerReadyKey !== bannerKey && (
+        <div
+          key={`mate-stamp-${reelShowcaseTick}`}
+          data-testid="checkmate-reel-stamp"
+          aria-hidden="true"
+          className="absolute inset-0 z-25 pointer-events-none flex items-center justify-center"
+        >
+          <div
+            className={`px-6 py-2.5 rounded-2xl border-2 font-display text-2xl sm:text-3xl font-black tracking-wider uppercase shadow-2xl animate-reel-stamp ${
+              animationPack === 'cinema_reel'
+                ? 'bg-[#0F0F0F]/95 border-[#E8B400] text-[#E8B400]'
+                : 'bg-[#161616]/95 border-white/25 text-white'
+            }`}
+          >
+            CHECKMATE!
+          </div>
+        </div>
+      )}
+
+      {/* Dismissible Checkmate / Stalemate / Draw Overlay Banner */}
+      {gameOverBanner && bannerReadyKey === bannerKey && dismissedBannerKey !== bannerKey && (
+        <div
+          data-testid="board-result-banner"
+          role="dialog"
+          aria-label={gameOverBanner.title}
+          className="absolute inset-0 z-30 bg-black/60 flex items-center justify-center p-4"
+        >
+          <div
+            className={`relative w-full max-w-xs rounded-2xl border bg-white dark:bg-[#161616] p-5 text-center shadow-2xl animate-banner-pop space-y-3 ${
+              animationPack === 'cinema_reel'
+                ? 'border-[#E8B400] ring-2 ring-[#E8B400]/30'
+                : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
+            }`}
+          >
+            {animationPack === 'cinema_reel' && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-[#E8B400] animate-reel-ring"
+              />
+            )}
+            <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold uppercase tracking-wider">
+              {gameOverBanner.badge}
+            </div>
+            <div>
+              <h3 className="font-display text-xl font-extrabold text-[#141518] dark:text-[#F4F5F7]">
+                {gameOverBanner.title}
+              </h3>
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                {gameOverBanner.subtitle}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {onPlayAgain && (
+                <button
+                  type="button"
+                  onClick={onPlayAgain}
+                  className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+                >
+                  Play again
+                </button>
+              )}
+              {onAnalyzeGame && (
+                <button
+                  type="button"
+                  onClick={onAnalyzeGame}
+                  className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#303030] text-xs font-semibold"
+                >
+                  Analyze
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDismissedBannerKey(bannerKey)}
+                className="px-3.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2E2E2E] text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white"
+              >
+                View board
+              </button>
+            </div>
           </div>
         </div>
       )}

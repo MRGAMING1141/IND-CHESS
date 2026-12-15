@@ -1,10 +1,15 @@
+import type { AvatarModerationStatus } from '../chess/types';
+
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_SOURCE_BYTES = 5 * 1024 * 1024; // 5 MB source limit before client resize
+const MAX_COMPRESSED_BYTES = 200 * 1024; // Strict < 200 KB binary cap
 const TARGET_SIZE = 192; // 192x192 square avatar
-const MAX_ENCODED_CHARS = 58_000; // Fits safely under 60,000-char Firestore rule cap
+const MAX_ENCODED_CHARS = 58_000; // Fits under both 200KB cap and 60,000-char Firestore rule cap
+const CLIENT_TIMEOUT_MS = 9_000;
 
 export interface AvatarModerationResult {
   safe: boolean;
+  moderationStatus: AvatarModerationStatus;
   reason: string;
   dataUrl?: string;
 }
@@ -28,6 +33,12 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = () => reject(new Error('Invalid or corrupted image file.'));
     img.src = src;
   });
+}
+
+function estimateBase64Bytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  return Math.floor((b64.length * 3) / 4);
 }
 
 async function compressAndCropAvatar(file: File): Promise<string> {
@@ -57,52 +68,85 @@ async function compressAndCropAvatar(file: File): Promise<string> {
   ctx.fillRect(0, 0, TARGET_SIZE, TARGET_SIZE);
   ctx.drawImage(img, sx, sy, side, side, 0, 0, TARGET_SIZE, TARGET_SIZE);
 
-  // Encode JPEG with progressive quality fallback to guarantee compact payload
-  const qualities = [0.82, 0.72, 0.6, 0.48];
+  // Encode JPEG with progressive quality fallback to strictly guarantee < 200 KB and <= 58 KB base64
+  const qualities = [0.82, 0.72, 0.6, 0.48, 0.36];
   for (const q of qualities) {
     const encoded = canvas.toDataURL('image/jpeg', q);
-    if (encoded.length <= MAX_ENCODED_CHARS) {
+    if (encoded.length <= MAX_ENCODED_CHARS && estimateBase64Bytes(encoded) < MAX_COMPRESSED_BYTES) {
       return encoded;
     }
   }
-  throw new Error('Unable to compress this image below the profile photo size limit.');
+  throw new Error('Unable to compress this image below 200 KB.');
 }
 
 export async function processAndModerateAvatarFile(file: File): Promise<AvatarModerationResult> {
   const dataUrl = await compressAndCropAvatar(file);
 
-  const response = await fetch('/api/moderate-avatar', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ imageDataUrl: dataUrl }),
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
 
-  let payload: { safe?: boolean; reason?: string } = {};
   try {
-    payload = (await response.json()) as { safe?: boolean; reason?: string };
-  } catch {
-    payload = {};
-  }
+    const response = await fetch('/api/moderate-avatar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageDataUrl: dataUrl }),
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
+    let payload: { safe?: boolean; moderationStatus?: AvatarModerationStatus; reason?: string } = {};
+    try {
+      payload = (await response.json()) as {
+        safe?: boolean;
+        moderationStatus?: AvatarModerationStatus;
+        reason?: string;
+      };
+    } catch {
+      payload = {};
+    }
+
+    // If API returned 5xx or unreachable, fail open to moderationStatus="pending" so signup is never blocked
+    if (response.status >= 500) {
+      return {
+        safe: true,
+        moderationStatus: 'pending',
+        reason: 'Photo uploaded and queued for safety review.',
+        dataUrl,
+      };
+    }
+
+    if (!response.ok) {
+      return {
+        safe: false,
+        moderationStatus: 'rejected',
+        reason: payload.reason || 'Image rejected due to invalid format or size.',
+      };
+    }
+
+    if (payload.safe === true) {
+      return {
+        safe: true,
+        moderationStatus: payload.moderationStatus === 'pending' ? 'pending' : 'approved',
+        reason: payload.reason || 'Photo passed safety check.',
+        dataUrl,
+      };
+    }
+
     return {
       safe: false,
-      reason: payload.reason || 'Safety verification service failed. Please try again.',
+      moderationStatus: 'rejected',
+      reason:
+        payload.reason ||
+        'This photo cannot be used because it violates our all-ages safety guidelines.',
     };
-  }
-
-  if (payload.safe === true) {
+  } catch {
+    // Network timeout or API outage fallback: allow upload and mark pending (never block signup)
     return {
       safe: true,
-      reason: payload.reason || 'Photo passed safety check.',
+      moderationStatus: 'pending',
+      reason: 'Photo uploaded and queued for safety review.',
       dataUrl,
     };
+  } finally {
+    window.clearTimeout(timer);
   }
-
-  return {
-    safe: false,
-    reason:
-      payload.reason ||
-      'This photo cannot be used because it violates our all-ages safety guidelines.',
-  };
 }

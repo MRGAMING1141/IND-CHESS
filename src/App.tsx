@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import type { PieceSymbol, Square } from 'chess.js';
 import {
-  Bell,
   BookOpen,
   History,
   Home,
@@ -10,6 +10,7 @@ import {
   Puzzle,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Sun,
   Swords,
   Trophy,
@@ -21,6 +22,7 @@ import { useApp } from './context/AppContext';
 import { OnboardingModal } from './components/OnboardingModal';
 import { HomePage } from './pages/HomePage';
 import { PlayPage, type PlayLaunchConfig } from './pages/PlayPage';
+import { ShopPage } from './pages/ShopPage';
 import { LearnPage } from './pages/LearnPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
 import { AnalysisPage } from './pages/AnalysisPage';
@@ -30,8 +32,9 @@ import { HistoryPage } from './pages/HistoryPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminPage } from './pages/AdminPage';
-import { VerifiedBadge } from './components/VerifiedBadge';
-import { AvatarDisplay } from './components/AvatarDisplay';
+import { BrandLogo } from './components/BrandLogo';
+import { TopBar } from './components/TopBar';
+import { chessSound } from './chess/sound';
 import { markNotificationRead } from './lib/socialService';
 import { joinWaitingGame } from './lib/multiplayerService';
 import type { GameMode, PageId } from './chess/types';
@@ -40,19 +43,21 @@ interface NavItem {
   id: PageId;
   label: string;
   icon: typeof Home;
+  group: 'start' | 'compete' | 'account';
 }
 
 const PRIMARY_NAV: NavItem[] = [
-  { id: 'Home', label: 'Home', icon: Home },
-  { id: 'Play', label: 'Play', icon: Swords },
-  { id: 'Puzzles', label: 'Puzzles', icon: Puzzle },
-  { id: 'Learn', label: 'Learn', icon: BookOpen },
-  { id: 'Analysis', label: 'Analysis', icon: Microscope },
-  { id: 'Leaderboard', label: 'Leaderboard', icon: Trophy },
-  { id: 'Friends', label: 'Friends', icon: Users },
-  { id: 'History', label: 'History', icon: History },
-  { id: 'Profile', label: 'Profile', icon: UserRound },
-  { id: 'Settings', label: 'Settings', icon: Settings },
+  { id: 'Home', label: 'Home', icon: Home, group: 'start' },
+  { id: 'Play', label: 'Play', icon: Swords, group: 'start' },
+  { id: 'Leaderboard', label: 'Leaderboard', icon: Trophy, group: 'start' },
+  { id: 'Shop', label: 'Shop', icon: ShoppingBag, group: 'start' },
+  { id: 'Puzzles', label: 'Puzzles', icon: Puzzle, group: 'start' },
+  { id: 'Learn', label: 'Learn', icon: BookOpen, group: 'start' },
+  { id: 'History', label: 'History', icon: History, group: 'compete' },
+  { id: 'Analysis', label: 'Analysis', icon: Microscope, group: 'compete' },
+  { id: 'Friends', label: 'Friends', icon: Users, group: 'compete' },
+  { id: 'Profile', label: 'Profile', icon: UserRound, group: 'account' },
+  { id: 'Settings', label: 'Settings', icon: Settings, group: 'account' },
 ];
 
 export default function App() {
@@ -64,7 +69,7 @@ export default function App() {
     needsOnboarding,
     isAdmin,
     notifications,
-    unreadCount,
+    refreshNotifications,
     prefs,
     toast,
     handleGoogleLogin,
@@ -72,6 +77,7 @@ export default function App() {
     setProfileDirect,
     updatePreferences,
     setActiveOnlineGameId,
+    setPendingFriendUsername,
     notify,
   } = useApp();
 
@@ -79,280 +85,228 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Deep link support for ?join=ROOMCODE or ?autostart=1
+  // Deep link support for ?join=ROOMCODE, ?addFriend=USERNAME, or ?autostart=1
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const joinCode = params.get('join');
+    const addFriend = params.get('addFriend');
     const autostart = params.get('autostart');
     if (joinCode && /^[A-Za-z0-9]{4,12}$/.test(joinCode.trim())) {
       setLaunchConfig({ mode: 'friend', joinCode: joinCode.trim().toUpperCase() });
       setPage('Play');
+    } else if (addFriend && /^[A-Za-z0-9_]{3,20}$/.test(addFriend.trim())) {
+      setPendingFriendUsername(addFriend.trim());
+      setPage('Friends');
     } else if (autostart === '1') {
       setLaunchConfig({ mode: 'ai', timeControl: '10+0', autoStart: true });
       setPage('Play');
     }
-  }, [setPage]);
+  }, [setPage, setPendingFriendUsername]);
+
+  useEffect(() => {
+    const unlockOnce = () => {
+      chessSound.unlock();
+      window.removeEventListener('pointerdown', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    return () => window.removeEventListener('pointerdown', unlockOnce);
+  }, []);
 
   function handleQuickStart(opts: {
     mode: GameMode;
     timeControl?: string;
     openCustom?: boolean;
     spectateGameId?: string;
+    initialMove?: { from: Square; to: Square; promotion?: PieceSymbol };
   }) {
+    chessSound.playUiClick();
     setLaunchConfig({
       mode: opts.mode,
       timeControl: opts.timeControl,
       openCustom: opts.openCustom,
       spectateGameId: opts.spectateGameId,
+      initialMove: opts.initialMove,
       autoStart: opts.mode === 'ai' || opts.mode === 'local' || opts.mode === 'ai_vs_ai',
     });
     setPage('Play');
   }
 
   function handleNavigate(target: PageId) {
+    chessSound.playUiClick();
     setPage(target);
     setMobileMenuOpen(false);
     setNotifOpen(false);
   }
 
   const navItems: NavItem[] = isAdmin
-    ? [...PRIMARY_NAV, { id: 'Admin', label: 'Admin', icon: ShieldCheck }]
+    ? [...PRIMARY_NAV, { id: 'Admin', label: 'Admin', icon: ShieldCheck, group: 'account' }]
     : PRIMARY_NAV;
 
+  const startItems = navItems.filter((i) => i.group === 'start');
+  const competeItems = navItems.filter((i) => i.group === 'compete');
+  const accountItems = navItems.filter((i) => i.group === 'account');
+
+  const renderNavButton = (item: NavItem) => {
+    const Icon = item.icon;
+    const active = page === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => handleNavigate(item.id)}
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
+          active
+            ? 'bg-[#EAEAE6] dark:bg-[#1E1E1E] text-[#141518] dark:text-[#FFFFFF] font-semibold'
+            : 'text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#181818] hover:text-[#141518] dark:hover:text-[#F4F5F7] font-medium'
+        }`}
+      >
+        <Icon
+          size={17}
+          className={`shrink-0 ${
+            active ? 'text-[#141518] dark:text-[#FFFFFF]' : 'text-[#717580] dark:text-[#737373]'
+          }`}
+        />
+        <span>{item.label}</span>
+      </button>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#F5F7F3] dark:bg-[#0E1411] text-[#141D18] dark:text-[#F2F4EE] flex">
-      {/* Desktop Left Navigation Rail */}
-      <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 border-r border-[#DCE3DA] dark:border-[#222E27] bg-white dark:bg-[#121A16] sticky top-0 h-screen">
-        <div className="h-14 px-5 flex items-center gap-2.5 border-b border-[#E7ECE5] dark:border-[#202B25]">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F5F5F3] dark:bg-[#0F0F0F] text-[#141518] dark:text-[#F4F5F7] flex">
+      {/* Flat Matte Left Navigation Rail (Desktop) */}
+      <aside className="hidden lg:flex lg:flex-col w-56 shrink-0 border-r border-[#E5E5E2] dark:border-[#222222] bg-white dark:bg-[#121212] sticky top-0 h-screen">
+        <div className="h-14 px-4 flex items-center border-b border-[#E5E5E2] dark:border-[#222222]">
           <button
             type="button"
             onClick={() => handleNavigate('Home')}
-            className="flex items-center gap-2.5 text-left"
+            className="text-left focus:outline-none"
           >
-            <span
-              className="w-8 h-8 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] flex items-center justify-center text-lg font-semibold leading-none"
-              aria-hidden="true"
-            >
-              ♞
-            </span>
-            <div>
-              <div className="font-display text-base font-semibold leading-none tracking-tight">
-                IND Chess
-              </div>
-              <div className="text-[11px] text-[#55635B] dark:text-[#8E9D93] mt-0.5">
-                Play · Learn · Improve
-              </div>
-            </div>
+            <BrandLogo size="md" showWordmark />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = page === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavigate(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#EFF4EE] dark:bg-[#1E2B23] text-[#1F5E3B] dark:text-[#B8E08A] font-semibold'
-                    : 'text-[#425048] dark:text-[#A4B2A9] hover:bg-[#F5F7F3] dark:hover:bg-[#18221D]'
-                }`}
-              >
-                <Icon size={17} className="shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4" aria-label="Main navigation">
+          <div className="space-y-0.5">{startItems.map(renderNavButton)}</div>
+
+          <div className="border-t border-[#ECECE8] dark:border-[#222222] pt-3 space-y-0.5">
+            {competeItems.map(renderNavButton)}
+          </div>
+
+          <div className="border-t border-[#ECECE8] dark:border-[#222222] pt-3 space-y-0.5">
+            {accountItems.map(renderNavButton)}
+          </div>
         </nav>
 
-        <div className="p-3 border-t border-[#E7ECE5] dark:border-[#202B25]">
-          {profile ? (
+        {/* Clean Guest Sign-In / Theme Utility Footer inside Rail */}
+        {!profile && (
+          <div className="p-3 border-t border-[#ECECE8] dark:border-[#222222]">
             <button
               type="button"
-              onClick={() => handleNavigate('Profile')}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#F5F7F3] dark:hover:bg-[#18221D] text-left"
+              onClick={() => {
+                chessSound.playUiClick();
+                void handleGoogleLogin();
+              }}
+              className="w-full py-2.5 px-3 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold transition-colors whitespace-nowrap"
             >
-              <AvatarDisplay
-                avatar={profile.avatar}
-                alt={profile.displayName}
-                sizeClass="w-8 h-8"
-                textClass="text-base"
-                roundedClass="rounded-lg"
-              />
-              <div className="min-w-0">
-                <div className="text-xs font-semibold truncate flex items-center gap-1">
-                  <span className="truncate">{profile.displayName}</span>
-                  {profile.verified && <VerifiedBadge size={14} />}
-                </div>
-                <div className="font-mono-num text-[11px] text-[#55635B] dark:text-[#8E9D93] truncate">
-                  @{profile.username} · {profile.rating}
-                </div>
-              </div>
+              Sign in with Google
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void handleGoogleLogin()}
-              className="w-full py-2.5 px-3 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90 whitespace-nowrap"
-            >
-              Continue with Google
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        {/* Clean 3-Zone Top Header */}
-        <header className="h-14 sticky top-0 z-30 border-b border-[#DCE3DA] dark:border-[#222E27] bg-white/95 dark:bg-[#121A16]/95 backdrop-blur-xs px-4 sm:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => handleNavigate('Home')}
-              className="lg:hidden flex items-center gap-2 shrink-0"
-            >
-              <span
-                className="w-7 h-7 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] flex items-center justify-center text-base font-semibold leading-none"
-                aria-hidden="true"
-              >
-                ♞
-              </span>
-              <span className="font-display text-base font-semibold whitespace-nowrap">
-                IND Chess
-              </span>
-            </button>
-            <span className="hidden lg:inline text-sm font-semibold text-[#141D18] dark:text-[#F2F4EE] whitespace-nowrap">
-              {page}
-            </span>
-          </div>
+        {/* Consistent Top Bar across Desktop & Mobile, Menu & In-Game Screens */}
+        <TopBar
+          onNavigate={handleNavigate}
+          notifOpen={notifOpen}
+          onToggleNotif={() => {
+            const nextOpen = !notifOpen;
+            setNotifOpen(nextOpen);
+            if (nextOpen) void refreshNotifications();
+          }}
+        />
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Theme Toggle */}
-            <button
-              type="button"
-              aria-label={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={() => updatePreferences({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
-              className="p-2 rounded-lg border border-[#DCE3DA] dark:border-[#28352E] text-[#425048] dark:text-[#BAC6BD] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] transition-colors shrink-0"
+        {/* Notifications Popover */}
+        {profile && notifOpen && (
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setNotifOpen(false)}
+          >
+            <div
+              className="fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] shadow-2xl p-3.5 z-50"
+              onClick={(e) => e.stopPropagation()}
             >
-              {prefs.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
-
-            {/* Notifications Bell */}
-            {profile && (
-              <div className="relative">
+              <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#222222]">
+                <span className="text-xs font-semibold">Notifications</span>
                 <button
                   type="button"
-                  aria-label="Notifications"
-                  onClick={() => setNotifOpen((prev) => !prev)}
-                  className="relative p-2 rounded-lg border border-[#DCE3DA] dark:border-[#28352E] text-[#425048] dark:text-[#BAC6BD] hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] transition-colors shrink-0"
+                  onClick={() => setNotifOpen(false)}
+                  className="text-[#52555E] dark:text-[#9CA3AF]"
+                  aria-label="Close notifications"
                 >
-                  <Bell size={16} />
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] font-mono-num text-[10px] font-bold flex items-center justify-center">
-                      {unreadCount}
-                    </span>
-                  )}
+                  <X size={14} />
                 </button>
-
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#DCE3DA] dark:border-[#28352E] bg-white dark:bg-[#151D19] shadow-lg p-3 z-40">
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E7ECE5] dark:border-[#24312A]">
-                      <span className="text-xs font-semibold">Notifications</span>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        className="text-[#55635B] dark:text-[#9AA89F]"
-                        aria-label="Close notifications"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                    {notifications.length === 0 ? (
-                      <p className="text-xs text-[#55635B] dark:text-[#9AA89F] py-4 text-center">
-                        You are all caught up.
-                      </p>
-                    ) : (
-                      <ul className="max-h-72 overflow-y-auto divide-y divide-[#E7ECE5] dark:divide-[#24312A]">
-                        {notifications.map((n) => (
-                          <li key={n.id} className="py-2.5 space-y-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#141D18] dark:text-[#F2F4EE]">
-                                {n.title}
-                              </span>
-                              {!n.read && (
-                                <button
-                                  type="button"
-                                  onClick={() => void markNotificationRead(n.id)}
-                                  className="text-[11px] font-semibold text-[#1F5E3B] dark:text-[#B8E08A] whitespace-nowrap shrink-0"
-                                >
-                                  Mark read
-                                </button>
-                              )}
-                            </div>
-                            <p className="text-xs text-[#55635B] dark:text-[#9AA89F]">{n.body}</p>
-                            {n.linkGameId && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  void markNotificationRead(n.id);
-                                  if (profile) {
-                                    try {
-                                      await joinWaitingGame(n.linkGameId, profile);
-                                    } catch (err) {
-                                      notify(
-                                        err instanceof Error ? err.message : 'Joining match room...',
-                                        'info',
-                                      );
-                                    }
-                                  }
-                                  setActiveOnlineGameId(n.linkGameId);
-                                  setPage('Play');
-                                  setNotifOpen(false);
-                                }}
-                                className="text-xs font-semibold text-[#1F5E3B] dark:text-[#B8E08A] hover:underline"
-                              >
-                                Accept &amp; join match
-                              </button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
               </div>
-            )}
-
-            {/* Auth CTA / Profile Chip */}
-            {profile ? (
-              <button
-                type="button"
-                onClick={() => handleNavigate('Profile')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE3DA] dark:border-[#28352E] text-xs font-semibold hover:border-[#1F5E3B] dark:hover:border-[#B8E08A] whitespace-nowrap shrink-0"
-              >
-                <span>@{profile.username}</span>
-                {profile.verified && <VerifiedBadge size={14} />}
-                <span className="font-mono-num text-[#55635B] dark:text-[#9AA89F]">
-                  {profile.rating}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleGoogleLogin()}
-                className="px-3.5 py-1.5 rounded-lg bg-[#1F5E3B] dark:bg-[#B8E08A] text-white dark:text-[#0E1411] text-xs font-semibold hover:opacity-90 whitespace-nowrap shrink-0"
-              >
-                Sign in
-              </button>
-            )}
+              {notifications.length === 0 ? (
+                <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-5 text-center">
+                  You are all caught up.
+                </p>
+              ) : (
+                <ul className="max-h-72 overflow-y-auto divide-y divide-[#ECECE8] dark:divide-[#222222]">
+                  {notifications.map((n) => (
+                    <li key={n.id} className="py-2.5 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold">{n.title}</span>
+                        {!n.read && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await markNotificationRead(n.id);
+                              await refreshNotifications();
+                            }}
+                            className="text-[11px] font-semibold text-[#141518] dark:text-[#E5E7EB] underline whitespace-nowrap shrink-0"
+                          >
+                            Mark read
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{n.body}</p>
+                      {n.linkGameId && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await markNotificationRead(n.id);
+                            void refreshNotifications();
+                            if (profile) {
+                              try {
+                                await joinWaitingGame(n.linkGameId, profile);
+                              } catch (err) {
+                                notify(
+                                  err instanceof Error ? err.message : 'Joining match room...',
+                                  'info',
+                                );
+                              }
+                            }
+                            setActiveOnlineGameId(n.linkGameId);
+                            setPage('Play');
+                            setNotifOpen(false);
+                          }}
+                          className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                        >
+                          Accept &amp; join match
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
-        </header>
+        )}
 
-        {/* Main Workspace Container */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+        {/* Full-Height Spacious Main Arena */}
+        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-5 lg:py-8 pb-24 lg:pb-12">
           {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
           {page === 'Play' && (
             <PlayPage
@@ -360,6 +314,7 @@ export default function App() {
               onClearLaunch={() => setLaunchConfig(null)}
             />
           )}
+          {page === 'Shop' && <ShopPage />}
           {page === 'Learn' && <LearnPage />}
           {page === 'Puzzles' && <PuzzlesPage />}
           {page === 'Analysis' && <AnalysisPage />}
@@ -372,16 +327,16 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar (<= 56px height, < 8% viewport height) */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 border-t border-[#DCE3DA] dark:border-[#222E27] bg-white/95 dark:bg-[#121A16]/95 backdrop-blur-xs grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t border-[#E5E5E2] dark:border-[#222222] bg-white dark:bg-[#121212] grid grid-cols-5"
         aria-label="Mobile navigation"
       >
         {[
           { id: 'Home' as PageId, label: 'Home', icon: Home },
           { id: 'Play' as PageId, label: 'Play', icon: Swords },
+          { id: 'Shop' as PageId, label: 'Shop', icon: ShoppingBag },
           { id: 'Puzzles' as PageId, label: 'Puzzles', icon: Puzzle },
-          { id: 'Learn' as PageId, label: 'Learn', icon: BookOpen },
         ].map((item) => {
           const Icon = item.icon;
           const active = page === item.id;
@@ -392,8 +347,8 @@ export default function App() {
               onClick={() => handleNavigate(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                 active
-                  ? 'text-[#1F5E3B] dark:text-[#B8E08A] font-semibold'
-                  : 'text-[#55635B] dark:text-[#9AA89F]'
+                  ? 'text-[#E8B400] font-semibold'
+                  : 'text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
               <Icon size={18} />
@@ -403,11 +358,14 @@ export default function App() {
         })}
         <button
           type="button"
-          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          onClick={() => {
+            chessSound.playUiClick();
+            setMobileMenuOpen((prev) => !prev);
+          }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             mobileMenuOpen
-              ? 'text-[#1F5E3B] dark:text-[#B8E08A] font-semibold'
-              : 'text-[#55635B] dark:text-[#9AA89F]'
+              ? 'text-[#E8B400] font-semibold'
+              : 'text-[#52555E] dark:text-[#8E93A0]'
           }`}
         >
           {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
@@ -415,30 +373,43 @@ export default function App() {
         </button>
       </nav>
 
-      {/* Mobile "More" Drawer */}
+      {/* Mobile "More" Sheet */}
       {mobileMenuOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/50 flex items-end"
+          className="lg:hidden fixed inset-0 z-40 bg-black/60 flex items-end"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full rounded-t-2xl bg-white dark:bg-[#151D19] border-t border-[#DCE3DA] dark:border-[#28352E] p-5 pb-8 space-y-4"
+            className="w-full rounded-t-2xl bg-white dark:bg-[#161616] border-t border-[#E5E5E2] dark:border-[#262626] p-5 pb-8 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="font-display text-lg font-semibold">IND Chess Menu</span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close menu"
-                className="p-1.5 rounded-lg text-[#55635B] dark:text-[#9AA89F]"
-              >
-                <X size={18} />
-              </button>
+              <BrandLogo size="sm" showWordmark />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                  onClick={() => {
+                    chessSound.playUiClick();
+                    updatePreferences({ theme: prefs.theme === 'dark' ? 'light' : 'dark' });
+                  }}
+                  className="p-2 rounded-lg bg-[#F5F5F3] dark:bg-[#121212] text-[#52555E] dark:text-[#9CA3AF]"
+                >
+                  {prefs.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="p-2 rounded-lg text-[#52555E] dark:text-[#9CA3AF]"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               {navItems
-                .filter((item) => !['Home', 'Play', 'Puzzles', 'Learn'].includes(item.id))
+                .filter((item) => !['Home', 'Play', 'Shop', 'Puzzles'].includes(item.id))
                 .map((item) => {
                   const Icon = item.icon;
                   const active = page === item.id;
@@ -447,10 +418,10 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => handleNavigate(item.id)}
-                      className={`flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-sm font-medium ${
+                      className={`flex items-center gap-2.5 px-3.5 py-3 rounded-lg text-sm font-medium ${
                         active
-                          ? 'border-[#1F5E3B] dark:border-[#B8E08A] bg-[#EFF4EE] dark:bg-[#1E2B23] text-[#1F5E3B] dark:text-[#B8E08A]'
-                          : 'border-[#DCE3DA] dark:border-[#28352E]'
+                          ? 'bg-[#EAEAE6] dark:bg-[#222222] text-[#141518] dark:text-white font-semibold'
+                          : 'bg-[#F5F5F3] dark:bg-[#121212] text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
                       <Icon size={16} />
@@ -459,6 +430,19 @@ export default function App() {
                   );
                 })}
             </div>
+            {!profile && (
+              <button
+                type="button"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setMobileMenuOpen(false);
+                  void handleGoogleLogin();
+                }}
+                className="w-full py-3 rounded-xl bg-[#E8B400] text-[#0F0F0F] text-sm font-bold"
+              >
+                Sign in with Google
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -481,12 +465,12 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-16 lg:bottom-6 right-4 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
+          className={`fixed bottom-16 lg:bottom-6 right-4 z-50 max-w-sm px-4 py-3 rounded-lg shadow-xl border text-xs font-semibold ${
             toast.tone === 'error'
               ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
               : toast.tone === 'success'
-                ? 'bg-[#EFF6EE] dark:bg-[#1B2B20] border-[#1F5E3B] dark:border-[#B8E08A] text-[#143D26] dark:text-[#D5F0B2]'
-                : 'bg-white dark:bg-[#1A241E] border-[#DCE3DA] dark:border-[#2E3E35] text-[#141D18] dark:text-[#F2F4EE]'
+                ? 'bg-white dark:bg-[#161616] border-[#E8B400] text-[#141518] dark:text-[#F4F5F7]'
+                : 'bg-white dark:bg-[#161616] border-[#E5E5E2] dark:border-[#262626] text-[#141518] dark:text-[#F4F5F7]'
           }`}
         >
           {toast.text}

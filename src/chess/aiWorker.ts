@@ -1,4 +1,5 @@
-import { analyzeGamePgn, findBestMove } from './engine';
+import { analyzeGamePgn, findBestMove, type EngineSearchOptions } from './engine';
+import { chooseCustomAiMove, type CustomGameState } from './customRules';
 import type { AiDifficulty } from './types';
 
 export type EngineWorkerRequest =
@@ -9,6 +10,14 @@ export type EngineWorkerRequest =
       difficulty: AiDifficulty;
       timeLimitMs?: number;
       deterministic?: boolean;
+      overrides?: Partial<EngineSearchOptions>;
+    }
+  | {
+      id: number;
+      type: 'searchCustom';
+      state: CustomGameState;
+      difficulty: AiDifficulty;
+      timeLimitMs?: number;
     }
   | {
       id: number;
@@ -22,11 +31,15 @@ self.onmessage = (event: MessageEvent<EngineWorkerRequest>) => {
   try {
     if (msg.type === 'search') {
       const result = findBestMove(msg.fen, {
+        ...msg.overrides,
         difficulty: msg.difficulty,
         timeLimitMs: msg.timeLimitMs,
         deterministic: msg.deterministic,
       });
       self.postMessage({ id: msg.id, type: 'searchResult', result });
+    } else if (msg.type === 'searchCustom') {
+      const result = chooseCustomAiMove(msg.state, msg.difficulty, msg.timeLimitMs ?? 350);
+      self.postMessage({ id: msg.id, type: 'searchCustomResult', result });
     } else if (msg.type === 'analyze') {
       const analysis = analyzeGamePgn(msg.pgn, msg.depth ?? 2);
       self.postMessage({ id: msg.id, type: 'analyzeResult', analysis });

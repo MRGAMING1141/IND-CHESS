@@ -6,17 +6,23 @@ import {
   getDoc,
   getDocs,
   limit,
-  onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
-  type Unsubscribe,
+  type DocumentSnapshot,
+  type QueryConstraint,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { getLeaderboardWindowStartMs } from '../chess/hardening';
+import { DEFAULT_EVENTS_CONFIG } from '../chess/shop';
 import type {
+  ActiveEventsConfig,
   AdminLogDoc,
   AnnouncementDoc,
   FriendRequestDoc,
@@ -26,18 +32,96 @@ import type {
   UserPublicProfile,
 } from '../chess/types';
 
-export async function fetchLeaderboard(countryFilter?: string): Promise<UserPublicProfile[]> {
+export const LEADERBOARD_PAGE_SIZE = 20;
+
+export interface LeaderboardPageResult {
+  players: UserPublicProfile[];
+  lastCursor: DocumentSnapshot | null;
+  hasMore: boolean;
+}
+
+/**
+ * Paginated leaderboard query (limit 20, cursor-based, zero realtime snapshots).
+ * Weekly and Monthly views automatically reset using UTC timestamp boundaries (no manual reset).
+ */
+export async function fetchLeaderboardPage(options: {
+  scope: 'global' | 'weekly' | 'monthly' | 'country';
+  country?: string;
+  cursor?: DocumentSnapshot | null;
+}): Promise<LeaderboardPageResult> {
+  const { scope, country, cursor } = options;
+  const windowStartMs = getLeaderboardWindowStartMs(scope);
+
   try {
-    const constraints =
-      countryFilter && countryFilter !== 'ALL'
-        ? [where('status', '==', 'active'), where('country', '==', countryFilter), limit(50)]
-        : [where('status', '==', 'active'), limit(50)];
+    const constraints: QueryConstraint[] = [where('status', '==', 'active')];
+    if (scope === 'country' && country && country !== 'ALL') {
+      constraints.push(where('country', '==', country));
+    }
+
+    if (windowStartMs !== null) {
+      // Automatic timestamp-scoped weekly/monthly reset query
+      const startTs = Timestamp.fromMillis(windowStartMs);
+      constraints.push(
+        where('lastRatedAt', '>=', startTs),
+        orderBy('lastRatedAt', 'desc'),
+        orderBy('rating', 'desc'),
+      );
+    } else {
+      constraints.push(orderBy('rating', 'desc'));
+    }
+
+    if (cursor) {
+      constraints.push(startAfter(cursor));
+    }
+    constraints.push(limit(LEADERBOARD_PAGE_SIZE + 1));
+
     const snap = await getDocs(query(collection(db, 'users'), ...constraints));
-    const list = snap.docs.map((d) => d.data() as UserPublicProfile);
-    list.sort((a, b) => b.rating - a.rating);
-    return list;
+    const hasMore = snap.docs.length > LEADERBOARD_PAGE_SIZE;
+    const pageDocs = hasMore ? snap.docs.slice(0, LEADERBOARD_PAGE_SIZE) : snap.docs;
+    const players = pageDocs
+      .map((d) => d.data() as UserPublicProfile)
+      .sort((a, b) => b.rating - a.rating);
+
+    return {
+      players,
+      lastCursor: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+      hasMore,
+    };
   } catch {
-    return [];
+    // Graceful fallback if composite index is still building: still strictly paginated at limit(20)
+    try {
+      const fallbackConstraints: QueryConstraint[] = [where('status', '==', 'active')];
+      if (scope === 'country' && country && country !== 'ALL') {
+        fallbackConstraints.push(where('country', '==', country));
+      }
+      if (cursor) {
+        fallbackConstraints.push(startAfter(cursor));
+      }
+      fallbackConstraints.push(limit(LEADERBOARD_PAGE_SIZE + 1));
+      const snap = await getDocs(query(collection(db, 'users'), ...fallbackConstraints));
+      const hasMore = snap.docs.length > LEADERBOARD_PAGE_SIZE;
+      const pageDocs = hasMore ? snap.docs.slice(0, LEADERBOARD_PAGE_SIZE) : snap.docs;
+
+      const list = pageDocs
+        .map((d) => d.data() as UserPublicProfile)
+        .filter((p) => {
+          if (windowStartMs === null) return true;
+          const ratedMs =
+            (p.lastRatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ??
+            (p.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ??
+            0;
+          return ratedMs >= windowStartMs;
+        })
+        .sort((a, b) => b.rating - a.rating);
+
+      return {
+        players: list,
+        lastCursor: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+        hasMore,
+      };
+    } catch {
+      return { players: [], lastCursor: null, hasMore: false };
+    }
   }
 }
 
@@ -46,39 +130,21 @@ export async function searchPlayerByUsername(rawQuery: string): Promise<UserPubl
   const clean = trimmed.replace(/[^a-z0-9_]/g, '');
   if (trimmed.length < 2) return [];
   try {
-    const [prefixSnap, activeSnap] = await Promise.all([
+    const prefixSnap =
       clean.length >= 2
-        ? getDocs(
+        ? await getDocs(
             query(
               collection(db, 'users'),
               where('status', '==', 'active'),
               where('usernameLower', '>=', clean),
               where('usernameLower', '<=', `${clean}\uf8ff`),
-              limit(15),
+              limit(20),
             ),
           )
-        : Promise.resolve(null),
-      getDocs(query(collection(db, 'users'), where('status', '==', 'active'), limit(60))),
-    ]);
+        : null;
 
-    const byUid = new Map<string, UserPublicProfile>();
-    if (prefixSnap) {
-      for (const d of prefixSnap.docs) {
-        const u = d.data() as UserPublicProfile;
-        byUid.set(u.uid, u);
-      }
-    }
-    for (const d of activeSnap.docs) {
-      const u = d.data() as UserPublicProfile;
-      if (byUid.has(u.uid)) continue;
-      if (
-        u.usernameLower.includes(clean || trimmed) ||
-        u.displayName.toLowerCase().includes(trimmed)
-      ) {
-        byUid.set(u.uid, u);
-      }
-    }
-    return Array.from(byUid.values())
+    const results = prefixSnap ? prefixSnap.docs.map((d) => d.data() as UserPublicProfile) : [];
+    return results
       .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)) || b.rating - a.rating)
       .slice(0, 20);
   } catch {
@@ -88,7 +154,9 @@ export async function searchPlayerByUsername(rawQuery: string): Promise<UserPubl
 
 export async function fetchActivePlayers(excludeUid?: string): Promise<UserPublicProfile[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'users'), where('status', '==', 'active'), limit(30)));
+    const snap = await getDocs(
+      query(collection(db, 'users'), where('status', '==', 'active'), limit(20)),
+    );
     return snap.docs
       .map((d) => d.data() as UserPublicProfile)
       .filter((u) => u.uid !== excludeUid)
@@ -194,9 +262,9 @@ export async function fetchFriendsAndRequests(uid: string): Promise<{
 }> {
   try {
     const [friendSnap, incSnap, outSnap] = await Promise.all([
-      getDocs(query(collection(db, 'friendships'), where('uids', 'array-contains', uid), limit(50))),
-      getDocs(query(collection(db, 'friendRequests'), where('toUid', '==', uid), limit(30))),
-      getDocs(query(collection(db, 'friendRequests'), where('fromUid', '==', uid), limit(30))),
+      getDocs(query(collection(db, 'friendships'), where('uids', 'array-contains', uid), limit(20))),
+      getDocs(query(collection(db, 'friendRequests'), where('toUid', '==', uid), limit(20))),
+      getDocs(query(collection(db, 'friendRequests'), where('fromUid', '==', uid), limit(20))),
     ]);
 
     const friendships = friendSnap.docs.map((d) => ({
@@ -255,25 +323,28 @@ export async function sendMatchInviteNotification(
   }
 }
 
-export function subscribeToNotifications(
+/** Paginated one-time fetch for notifications (replaces persistent onSnapshot to save Firestore reads) */
+export async function fetchNotifications(
   uid: string,
-  onList: (items: NotificationDoc[]) => void,
-): Unsubscribe {
-  const q = query(collection(db, 'notifications'), where('toUid', '==', uid), limit(25));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const items = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) }))
-        .sort((a, b) => {
-          const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-          const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-          return tb - ta;
-        });
-      onList(items);
-    },
-    (error) => handleFirestoreError(error, OperationType.LIST, 'notifications'),
-  );
+  pageLimit: number = 20,
+): Promise<NotificationDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'notifications'),
+      where('toUid', '==', uid),
+      limit(pageLimit),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) }))
+      .sort((a, b) => {
+        const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+        const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+        return tb - ta;
+      });
+  } catch {
+    return [];
+  }
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -374,10 +445,10 @@ export async function fetchAdminDashboardData(): Promise<{
 }> {
   try {
     const [uSnap, rSnap, aSnap, lSnap] = await Promise.all([
-      getDocs(query(collection(db, 'users'), limit(50))),
-      getDocs(query(collection(db, 'reports'), limit(50))),
-      getDocs(query(collection(db, 'announcements'), limit(25))),
-      getDocs(query(collection(db, 'adminLogs'), limit(30))),
+      getDocs(query(collection(db, 'users'), limit(20))),
+      getDocs(query(collection(db, 'reports'), limit(20))),
+      getDocs(query(collection(db, 'announcements'), limit(20))),
+      getDocs(query(collection(db, 'adminLogs'), limit(20))),
     ]);
     return {
       users: uSnap.docs.map((d) => d.data() as UserPublicProfile),
@@ -479,5 +550,57 @@ export async function adminPublishAnnouncement(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'announcements');
+  }
+}
+
+export async function fetchActiveEvents(): Promise<ActiveEventsConfig> {
+  try {
+    const snap = await getDoc(doc(db, 'appConfig', 'events'));
+    if (!snap.exists()) return DEFAULT_EVENTS_CONFIG;
+    const raw = snap.data() as Partial<ActiveEventsConfig>;
+    return {
+      doubleCoins: Boolean(raw.doubleCoins),
+      doubleExp: Boolean(raw.doubleExp),
+      doubleGems: Boolean(raw.doubleGems),
+      eventTitle: typeof raw.eventTitle === 'string' ? raw.eventTitle : '',
+      updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
+      updatedAt: raw.updatedAt,
+    };
+  } catch {
+    return DEFAULT_EVENTS_CONFIG;
+  }
+}
+
+export async function adminUpdateActiveEvents(
+  adminUid: string,
+  config: Pick<ActiveEventsConfig, 'doubleCoins' | 'doubleExp' | 'doubleGems' | 'eventTitle'>,
+): Promise<void> {
+  const now = serverTimestamp();
+  const cleanTitle = config.eventTitle.trim().slice(0, 80);
+  try {
+    await setDoc(doc(db, 'appConfig', 'events'), {
+      doubleCoins: Boolean(config.doubleCoins),
+      doubleExp: Boolean(config.doubleExp),
+      doubleGems: Boolean(config.doubleGems),
+      eventTitle: cleanTitle,
+      updatedBy: adminUid,
+      updatedAt: now,
+    });
+    const activeFlags = [
+      config.doubleCoins ? '2x Coins' : '',
+      config.doubleExp ? '2x EXP' : '',
+      config.doubleGems ? '2x Gems' : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    await addDoc(collection(db, 'adminLogs'), {
+      adminUid,
+      action: 'EVENT_UPDATED',
+      targetId: 'events',
+      summary: `${cleanTitle || 'Live Event'}: ${activeFlags || 'No active multipliers'}`,
+      createdAt: now,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'appConfig/events');
   }
 }
