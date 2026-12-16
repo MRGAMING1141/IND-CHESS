@@ -5,11 +5,13 @@ import {
   Check,
   History,
   Home,
+  LifeBuoy,
   Menu,
   Microscope,
   Moon,
   Puzzle,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   Sun,
@@ -34,6 +36,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminPage } from './pages/AdminPage';
+import { TicketsPage } from './pages/Tickets';
 import { BrandLogo } from './components/BrandLogo';
 import { TopBar } from './components/TopBar';
 import { chessSound } from './chess/sound';
@@ -65,12 +68,14 @@ const PRIMARY_NAV: NavItem[] = [
   { id: 'Friends', label: 'Friends', icon: Users, group: 'compete' },
   { id: 'Profile', label: 'Profile', icon: UserRound, group: 'account' },
   { id: 'Settings', label: 'Settings', icon: Settings, group: 'account' },
+  { id: 'Tickets', label: 'Tickets', icon: LifeBuoy, group: 'account' },
 ];
 
 export default function App() {
   const {
     page,
     setPage,
+    navigateTicket,
     firebaseUser,
     profile,
     needsOnboarding,
@@ -90,6 +95,10 @@ export default function App() {
     setPendingFriendUsername,
     notify,
   } = useApp();
+
+  const isRestrictedAccount = Boolean(
+    !isAdmin && profile && (profile.status === 'banned' || profile.status === 'suspended'),
+  );
 
   const [launchConfig, setLaunchConfig] = useState<PlayLaunchConfig | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -444,25 +453,63 @@ export default function App() {
           </div>
         )}
 
-        {/* Full-Height Spacious Main Arena */}
+        {/* Full-Height Spacious Main Arena (Banned/Suspended Guard: allowIfBanned = true ONLY on /ticket routes) */}
         <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-5 lg:py-8 pb-24 lg:pb-12">
-          {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
-          {page === 'Play' && (
-            <PlayPage
-              launchConfig={launchConfig}
-              onClearLaunch={() => setLaunchConfig(null)}
-            />
+          {isRestrictedAccount && page !== 'Tickets' ? (
+            <div className="max-w-lg mx-auto rounded-2xl border border-rose-500/40 bg-white dark:bg-[#161616] p-6 sm:p-8 text-center space-y-4">
+              <ShieldAlert size={34} className="mx-auto text-rose-500" />
+              <h1 className="font-display text-2xl font-bold text-[#141518] dark:text-[#F4F5F7]">
+                Account {profile?.status === 'banned' ? 'Banned' : 'Suspended'}
+              </h1>
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] leading-relaxed">
+                {profile?.statusReason || 'Your account access has been restricted by moderation.'}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigateTicket('/ticket')}
+                  className="px-4 py-2.5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                >
+                  Submit Appeal (/ticket)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTicket('/ticket/status')}
+                  className="px-4 py-2.5 rounded-xl border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                >
+                  View Appeal Status
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="px-4 py-2.5 rounded-xl border border-rose-400/50 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
+              {page === 'Play' && (
+                <PlayPage
+                  launchConfig={launchConfig}
+                  onClearLaunch={() => setLaunchConfig(null)}
+                />
+              )}
+              {page === 'Shop' && <ShopPage />}
+              {page === 'Learn' && <LearnPage />}
+              {page === 'Puzzles' && <PuzzlesPage />}
+              {page === 'Analysis' && <AnalysisPage />}
+              {page === 'Leaderboard' && <LeaderboardPage />}
+              {page === 'Friends' && <FriendsPage />}
+              {page === 'History' && <HistoryPage />}
+              {page === 'Profile' && <ProfilePage />}
+              {page === 'Settings' && <SettingsPage />}
+              {page === 'Tickets' && <TicketsPage />}
+              {page === 'Admin' && <AdminPage />}
+            </>
           )}
-          {page === 'Shop' && <ShopPage />}
-          {page === 'Learn' && <LearnPage />}
-          {page === 'Puzzles' && <PuzzlesPage />}
-          {page === 'Analysis' && <AnalysisPage />}
-          {page === 'Leaderboard' && <LeaderboardPage />}
-          {page === 'Friends' && <FriendsPage />}
-          {page === 'History' && <HistoryPage />}
-          {page === 'Profile' && <ProfilePage />}
-          {page === 'Settings' && <SettingsPage />}
-          {page === 'Admin' && <AdminPage />}
         </main>
       </div>
 

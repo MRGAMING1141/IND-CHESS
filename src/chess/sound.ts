@@ -8,6 +8,7 @@ class ChessSoundEngine {
   public enabled = true;
   public pack: SoundPackId = 'classic_wood';
   private _volume = 0.85;
+  private previewTimers: number[] = [];
 
   get volume(): number {
     return this._volume;
@@ -365,22 +366,73 @@ class ChessSoundEngine {
     }
   }
 
-  /** Plays a rhythmic Move -> Capture -> Check preview sequence for Shop sound pack previews */
-  previewSoundPack(pack: SoundPackId) {
-    this.playMove(pack);
-    if (typeof window !== 'undefined') {
-      window.setTimeout(() => this.playCapture(pack), 260);
-      window.setTimeout(() => this.playCheck(), 560);
-    }
-  }
-
-  /** Double wooden knock for castling */
-  playCastle() {
+  /** Crisp viral bubble pop sound for Reel Mode CapturePop */
+  playCapturePop() {
     try {
       const audio = this.ensureContext();
       if (!audio) return;
       const { ctx, out } = audio;
       const now = ctx.currentTime;
+      this.triggerWoodResonance(ctx, out, now, {
+        startFreq: 520,
+        endFreq: 1450,
+        duration: 0.065,
+        peak: 0.44,
+        type: 'sine',
+        filterFreq: 3200,
+      });
+      this.triggerNoiseBurst(ctx, out, now + 0.01, {
+        centerFreq: 2600,
+        q: 2.2,
+        duration: 0.028,
+        peak: 0.28,
+      });
+    } catch {
+      // Ignore audio errors cleanly
+    }
+  }
+
+  /** Plays a rhythmic Move -> Capture -> Check preview sequence for Shop sound pack previews */
+  previewSoundPack(pack: SoundPackId) {
+    if (typeof window !== 'undefined') {
+      this.previewTimers.forEach((id) => window.clearTimeout(id));
+      this.previewTimers = [];
+    }
+    this.playMove(pack);
+    if (typeof window !== 'undefined') {
+      this.previewTimers.push(window.setTimeout(() => this.playCapture(pack), 260));
+      this.previewTimers.push(window.setTimeout(() => this.playCheck(pack), 560));
+    }
+  }
+
+  /** Double knock adapted to active sound pack for castling */
+  playCastle(overridePack?: SoundPackId) {
+    try {
+      const audio = this.ensureContext();
+      if (!audio) return;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      const pack = overridePack ?? this.pack;
+      const second = now + 0.095;
+
+      if (pack === 'crystal_chime') {
+        this.triggerTone(ctx, out, now, 1046.5, 0.1, 'sine', 0.25, 980, 0.003);
+        this.triggerTone(ctx, out, second, 1318.51, 0.12, 'sine', 0.28, 1240, 0.003);
+        return;
+      }
+      if (pack === 'studio_bass') {
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 190, endFreq: 56, duration: 0.1, peak: 0.56, type: 'sine', filterFreq: 480 });
+        this.triggerWoodResonance(ctx, out, second, { startFreq: 220, endFreq: 64, duration: 0.11, peak: 0.6, type: 'sine', filterFreq: 540 });
+        return;
+      }
+      if (pack === 'marble_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 2200, q: 3.0, duration: 0.02, peak: 0.34 });
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 740, endFreq: 250, duration: 0.05, peak: 0.4, type: 'sine', filterFreq: 2300 });
+        this.triggerNoiseBurst(ctx, out, second, { centerFreq: 2450, q: 3.0, duration: 0.022, peak: 0.36 });
+        this.triggerWoodResonance(ctx, out, second, { startFreq: 860, endFreq: 290, duration: 0.055, peak: 0.44, type: 'sine', filterFreq: 2500 });
+        return;
+      }
+
       this.triggerNoiseBurst(ctx, out, now, { centerFreq: 920, q: 2.5, duration: 0.022, peak: 0.28 });
       this.triggerWoodResonance(ctx, out, now, {
         startFreq: 295,
@@ -389,8 +441,6 @@ class ChessSoundEngine {
         peak: 0.44,
         type: 'triangle',
       });
-
-      const second = now + 0.095;
       this.triggerNoiseBurst(ctx, out, second, { centerFreq: 1080, q: 2.4, duration: 0.024, peak: 0.3 });
       this.triggerWoodResonance(ctx, out, second, {
         startFreq: 350,
@@ -405,12 +455,31 @@ class ChessSoundEngine {
   }
 
   /** Clear alert harmonic chime when king is placed in check */
-  playCheck() {
+  playCheck(overridePack?: SoundPackId) {
     try {
       const audio = this.ensureContext();
       if (!audio) return;
       const { ctx, out } = audio;
       const now = ctx.currentTime;
+      const pack = overridePack ?? this.pack;
+
+      if (pack === 'crystal_chime') {
+        this.triggerTone(ctx, out, now, 1396.91, 0.16, 'sine', 0.32, 1350, 0.004);
+        this.triggerTone(ctx, out, now + 0.07, 1760.0, 0.24, 'triangle', 0.28, 1720, 0.004);
+        return;
+      }
+      if (pack === 'studio_bass') {
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 175, endFreq: 48, duration: 0.14, peak: 0.64, type: 'sine', filterFreq: 420 });
+        this.triggerTone(ctx, out, now + 0.03, 523.25, 0.16, 'triangle', 0.28, 493, 0.005);
+        return;
+      }
+      if (pack === 'marble_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 2800, q: 2.8, duration: 0.026, peak: 0.36 });
+        this.triggerTone(ctx, out, now, 987.77, 0.13, 'sine', 0.34, 940, 0.003);
+        this.triggerTone(ctx, out, now + 0.065, 1318.51, 0.18, 'sine', 0.36, 1280, 0.003);
+        return;
+      }
+
       this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1650, q: 2.0, duration: 0.03, peak: 0.28 });
       this.triggerWoodResonance(ctx, out, now, {
         startFreq: 310,
@@ -426,35 +495,41 @@ class ChessSoundEngine {
   }
 
   /** Dramatic cinematic finish boom & fanfare on checkmate */
-  playCheckmate(win: boolean) {
+  playCheckmate(win: boolean, overridePack?: SoundPackId) {
     try {
       const audio = this.ensureContext();
       if (!audio) return;
       const { ctx, out } = audio;
       const now = ctx.currentTime;
+      const pack = overridePack ?? this.pack;
 
-      // Impactful board finality crack + sub boom
-      this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1500, q: 1.4, duration: 0.06, peak: 0.42 });
+      this.triggerNoiseBurst(ctx, out, now, {
+        centerFreq: pack === 'marble_click' ? 2400 : 1500,
+        q: 1.4,
+        duration: 0.06,
+        peak: 0.42,
+      });
       this.triggerWoodResonance(ctx, out, now, {
-        startFreq: 165,
-        endFreq: 40,
+        startFreq: pack === 'studio_bass' ? 140 : 165,
+        endFreq: pack === 'studio_bass' ? 32 : 40,
         duration: 0.24,
-        peak: 0.72,
+        peak: pack === 'studio_bass' ? 0.82 : 0.72,
         type: 'sine',
         filterFreq: 360,
       });
 
+      const baseBoost = pack === 'crystal_chime' ? 1.25 : 1;
       if (win) {
-        this.triggerTone(ctx, out, now + 0.03, 523.25, 0.22, 'triangle', 0.32);
-        this.triggerTone(ctx, out, now + 0.13, 659.25, 0.22, 'triangle', 0.34);
-        this.triggerTone(ctx, out, now + 0.23, 783.99, 0.26, 'triangle', 0.36);
-        this.triggerTone(ctx, out, now + 0.34, 1046.5, 0.62, 'sine', 0.42);
-        this.triggerTone(ctx, out, now + 0.34, 523.25, 0.62, 'triangle', 0.26);
-        this.triggerTone(ctx, out, now + 0.36, 1567.98, 0.55, 'sine', 0.16);
+        this.triggerTone(ctx, out, now + 0.03, 523.25 * baseBoost, 0.22, 'triangle', 0.32);
+        this.triggerTone(ctx, out, now + 0.13, 659.25 * baseBoost, 0.22, 'triangle', 0.34);
+        this.triggerTone(ctx, out, now + 0.23, 783.99 * baseBoost, 0.26, 'triangle', 0.36);
+        this.triggerTone(ctx, out, now + 0.34, 1046.5 * baseBoost, 0.62, 'sine', 0.42);
+        this.triggerTone(ctx, out, now + 0.34, 523.25 * baseBoost, 0.62, 'triangle', 0.26);
+        this.triggerTone(ctx, out, now + 0.36, 1567.98 * baseBoost, 0.55, 'sine', 0.16);
       } else {
-        this.triggerTone(ctx, out, now + 0.03, 392.0, 0.24, 'triangle', 0.32, 370);
-        this.triggerTone(ctx, out, now + 0.18, 311.13, 0.26, 'triangle', 0.3, 293);
-        this.triggerTone(ctx, out, now + 0.34, 261.63, 0.54, 'sine', 0.36, 232);
+        this.triggerTone(ctx, out, now + 0.03, 392.0 * baseBoost, 0.24, 'triangle', 0.32, 370);
+        this.triggerTone(ctx, out, now + 0.18, 311.13 * baseBoost, 0.26, 'triangle', 0.3, 293);
+        this.triggerTone(ctx, out, now + 0.34, 261.63 * baseBoost, 0.54, 'sine', 0.36, 232);
       }
     } catch {
       // Ignore audio errors cleanly

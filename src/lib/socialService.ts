@@ -546,6 +546,71 @@ export async function deleteNotification(id: string): Promise<void> {
   }
 }
 
+/** Deletes 1v1 challenge/rematch notifications whose game room was aborted, completed, filled, or >20m stale */
+export async function cleanupStaleChallengeNotifications(
+  myUid: string,
+  notifications: NotificationDoc[],
+): Promise<string[]> {
+  const challengeNotifs = notifications.filter(
+    (n) => (n.type === 'match_invite' || n.type === 'rematch') && n.linkGameId,
+  );
+  if (challengeNotifs.length === 0) return [];
+
+  const staleIds: string[] = [];
+  const nowMs = Date.now();
+  const STALE_CHALLENGE_MS = 20 * 60 * 1000;
+
+  await Promise.all(
+    challengeNotifs.slice(0, 15).map(async (n) => {
+      try {
+        const gameSnap = await getDoc(doc(db, 'games', n.linkGameId));
+        if (!gameSnap.exists()) {
+          staleIds.push(n.id);
+          return;
+        }
+        const g = gameSnap.data() as {
+          status?: string;
+          participantUids?: string[];
+          updatedAt?: { toMillis?: () => number };
+          createdAt?: { toMillis?: () => number };
+        };
+        if (g.status === 'aborted' || g.status === 'completed') {
+          staleIds.push(n.id);
+          return;
+        }
+        if (
+          g.status === 'active' &&
+          (!Array.isArray(g.participantUids) || !g.participantUids.includes(myUid))
+        ) {
+          staleIds.push(n.id);
+          return;
+        }
+        const gameMs =
+          g.updatedAt?.toMillis?.() ||
+          g.createdAt?.toMillis?.() ||
+          (n.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ||
+          0;
+        if (gameMs > 0 && nowMs - gameMs > STALE_CHALLENGE_MS && g.status === 'waiting') {
+          staleIds.push(n.id);
+        }
+      } catch {
+        // Ignore read failures on individual rooms
+      }
+    }),
+  );
+
+  if (staleIds.length > 0) {
+    try {
+      const batch = writeBatch(db);
+      staleIds.forEach((id) => batch.delete(doc(db, 'notifications', id)));
+      await batch.commit();
+    } catch {
+      // Non-fatal cleanup
+    }
+  }
+  return staleIds;
+}
+
 export async function recordPuzzleAttemptToCloud(
   profile: UserPublicProfile,
   payload: {

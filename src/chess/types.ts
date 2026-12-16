@@ -10,6 +10,7 @@ export type PageId =
   | 'History'
   | 'Profile'
   | 'Settings'
+  | 'Tickets'
   | 'Admin';
 
 export type GameMode = 'online' | 'friend' | 'custom' | 'ai' | 'local' | 'ai_vs_ai';
@@ -26,7 +27,8 @@ export type BoardThemeId =
   | 'obsidian_gold'
   | 'sandstone'
   | 'royal_crimson'
-  | 'midnight_indigo';
+  | 'midnight_indigo'
+  | 'reel_pink';
 
 export type PieceStyleId = 'classic' | 'royal_gold' | 'neo_minimal' | 'jade_emperor';
 
@@ -35,6 +37,10 @@ export type SoundPackId = 'classic_wood' | 'marble_click' | 'studio_bass' | 'cry
 export type AnimationPackId = 'standard' | 'cinema_reel' | 'emerald_surge';
 
 export type PieceAnimationStyle = 'slide' | 'jump' | 'off';
+
+export type ReelModePreference = 'auto' | 'on' | 'off';
+
+export type ReelSpeedMode = 'fast' | 'cinematic';
 
 export type PieceColor = 'w' | 'b';
 
@@ -94,6 +100,15 @@ export interface UserPublicProfile {
   showFriendsPublicly: boolean;
   allowChallenges: boolean;
   status: 'active' | 'suspended' | 'banned';
+  statusReason?: string | null;
+  statusUntil?: unknown;
+  bannedAt?: unknown;
+  bannedBy?: string | null;
+  role?: 'user' | 'admin';
+  coins?: number;
+  gems?: number;
+  lastEconomyUpdate?: unknown;
+  ticketBanUntil?: unknown;
   isOnline: boolean;
   verified?: boolean;
   lastRatedGameId?: string;
@@ -113,6 +128,8 @@ export interface UserPrivateSettings {
   pieceStyle?: PieceStyleId;
   soundPack?: SoundPackId;
   animationPack?: AnimationPackId;
+  reelMode?: ReelModePreference;
+  reelSpeed?: ReelSpeedMode;
   soundEnabled: boolean;
   soundVolume?: number;
   pieceAnimation?: PieceAnimationStyle;
@@ -379,6 +396,14 @@ export const BOARD_THEMES: Record<
     dark: '#313F6B',
     lastLight: '#CDE0FF',
     lastDark: '#5573B8',
+    selected: '#E8B400',
+  },
+  reel_pink: {
+    name: 'Reel Pink',
+    light: '#FFE3EE',
+    dark: '#FF9EBB',
+    lastLight: '#FFC2D9',
+    lastDark: '#FF75A0',
     selected: '#E8B400',
   },
 };

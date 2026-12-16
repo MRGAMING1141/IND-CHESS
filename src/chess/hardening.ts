@@ -9,6 +9,7 @@ export const SELF_FARM_IP_WINDOW_MS = 10 * 60 * 1000;
 export const ONLINE_PRESENCE_STALE_MS = 90_000;
 export const MATCHMAKING_TICKET_STALE_MS = 120_000;
 export const PUBLIC_ROOM_STALE_MS = 20 * 60 * 1000;
+export const LIVE_PUBLIC_GAME_STALE_MS = 45 * 60 * 1000;
 
 export interface ServerClockInput {
   whiteTimeMs: number;
@@ -78,6 +79,45 @@ export function getOpponentDisconnectState(
   const disconnected = elapsedMs >= thresholdMs;
   const remainingSec = Math.max(0, Math.ceil((thresholdMs - elapsedMs) / 1000));
   return { disconnected, elapsedMs, remainingSec };
+}
+
+/**
+ * Combines server-timestamp disconnect evaluation with monotonic local observation timers
+ * so skewed phone clocks or failed /api/client-fingerprint requests NEVER falsely show
+ * "Opponent left — finalizing win..." or trigger premature abandonment claims at move 0.
+ */
+export function evaluateDisconnectWithLocalObservation(input: {
+  opponentLastSeenAtMs: number;
+  nowServerMs: number;
+  moveCount: number;
+  turnStartedAtMs: number;
+  localObservedIdleMs: number;
+  localMatchActiveElapsedMs: number;
+  thresholdMs?: number;
+}): { disconnected: boolean; elapsedMs: number; remainingSec: number } {
+  const thresholdMs = input.thresholdMs ?? DISCONNECT_TIMEOUT_MS;
+  const serverState = getOpponentDisconnectState(
+    input.opponentLastSeenAtMs,
+    input.nowServerMs,
+    thresholdMs,
+    {
+      moveCount: input.moveCount,
+      turnStartedAtMs: input.turnStartedAtMs,
+    },
+  );
+  const safeLocalIdleMs = Math.max(0, Number.isFinite(input.localObservedIdleMs) ? input.localObservedIdleMs : 0);
+  const safeLocalActiveMs = Math.max(
+    0,
+    Number.isFinite(input.localMatchActiveElapsedMs) ? input.localMatchActiveElapsedMs : 0,
+  );
+  const moveZeroGraceMs = input.moveCount === 0 ? Math.max(0, safeLocalActiveMs - 2000) : safeLocalIdleMs;
+  const effectiveElapsedMs = Math.min(serverState.elapsedMs, safeLocalIdleMs, moveZeroGraceMs);
+  const disconnected =
+    serverState.disconnected &&
+    safeLocalIdleMs >= thresholdMs &&
+    (input.moveCount > 0 || safeLocalActiveMs >= thresholdMs + 2000);
+  const remainingSec = Math.max(0, Math.ceil((thresholdMs - effectiveElapsedMs) / 1000));
+  return { disconnected, elapsedMs: effectiveElapsedMs, remainingSec };
 }
 
 /** Enforces 1 pending draw offer at a time + 30-second cooldown between draw offers */
@@ -391,5 +431,77 @@ export function mergeCloudAndLocalWallet(
     },
     needsCloudBackfill,
   };
+}
+
+export interface RoomFreshnessLike {
+  visibility?: string;
+  status?: string;
+  whiteUid?: string;
+  blackUid?: string;
+  creatorUid?: string;
+  participantUids?: string[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+/**
+ * Filters public waiting rooms to fresh open tables (<20m old, 1 empty seat, excluding own rooms),
+ * sorted newest-first so 2-hour-old ghost rooms can never appear in the lobby.
+ */
+export function filterOpenPublicWaitingRooms<T extends RoomFreshnessLike>(
+  rooms: T[],
+  options?: { excludeUid?: string; nowMs?: number; staleMs?: number },
+): T[] {
+  const nowMs = options?.nowMs ?? Date.now();
+  const staleMs = options?.staleMs ?? PUBLIC_ROOM_STALE_MS;
+  const excludeUid = options?.excludeUid;
+
+  return rooms
+    .filter((g) => {
+      if (g.visibility !== 'public' || g.status !== 'waiting') return false;
+      const hasOpenSeat = !g.whiteUid || !g.blackUid;
+      if (!hasOpenSeat) return false;
+      if (
+        excludeUid &&
+        (g.creatorUid === excludeUid ||
+          (Array.isArray(g.participantUids) && g.participantUids.includes(excludeUid)))
+      ) {
+        return false;
+      }
+      const freshMs = extractTimestampMs(g.updatedAt) || extractTimestampMs(g.createdAt);
+      if (freshMs <= 0) return false;
+      const ageMs = nowMs - freshMs;
+      return ageMs >= -60_000 && ageMs <= staleMs;
+    })
+    .sort((a, b) => {
+      const tb = extractTimestampMs(b.createdAt) || extractTimestampMs(b.updatedAt);
+      const ta = extractTimestampMs(a.createdAt) || extractTimestampMs(a.updatedAt);
+      return tb - ta;
+    });
+}
+
+/**
+ * Filters active public games shown in Home Live Boards so abandoned >45m matches disappear cleanly.
+ */
+export function filterFreshLivePublicGames<T extends RoomFreshnessLike>(
+  games: T[],
+  options?: { nowMs?: number; staleMs?: number },
+): T[] {
+  const nowMs = options?.nowMs ?? Date.now();
+  const staleMs = options?.staleMs ?? LIVE_PUBLIC_GAME_STALE_MS;
+
+  return games
+    .filter((g) => {
+      if (g.visibility !== 'public' || g.status !== 'active') return false;
+      const freshMs = extractTimestampMs(g.updatedAt) || extractTimestampMs(g.createdAt);
+      if (freshMs <= 0) return false;
+      const ageMs = nowMs - freshMs;
+      return ageMs >= -60_000 && ageMs <= staleMs;
+    })
+    .sort((a, b) => {
+      const tb = extractTimestampMs(b.updatedAt) || extractTimestampMs(b.createdAt);
+      const ta = extractTimestampMs(a.updatedAt) || extractTimestampMs(a.createdAt);
+      return tb - ta;
+    });
 }
 

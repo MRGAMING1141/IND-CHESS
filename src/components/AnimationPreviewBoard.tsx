@@ -56,6 +56,8 @@ interface AnimationPreviewBoardProps {
   pieceStyle: PieceStyleId;
   animationStyle: PieceAnimationStyle;
   animationPack: AnimationPackId;
+  reelMode?: 'auto' | 'on' | 'off';
+  reelSpeed?: 'fast' | 'cinematic';
   compact?: boolean;
   autoTriggerPreset?: DemoPresetId | null;
   autoTriggerSeq?: number;
@@ -66,6 +68,8 @@ export function AnimationPreviewBoard({
   pieceStyle,
   animationStyle,
   animationPack,
+  reelMode = 'auto',
+  reelSpeed = 'fast',
   compact = false,
   autoTriggerPreset = null,
   autoTriggerSeq = 0,
@@ -169,6 +173,16 @@ export function AnimationPreviewBoard({
             pieceStyle={pieceStyle}
             animationStyle={animationStyle}
             animationPack={animationPack}
+            reelContext="analysis"
+            reelMode={reelMode}
+            reelSpeed={reelSpeed}
+            reelTextPop={
+              activePreset === 'checkmate' && banner
+                ? { text: '*CHECKMATE #*', key: `preview-mate-${autoTriggerSeq}` }
+                : activePreset === 'capture' && lastMove
+                  ? { text: '*knight sac*', key: `preview-sac-${autoTriggerSeq}` }
+                  : null
+            }
             interactive={false}
             showCoordinates={!compact}
             lastMove={lastMove}

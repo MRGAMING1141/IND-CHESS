@@ -28,7 +28,17 @@
         "showFriendsPublicly": { "type": "boolean" },
         "allowChallenges": { "type": "boolean" },
         "status": { "type": "string", "enum": ["active", "suspended", "banned"] },
+        "statusReason": { "type": "string", "maxLength": 240 },
+        "statusUntil": { "type": "string", "format": "date-time" },
+        "bannedAt": { "type": "string", "format": "date-time" },
+        "bannedBy": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "coins": { "type": "number" },
+        "gems": { "type": "number" },
+        "lastEconomyUpdate": { "type": "string", "format": "date-time" },
+        "ticketBanUntil": { "type": "string", "format": "date-time" },
         "isOnline": { "type": "boolean" },
+        "verified": { "type": "boolean" },
         "lastRatedGameId": { "type": "string", "maxLength": 128 },
         "lastRatedAt": { "type": "string", "format": "date-time" },
         "lastSeenAt": { "type": "string", "format": "date-time" },
@@ -53,10 +63,12 @@
         "email": { "type": "string", "maxLength": 160 },
         "termsAccepted": { "type": "boolean" },
         "theme": { "type": "string", "enum": ["dark", "light"] },
-        "boardTheme": { "type": "string", "enum": ["forest", "walnut", "slate", "marble", "obsidian_gold", "sandstone", "royal_crimson", "midnight_indigo"] },
+        "boardTheme": { "type": "string", "enum": ["forest", "walnut", "slate", "marble", "obsidian_gold", "sandstone", "royal_crimson", "midnight_indigo", "reel_pink"] },
         "pieceStyle": { "type": "string", "enum": ["classic", "royal_gold", "neo_minimal", "jade_emperor"] },
         "soundPack": { "type": "string", "enum": ["classic_wood", "marble_click", "studio_bass", "crystal_chime"] },
         "animationPack": { "type": "string", "enum": ["standard", "cinema_reel", "emerald_surge"] },
+        "reelMode": { "type": "string", "enum": ["auto", "on", "off"] },
+        "reelSpeed": { "type": "string", "enum": ["fast", "cinematic"] },
         "soundEnabled": { "type": "boolean" },
         "soundVolume": { "type": "number" },
         "pieceAnimation": { "type": "string", "enum": ["slide", "jump", "off"] },
@@ -329,12 +341,101 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["doubleCoins", "doubleExp", "doubleGems", "eventTitle", "updatedBy", "updatedAt"]
+    },
+    "EconomyLog": {
+      "title": "EconomyLog",
+      "description": "Immutable admin economy credit/debit audit log for Coins and Gems.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUsername": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["coins", "gems"] },
+        "action": { "type": "string", "enum": ["add", "remove"] },
+        "amount": { "type": "number" },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "oldBalance": { "type": "number" },
+        "newBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminId", "adminName", "targetUid", "type", "action", "amount", "reason", "oldBalance", "newBalance", "createdAt"]
+    },
+    "ModerationLog": {
+      "title": "ModerationLog",
+      "description": "Immutable moderation audit trail (ban, unban, suspend, unsuspend, extend_suspend).",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUsername": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "enum": ["ban", "unban", "suspend", "unsuspend", "extend_suspend"] },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "previousStatus": { "type": "string", "enum": ["active", "suspended", "banned"] },
+        "newStatus": { "type": "string", "enum": ["active", "suspended", "banned"] },
+        "statusUntil": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminId", "adminName", "targetUid", "action", "reason", "previousStatus", "newStatus", "createdAt"]
+    },
+    "AppealLock": {
+      "title": "AppealLock",
+      "description": "Server-time 24-hour rate limit lock per user/email for ban appeals.",
+      "type": "object",
+      "properties": {
+        "actorKey": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "ticketId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastAppealAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorKey", "ticketId", "lastAppealAt", "createdAt"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Unified support ticket (BANNED_APPEAL, BUG_REPORT, COLLAB, DONATION).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "emailHash": { "type": "string", "maxLength": 64 },
+        "type": { "type": "string", "enum": ["BANNED_APPEAL", "BUG_REPORT", "COLLAB", "DONATION"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "gameId": { "type": "string", "maxLength": 64 },
+        "metadata": { "type": "object" },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved", "rejected"] },
+        "priority": { "type": "string", "enum": ["high", "normal"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "adminReply": { "type": "string", "maxLength": 400 },
+        "resolvedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["username", "email", "type", "title", "description", "status", "priority", "createdAt", "updatedAt"]
+    },
+    "TicketReply": {
+      "title": "TicketReply",
+      "description": "Follow-up reply inside a single support ticket.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "senderRole", "message", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserPublic" },
       "description": "Public player profile and ratings (no PII)."
+    },
+    "/users/{userId}/economyLog/{logId}": {
+      "schema": { "$ref": "#/entities/EconomyLog" },
+      "description": "Per-user Coin & Gem transaction log."
     },
     "/userPrivate/{userId}": {
       "schema": { "$ref": "#/entities/UserPrivate" },
@@ -395,6 +496,26 @@
     "/adminLogs/{logId}": {
       "schema": { "$ref": "#/entities/AdminLog" },
       "description": "Immutable administrative audit logs."
+    },
+    "/economy_logs/{logId}": {
+      "schema": { "$ref": "#/entities/EconomyLog" },
+      "description": "Immutable Coin & Gem economy audit ledger."
+    },
+    "/moderation_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ModerationLog" },
+      "description": "Immutable account moderation audit ledger."
+    },
+    "/appealLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/AppealLock" },
+      "description": "24-hour appeal rate limit locks."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Unified support tickets and ban appeals."
+    },
+    "/tickets/{ticketId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/TicketReply" },
+      "description": "Ticket conversation replies."
     },
     "/appConfig/{docId}": {
       "schema": { "$ref": "#/entities/AppEventsConfig" },

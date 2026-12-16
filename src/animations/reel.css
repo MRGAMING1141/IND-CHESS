@@ -1,0 +1,247 @@
+/* REEL MODE Animation Pack — strictly GPU transform + opacity (no blur during gameplay) */
+
+.reel-perspective-wrap {
+  perspective: 900px;
+}
+
+@keyframes reel-board-intro {
+  0% {
+    opacity: 0.75;
+    transform: rotateX(12deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateX(0deg) scale(1);
+  }
+}
+
+.reel-board-intro {
+  animation: reel-board-intro 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  transform-origin: center center;
+}
+
+@keyframes reel-board-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  45% {
+    transform: translate3d(4px, -2px, 0);
+  }
+  70% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  85% {
+    transform: translate3d(3px, 1px, 0);
+  }
+}
+
+.reel-board-shake {
+  animation: reel-board-shake 200ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
+}
+
+@keyframes reel-capture-pop-piece {
+  0% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  40% {
+    opacity: 0.9;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+.reel-capture-pop-piece {
+  animation: reel-capture-pop-piece 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes reel-capture-particle {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--rp-x, 0px), var(--rp-y, 0px), 0) scale(0.2);
+  }
+}
+
+.reel-capture-particle {
+  animation: reel-capture-particle 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes reel-check-pulse-square {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.03);
+  }
+}
+
+.reel-check-pulse-square {
+  box-shadow: inset 0 0 0 3px #ef4444, inset 0 0 14px rgba(239, 68, 68, 0.85);
+  animation: reel-check-pulse-square 95ms ease-in-out 3;
+  will-change: transform, opacity;
+}
+
+@keyframes reel-blunder-shake-x {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  45% {
+    transform: translate3d(5px, 0, 0);
+  }
+  70% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  85% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.reel-blunder-shake-x {
+  animation: reel-blunder-shake-x 240ms ease-in-out both;
+  will-change: transform;
+}
+
+@keyframes reel-badge-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.65);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.12);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.92);
+  }
+}
+
+.reel-badge-float {
+  animation: reel-badge-float 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes reel-attack-arrow-fade {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  15% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  75% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.reel-attack-arrow-fade {
+  animation: reel-attack-arrow-fade 800ms ease-out forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes reel-meme-text-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.98) translate3d(0, -8px, 0);
+  }
+}
+
+.reel-meme-text-pop {
+  animation: reel-meme-text-pop 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  text-shadow:
+    -2px -2px 0 #0a0a0a,
+    2px -2px 0 #0a0a0a,
+    -2px 2px 0 #0a0a0a,
+    2px 2px 0 #0a0a0a,
+    0 3px 0 #0a0a0a;
+}
+
+@keyframes reel-checkmate-zoom {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.reel-checkmate-zoom {
+  animation: reel-checkmate-zoom 800ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+@keyframes reel-confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(0.8) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--rc-x, 0px), var(--rc-y, 90px), 0) scale(1) rotate(220deg);
+  }
+}
+
+.reel-confetti-piece {
+  animation: reel-confetti-fall 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-board-intro,
+  .reel-board-shake,
+  .reel-capture-pop-piece,
+  .reel-capture-particle,
+  .reel-check-pulse-square,
+  .reel-blunder-shake-x,
+  .reel-badge-float,
+  .reel-attack-arrow-fade,
+  .reel-meme-text-pop,
+  .reel-checkmate-zoom,
+  .reel-confetti-piece {
+    animation: none !important;
+  }
+}

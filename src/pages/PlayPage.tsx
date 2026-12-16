@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Bot,
+  Bug,
   Check,
   Copy,
   Cpu,
@@ -51,7 +52,7 @@ import {
   canOfferDrawNow,
   computeServerClockRemaining,
   DISCONNECT_TIMEOUT_MS,
-  getOpponentDisconnectState,
+  evaluateDisconnectWithLocalObservation,
 } from '../chess/hardening';
 import { chessSound } from '../chess/sound';
 import { formatClock, isUnlimitedTimeControl, parseTimeControl } from '../chess/validation';
@@ -64,6 +65,7 @@ import {
   cancelMatchmakingTicket,
   claimOnlineAbandonment,
   claimOnlineTimeout,
+  cleanupOwnWaitingRooms,
   createOnlineRoom,
   createRematchRoom,
   declineOnlineDraw,
@@ -148,6 +150,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     refreshProfile,
     grantReward,
     isNetworkOnline,
+    navigateTicket,
   } = useApp();
 
   // Lobby vs Active Game
@@ -219,6 +222,26 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     moveCount: 0,
   });
 
+  const onlineMovePendingRef = useRef(false);
+  const matchActivatedAtRef = useRef<{ gameId: string | null; atMs: number }>({
+    gameId: null,
+    atMs: 0,
+  });
+  const lastOppSeenObservedRef = useRef<{
+    gameId: string | null;
+    oppSeenTs: number;
+    observedAtMs: number;
+  }>({
+    gameId: null,
+    oppSeenTs: 0,
+    observedAtMs: 0,
+  });
+  const waitingRoomCleanupRef = useRef<{ uid: string; gameId: string; roomCode: string } | null>(null);
+  waitingRoomCleanupRef.current =
+    onlineGame?.status === 'waiting' && profile && onlineGame.creatorUid === profile.uid
+      ? { uid: profile.uid, gameId: onlineGame.id, roomCode: onlineGame.roomCode }
+      : null;
+
   matchTicketIdRef.current = matchTicketId;
 
   const isOnlineSession = Boolean(onlineGame);
@@ -226,20 +249,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     ? onlineGame.initialSeconds === 0 || isUnlimitedTimeControl(onlineGame.timeControl)
     : isUnlimitedTimeControl(timeControl);
 
-  // Prime salted client fingerprint & cancel any live matchmaking ticket on unmount or tab close
+  // Prime salted client fingerprint & cancel any live matchmaking ticket / waiting room on unmount or tab close
   useEffect(() => {
     void getClientFingerprint();
-    const cancelIfSearching = () => {
+    const cancelOnLeave = () => {
       if (matchTicketIdRef.current) {
         void cancelMatchmakingTicket(matchTicketIdRef.current);
       }
+      if (waitingRoomCleanupRef.current) {
+        void cleanupOwnWaitingRooms(waitingRoomCleanupRef.current.uid);
+      }
     };
-    window.addEventListener('pagehide', cancelIfSearching);
+    window.addEventListener('pagehide', cancelOnLeave);
     return () => {
-      window.removeEventListener('pagehide', cancelIfSearching);
+      window.removeEventListener('pagehide', cancelOnLeave);
       matchPollUnsubRef.current?.();
       matchPollUnsubRef.current = null;
-      cancelIfSearching();
+      cancelOnLeave();
     };
   }, []);
 
@@ -412,6 +438,32 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         setOnlineGame(docData);
         if (docData) {
           setMode(docData.mode);
+          const nowLocal = Date.now();
+          if (docData.status === 'active') {
+            if (matchActivatedAtRef.current.gameId !== docData.id) {
+              matchActivatedAtRef.current = { gameId: docData.id, atMs: nowLocal };
+            }
+            const mySideNow = profile
+              ? docData.whiteUid === profile.uid
+                ? 'w'
+                : docData.blackUid === profile.uid
+                  ? 'b'
+                  : null
+              : null;
+            if (mySideNow) {
+              const oppSeenTs = timestampToMs(
+                mySideNow === 'w' ? docData.blackLastSeenAt : docData.whiteLastSeenAt,
+              );
+              const prevObs = lastOppSeenObservedRef.current;
+              if (prevObs.gameId !== docData.id || oppSeenTs !== prevObs.oppSeenTs) {
+                lastOppSeenObservedRef.current = {
+                  gameId: docData.id,
+                  oppSeenTs,
+                  observedAtMs: nowLocal,
+                };
+              }
+            }
+          }
           const nowServer = getEstimatedServerNowMs();
           const computed = computeServerClockRemaining({
             whiteTimeMs: docData.whiteTimeMs,
@@ -930,19 +982,28 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         });
       }
 
-      // 20-second disconnect detection ("Opponent left") -> awards win once (with move-0 start grace)
+      // 20-second disconnect detection ("Opponent left") -> awards win once (monotonic local guard + move-0 start grace)
       const oppLastSeenMs = timestampToMs(
         mySide === 'w' ? onlineGame.blackLastSeenAt : onlineGame.whiteLastSeenAt,
       );
-      const disconnect = getOpponentDisconnectState(
-        oppLastSeenMs,
-        nowServer,
-        DISCONNECT_TIMEOUT_MS,
-        {
-          moveCount: onlineGame.moveCount,
-          turnStartedAtMs: turnStartMs,
-        },
-      );
+      const localNow = Date.now();
+      const observedAt =
+        lastOppSeenObservedRef.current.gameId === onlineGame.id
+          ? lastOppSeenObservedRef.current.observedAtMs
+          : localNow;
+      const activatedAt =
+        matchActivatedAtRef.current.gameId === onlineGame.id
+          ? matchActivatedAtRef.current.atMs
+          : localNow;
+      const disconnect = evaluateDisconnectWithLocalObservation({
+        opponentLastSeenAtMs: oppLastSeenMs,
+        nowServerMs: nowServer,
+        moveCount: onlineGame.moveCount,
+        turnStartedAtMs: turnStartMs,
+        localObservedIdleMs: localNow - observedAt,
+        localMatchActiveElapsedMs: localNow - activatedAt,
+        thresholdMs: DISCONNECT_TIMEOUT_MS,
+      });
       if (
         disconnect.disconnected &&
         Date.now() >= abandonRetryAfterRef.current &&
@@ -1136,6 +1197,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     if (onlineGame) {
       if (!profile) return;
       if (onlineGame.status !== 'active') return;
+      if (onlineMovePendingRef.current) return;
       const myColor: PieceColor | null =
         onlineGame.whiteUid === profile.uid
           ? 'w'
@@ -1144,6 +1206,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             : null;
       if (!myColor || onlineGame.turn !== myColor) return;
 
+      onlineMovePendingRef.current = true;
       try {
         await submitOnlineMove(
           onlineGame.id,
@@ -1154,6 +1217,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         );
       } catch (err) {
         notify(err instanceof Error ? err.message : 'Move could not be saved.', 'error');
+      } finally {
+        onlineMovePendingRef.current = false;
       }
       return;
     }
@@ -1511,9 +1576,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const oppLastSeenMs = timestampToMs(
       myOnlineColor === 'w' ? onlineGame.blackLastSeenAt : onlineGame.whiteLastSeenAt,
     );
-    return getOpponentDisconnectState(oppLastSeenMs, clockNowMs, DISCONNECT_TIMEOUT_MS, {
+    const localNow = Date.now();
+    const observedAt =
+      lastOppSeenObservedRef.current.gameId === onlineGame.id
+        ? lastOppSeenObservedRef.current.observedAtMs
+        : localNow;
+    const activatedAt =
+      matchActivatedAtRef.current.gameId === onlineGame.id
+        ? matchActivatedAtRef.current.atMs
+        : localNow;
+    return evaluateDisconnectWithLocalObservation({
+      opponentLastSeenAtMs: oppLastSeenMs,
+      nowServerMs: clockNowMs,
       moveCount: onlineGame.moveCount,
       turnStartedAtMs: timestampToMs(onlineGame.turnStartedAt || onlineGame.updatedAt),
+      localObservedIdleMs: localNow - observedAt,
+      localMatchActiveElapsedMs: localNow - activatedAt,
+      thresholdMs: DISCONNECT_TIMEOUT_MS,
     });
   }, [onlineGame, myOnlineColor, clockNowMs]);
 
@@ -2326,6 +2405,17 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 hintMove={hintMove}
                 showHintArrow={prefs.showHintArrows}
                 isCheck={boardIsCheck}
+                reelContext={
+                  onlineGame?.rated
+                    ? 'online_rated'
+                    : mode === 'online' || mode === 'friend'
+                      ? 'online_casual'
+                      : mode === 'ai'
+                        ? 'computer'
+                        : 'local'
+                }
+                reelMode={prefs.reelMode}
+                reelSpeed={prefs.reelSpeed}
                 gameOverBanner={boardResultBanner}
                 onPlayAgain={() => {
                   if (!isOnlineSession) {
@@ -2819,6 +2909,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                               Claim timeout
                             </button>
                           )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigateTicket('/ticket/new', {
+                              prefillType: 'BUG_REPORT',
+                              prefillGameId: onlineGame.id,
+                            })
+                          }
+                          aria-label="Report game bug"
+                          title="Report game bug"
+                          className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF] hover:text-[#E8B400]"
+                        >
+                          <Bug size={15} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => setReportOpen(true)}

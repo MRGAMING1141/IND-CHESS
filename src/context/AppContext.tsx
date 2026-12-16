@@ -62,7 +62,12 @@ import {
   purchaseShopItem,
   SHOP_ITEMS,
 } from '../chess/shop';
-import { fetchActiveEvents, fetchNotifications, fetchSocialCounts } from '../lib/socialService';
+import {
+  cleanupStaleChallengeNotifications,
+  fetchActiveEvents,
+  fetchNotifications,
+  fetchSocialCounts,
+} from '../lib/socialService';
 import { fetchGameById } from '../lib/multiplayerService';
 import {
   formatReadableError,
@@ -79,11 +84,58 @@ import type {
   PageId,
   PieceAnimationStyle,
   PieceStyleId,
+  ReelModePreference,
+  ReelSpeedMode,
   SoundPackId,
   ThemeMode,
   UserPrivateSettings,
   UserPublicProfile,
 } from '../chess/types';
+import type { TicketType } from '../types/tickets';
+
+export interface TicketRouteState {
+  view: 'list' | 'new' | 'status' | 'detail';
+  ticketId?: string;
+  prefillType?: TicketType;
+  prefillGameId?: string;
+}
+
+function parseTicketRouteFromPath(pathname: string, search: string): {
+  isTicketPath: boolean;
+  route: TicketRouteState;
+} {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(search);
+  const typeParam = params.get('type') as TicketType | null;
+  const gameIdParam = params.get('gameId') || undefined;
+
+  if (clean === '/tickets') {
+    return { isTicketPath: true, route: { view: 'list' } };
+  }
+  if (clean === '/ticket' || clean === '/ticket/new') {
+    return {
+      isTicketPath: true,
+      route: {
+        view: 'new',
+        prefillType:
+          typeParam && ['BANNED_APPEAL', 'BUG_REPORT', 'COLLAB', 'DONATION'].includes(typeParam)
+            ? typeParam
+            : undefined,
+        prefillGameId: gameIdParam,
+      },
+    };
+  }
+  if (clean === '/ticket/status') {
+    return { isTicketPath: true, route: { view: 'status' } };
+  }
+  if (clean.startsWith('/ticket/')) {
+    const id = decodeURIComponent(clean.slice('/ticket/'.length));
+    if (id) {
+      return { isTicketPath: true, route: { view: 'detail', ticketId: id } };
+    }
+  }
+  return { isTicketPath: false, route: { view: 'list' } };
+}
 
 interface ToastMessage {
   id: number;
@@ -100,6 +152,11 @@ interface RewardGrant {
 interface AppContextValue {
   page: PageId;
   setPage: (p: PageId) => void;
+  ticketRoute: TicketRouteState;
+  navigateTicket: (
+    path: string,
+    opts?: { ticketId?: string; prefillType?: TicketType; prefillGameId?: string },
+  ) => void;
   activeOnlineGameId: string | null;
   setActiveOnlineGameId: (id: string | null) => void;
   analysisPgn: string;
@@ -155,12 +212,82 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [page, setPage] = useState<PageId>('Home');
+  const initialTicketUrl =
+    typeof window !== 'undefined'
+      ? parseTicketRouteFromPath(window.location.pathname, window.location.search)
+      : { isTicketPath: false, route: { view: 'list' as const } };
+
+  const initialIsAdminPath =
+    typeof window !== 'undefined' &&
+    window.location.pathname.replace(/\/+$/, '') === '/admin';
+
+  const [page, setPageState] = useState<PageId>(() =>
+    initialTicketUrl.isTicketPath ? 'Tickets' : initialIsAdminPath ? 'Admin' : 'Home',
+  );
+  const [ticketRoute, setTicketRoute] = useState<TicketRouteState>(initialTicketUrl.route);
   const [activeOnlineGameId, setActiveOnlineGameIdState] = useState<string | null>(null);
   const [analysisPgn, setAnalysisPgn] = useState(
     '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5 9. exd5 Nxd5 10. Qb3 Nce7 11. O-O O-O',
   );
   const [pendingFriendUsername, setPendingFriendUsername] = useState<string | null>(null);
+
+  const setPage = useCallback((nextPage: PageId) => {
+    setPageState(nextPage);
+    if (typeof window !== 'undefined') {
+      const currPath = window.location.pathname;
+      if (nextPage === 'Tickets') {
+        if (!currPath.startsWith('/ticket')) {
+          window.history.pushState({}, '', '/tickets');
+          setTicketRoute({ view: 'list' });
+        }
+      } else if (nextPage === 'Admin') {
+        if (currPath !== '/admin') {
+          window.history.pushState({}, '', '/admin');
+        }
+      } else if (currPath.startsWith('/ticket') || currPath === '/admin') {
+        window.history.pushState({}, '', '/');
+      }
+    }
+  }, []);
+
+  const navigateTicket = useCallback(
+    (
+      path: string,
+      opts?: { ticketId?: string; prefillType?: TicketType; prefillGameId?: string },
+    ) => {
+      let targetUrl = path;
+      if (opts?.prefillType || opts?.prefillGameId) {
+        const sp = new URLSearchParams();
+        if (opts.prefillType) sp.set('type', opts.prefillType);
+        if (opts.prefillGameId) sp.set('gameId', opts.prefillGameId);
+        targetUrl = `${path}?${sp.toString()}`;
+      }
+      if (typeof window !== 'undefined') {
+        window.history.pushState({}, '', targetUrl);
+      }
+      const parsed = parseTicketRouteFromPath(path, targetUrl.includes('?') ? targetUrl.split('?')[1] : '');
+      setTicketRoute({
+        ...parsed.route,
+        ...(opts?.ticketId ? { ticketId: opts.ticketId } : {}),
+        ...(opts?.prefillType ? { prefillType: opts.prefillType } : {}),
+        ...(opts?.prefillGameId ? { prefillGameId: opts.prefillGameId } : {}),
+      });
+      setPageState('Tickets');
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseTicketRouteFromPath(window.location.pathname, window.location.search);
+      if (parsed.isTicketPath) {
+        setTicketRoute(parsed.route);
+        setPageState('Tickets');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -256,7 +383,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         })
       : guestBaselineExp;
     const localWallet = loadPlayerWallet(uid, baseline);
-    const merged = mergeCloudAndLocalWallet(localWallet, privateSettings, baseline);
+    const effectiveCloudPrivate =
+      profile?.lastEconomyUpdate && (typeof profile.coins === 'number' || typeof profile.gems === 'number')
+        ? {
+            ...privateSettings,
+            walletCoins: typeof profile.coins === 'number' ? profile.coins : privateSettings?.walletCoins,
+            walletGems: typeof profile.gems === 'number' ? profile.gems : privateSettings?.walletGems,
+          }
+        : privateSettings;
+    const merged = mergeCloudAndLocalWallet(localWallet, effectiveCloudPrivate, baseline);
     walletRef.current = merged.wallet;
     setWallet(merged.wallet);
     savePlayerWallet(merged.wallet, uid);
@@ -289,7 +424,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ]);
       setIsAdmin(adminFlag);
       if (pub) {
-        const verifiedProfile = await ensureOfficialVerifiedBadge(user, pub);
+        const suspendUntilMs =
+          (pub.statusUntil as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+        const normalizedPub: UserPublicProfile =
+          pub.status === 'suspended' && suspendUntilMs > 0 && suspendUntilMs <= Date.now()
+            ? { ...pub, status: 'active', statusReason: null, statusUntil: null }
+            : pub;
+        const verifiedProfile = await ensureOfficialVerifiedBadge(user, normalizedPub);
         setProfile(verifiedProfile);
         setNeedsOnboarding(false);
         const onlineNow = typeof navigator !== 'undefined' ? navigator.onLine : true;
@@ -332,6 +473,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             priv.animationPack && VALID_ANIMATION_PACKS.has(priv.animationPack)
               ? priv.animationPack
               : curr.animationPack,
+          reelMode:
+            priv.reelMode === 'on' || priv.reelMode === 'off' || priv.reelMode === 'auto'
+              ? priv.reelMode
+              : curr.reelMode,
+          reelSpeed:
+            priv.reelSpeed === 'fast' || priv.reelSpeed === 'cinematic'
+              ? priv.reelSpeed
+              : curr.reelSpeed,
           soundEnabled: priv.soundEnabled,
           soundVolume:
             typeof priv.soundVolume === 'number' && Number.isFinite(priv.soundVolume)
@@ -354,7 +503,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             lessonsCompleted: loadCompletedLessons().length,
           });
           const localW = loadPlayerWallet(user.uid, baseline);
-          const merged = mergeCloudAndLocalWallet(localW, priv, baseline);
+          const effectiveCloudPriv =
+            pub.lastEconomyUpdate && (typeof pub.coins === 'number' || typeof pub.gems === 'number')
+              ? {
+                  ...priv,
+                  walletCoins: typeof pub.coins === 'number' ? pub.coins : priv.walletCoins,
+                  walletGems: typeof pub.gems === 'number' ? pub.gems : priv.walletGems,
+                }
+              : priv;
+          const merged = mergeCloudAndLocalWallet(localW, effectiveCloudPriv, baseline);
           walletRef.current = merged.wallet;
           setWallet(merged.wallet);
           savePlayerWallet(merged.wallet, user.uid);
@@ -381,7 +538,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [notify],
+    [notify, setPage],
   );
 
   useEffect(() => {
@@ -415,7 +572,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const items = await fetchNotifications(uid, 20);
-    setNotifications(items);
+    const deletedIds = await cleanupStaleChallengeNotifications(uid, items);
+    if (deletedIds.length > 0) {
+      const deletedSet = new Set(deletedIds);
+      setNotifications(items.filter((n) => !deletedSet.has(n.id)));
+    } else {
+      setNotifications(items);
+    }
   }, [uid]);
 
   const refreshSocialCounts = useCallback(async () => {
@@ -567,6 +730,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           pieceStyle: (patch.pieceStyle ?? prev.pieceStyle) as PieceStyleId,
           soundPack: (patch.soundPack ?? prev.soundPack) as SoundPackId,
           animationPack: (patch.animationPack ?? prev.animationPack) as AnimationPackId,
+          reelMode: (patch.reelMode ?? prev.reelMode) as ReelModePreference,
+          reelSpeed: (patch.reelSpeed ?? prev.reelSpeed) as ReelSpeedMode,
           soundEnabled: patch.soundEnabled ?? prev.soundEnabled,
           soundVolume:
             typeof patch.soundVolume === 'number' && Number.isFinite(patch.soundVolume)
@@ -819,6 +984,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         page,
         setPage,
+        ticketRoute,
+        navigateTicket,
         activeOnlineGameId,
         setActiveOnlineGameId,
         analysisPgn,

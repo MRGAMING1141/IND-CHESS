@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   BadgeCheck,
   ClipboardList,
+  Coins,
   Flag,
+  History,
+  LifeBuoy,
   Loader2,
   Megaphone,
   RefreshCw,
@@ -13,12 +16,12 @@ import {
   UserPlus,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   adminPublishAnnouncement,
   adminResolveReport,
-  adminSetUserStatus,
   adminSetUserVerified,
   adminUpdateActiveEvents,
   cancelFriendRequest,
@@ -29,9 +32,16 @@ import {
   sendFriendRequest,
   sendMatchInviteNotification,
 } from '../lib/socialService';
+import {
+  adminApplyModerationAction,
+  fetchAdminUsersByStatus,
+  fetchModerationLogsPage,
+} from '../lib/economyModerationService';
 import { createOnlineRoom } from '../lib/multiplayerService';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
+import { AdminEconomy } from './AdminEconomy';
+import { AdminTickets } from './AdminTickets';
 import { isPlayerOnline } from '../chess/hardening';
 import type {
   AdminLogDoc,
@@ -41,8 +51,9 @@ import type {
   ReportDoc,
   UserPublicProfile,
 } from '../chess/types';
+import type { ModerationActionType, ModerationLog } from '../types/tickets';
 
-type AdminTab = 'users' | 'events' | 'reports' | 'announcements' | 'logs';
+type AdminTab = 'users' | 'moderation' | 'economy' | 'tickets' | 'events' | 'reports' | 'announcements' | 'logs';
 
 export function AdminPage() {
   const {
@@ -79,12 +90,37 @@ export function AdminPage() {
   const [eventTitle, setEventTitle] = useState(activeEvents.eventTitle);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Moderation tab & modals state
+  const [modFilter, setModFilter] = useState<'all' | 'suspended' | 'banned'>('all');
+  const [modUsers, setModUsers] = useState<UserPublicProfile[]>([]);
+  const [loadingModUsers, setLoadingModUsers] = useState(false);
+  const [modModal, setModModal] = useState<{
+    user: UserPublicProfile;
+    action: ModerationActionType;
+  } | null>(null);
+  const [modReason, setModReason] = useState('');
+  const [modDays, setModDays] = useState('3');
+  const [modSubmitting, setModSubmitting] = useState(false);
+  const [historyModalUser, setHistoryModalUser] = useState<UserPublicProfile | null>(null);
+  const [historyLogs, setHistoryLogs] = useState<ModerationLog[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
   useEffect(() => {
     setDoubleCoins(activeEvents.doubleCoins);
     setDoubleExp(activeEvents.doubleExp);
     setDoubleGems(activeEvents.doubleGems);
     setEventTitle(activeEvents.eventTitle);
   }, [activeEvents]);
+
+  const loadModerationUsers = useCallback(async (filterVal: 'all' | 'suspended' | 'banned') => {
+    setLoadingModUsers(true);
+    try {
+      const res = await fetchAdminUsersByStatus({ statusFilter: filterVal, pageSize: 20 });
+      setModUsers(res.users);
+    } finally {
+      setLoadingModUsers(false);
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -105,18 +141,25 @@ export function AdminPage() {
       if (profile) {
         void refreshSocialCounts();
       }
+      await loadModerationUsers(modFilter);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to load admin records.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [notify, profile, refreshSocialCounts]);
+  }, [notify, profile, refreshSocialCounts, loadModerationUsers, modFilter]);
 
   useEffect(() => {
     if (isAdmin) {
       void loadData();
     }
   }, [isAdmin, loadData]);
+
+  useEffect(() => {
+    if (isAdmin && tab === 'moderation') {
+      void loadModerationUsers(modFilter);
+    }
+  }, [isAdmin, tab, modFilter, loadModerationUsers]);
 
   if (!isAdmin || !firebaseUser) {
     return (
@@ -134,17 +177,56 @@ export function AdminPage() {
 
   const openReports = reports.filter((r) => r.status === 'open' || r.status === 'reviewing').length;
 
-  async function handleStatusChange(targetUid: string, status: 'active' | 'suspended' | 'banned') {
-    if (!firebaseUser) return;
-    setBusyId(targetUid);
+  function openModerationAction(user: UserPublicProfile, action: ModerationActionType) {
+    setModModal({ user, action });
+    setModReason(
+      action === 'unban'
+        ? 'Appeal approved — account unbanned'
+        : action === 'unsuspend'
+          ? 'Suspension lifted early by moderator'
+          : action === 'extend_suspend'
+            ? 'Extended review period'
+            : action === 'suspend'
+              ? 'Fair-play / behavior suspension'
+              : 'Account banned for policy violation',
+    );
+    setModDays('3');
+  }
+
+  async function handleConfirmModeration(e: React.FormEvent) {
+    e.preventDefault();
+    if (!firebaseUser || !modModal) return;
+    setModSubmitting(true);
     try {
-      await adminSetUserStatus(firebaseUser.uid, targetUid, status);
-      notify(`Updated player status to ${status}.`, 'success');
+      const res = await adminApplyModerationAction({
+        adminUid: firebaseUser.uid,
+        adminName: profile?.username || firebaseUser.email || 'Admin',
+        targetUid: modModal.user.uid,
+        action: modModal.action,
+        reason: modReason,
+        suspendDays: Number(modDays) || 3,
+      });
+      notify(
+        `Updated @${modModal.user.username} to ${res.newStatus}.`,
+        'success',
+      );
+      setModModal(null);
       await loadData();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to update status.', 'error');
+      notify(err instanceof Error ? err.message : 'Moderation action failed.', 'error');
     } finally {
-      setBusyId(null);
+      setModSubmitting(false);
+    }
+  }
+
+  async function openHistoryModal(user: UserPublicProfile) {
+    setHistoryModalUser(user);
+    setLoadingHistory(true);
+    try {
+      const page = await fetchModerationLogsPage({ targetUid: user.uid, pageSize: 20 });
+      setHistoryLogs(page.logs);
+    } finally {
+      setLoadingHistory(false);
     }
   }
 
@@ -330,6 +412,9 @@ export function AdminPage() {
       <div className="flex flex-wrap gap-2 border-b border-[#E5E5E2] dark:border-[#242424] pb-3">
         {[
           { id: 'users' as AdminTab, label: 'Players', icon: Users },
+          { id: 'moderation' as AdminTab, label: 'Moderation', icon: ShieldAlert },
+          { id: 'economy' as AdminTab, label: 'Economy', icon: Coins },
+          { id: 'tickets' as AdminTab, label: 'Tickets', icon: LifeBuoy },
           { id: 'events' as AdminTab, label: '2x Events', icon: Sparkles },
           { id: 'reports' as AdminTab, label: `Reports (${openReports})`, icon: Flag },
           { id: 'announcements' as AdminTab, label: 'Announcements', icon: Megaphone },
@@ -353,6 +438,130 @@ export function AdminPage() {
           );
         })}
       </div>
+
+      {/* Moderation Queue */}
+      {tab === 'moderation' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'suspended', 'banned'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setModFilter(f)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize border ${
+                    modFilter === f
+                      ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
+                      : 'border-[#D8D8D4] dark:border-[#2C2C2C]'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            {loadingModUsers && (
+              <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Refreshing...</span>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+            {modUsers.length === 0 ? (
+              <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">
+                No players match this moderation filter.
+              </p>
+            ) : (
+              modUsers.map((u) => {
+                const isSelf = u.uid === firebaseUser.uid;
+                const untilMs =
+                  (u.statusUntil as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+                return (
+                  <div
+                    key={u.uid}
+                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2 flex-wrap">
+                        <span>@{u.username}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono-num uppercase font-bold ${
+                            u.status === 'banned'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : u.status === 'suspended'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {u.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                        Reason: {u.statusReason || 'None'}
+                        {u.status === 'suspended' && untilMs > 0
+                          ? ` · Until ${new Date(untilMs).toLocaleString()}`
+                          : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isSelf || u.status !== 'banned'}
+                        onClick={() => openModerationAction(u, 'unban')}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-35"
+                      >
+                        Unban
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSelf || u.status !== 'suspended'}
+                        onClick={() => openModerationAction(u, 'unsuspend')}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-35"
+                      >
+                        Unsuspend
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSelf || u.status !== 'suspended'}
+                        onClick={() => openModerationAction(u, 'extend_suspend')}
+                        className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold disabled:opacity-35"
+                      >
+                        Extend Suspend
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSelf || u.status === 'banned'}
+                        onClick={() => openModerationAction(u, 'suspend')}
+                        className="px-2.5 py-1.5 rounded-lg border border-amber-500/60 text-amber-700 dark:text-amber-400 text-xs font-semibold disabled:opacity-35"
+                      >
+                        Suspend
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSelf || u.status === 'banned'}
+                        onClick={() => openModerationAction(u, 'ban')}
+                        className="px-2.5 py-1.5 rounded-lg border border-rose-500/60 text-rose-600 dark:text-rose-400 text-xs font-semibold disabled:opacity-35"
+                      >
+                        Ban
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void openHistoryModal(u)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                      >
+                        <History size={12} /> View History
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'economy' && <AdminEconomy users={users} onUsersRefresh={loadData} />}
+
+      {tab === 'tickets' && <AdminTickets />}
 
       {/* Live 2x Events Manager */}
       {tab === 'events' && (
@@ -524,21 +733,32 @@ export function AdminPage() {
                       {u.verified ? 'Verified' : 'Verify tick'}
                     </button>
 
-                    {(['active', 'suspended', 'banned'] as const).map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        disabled={busyId === u.uid || u.status === status || isSelf}
-                        onClick={() => void handleStatusChange(u.uid, status)}
-                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold capitalize disabled:opacity-40 ${
-                          status === 'banned'
-                            ? 'border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400'
-                            : 'border-[#D8D8D4] dark:border-[#2C303C]'
-                        }`}
-                      >
-                        {status}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      disabled={isSelf || u.status === 'banned'}
+                      onClick={() => openModerationAction(u, 'suspend')}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold disabled:opacity-40"
+                    >
+                      Suspend
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSelf || u.status === 'banned'}
+                      onClick={() => openModerationAction(u, 'ban')}
+                      className="px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs font-semibold disabled:opacity-40"
+                    >
+                      Ban
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSelf || u.status === 'active'}
+                      onClick={() =>
+                        openModerationAction(u, u.status === 'banned' ? 'unban' : 'unsuspend')
+                      }
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold disabled:opacity-40"
+                    >
+                      {u.status === 'banned' ? 'Unban' : 'Unsuspend'}
+                    </button>
                   </div>
                 </div>
               );
@@ -714,6 +934,126 @@ export function AdminPage() {
           }}
           onChallenge={handleChallenge}
         />
+      )}
+
+      {/* Moderation Reason & Duration Modal */}
+      {modModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm moderation action"
+        >
+          <form
+            onSubmit={handleConfirmModeration}
+            className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold capitalize">
+                {modModal.action.replace('_', ' ')} — @{modModal.user.username}
+              </h3>
+              <button type="button" onClick={() => setModModal(null)} aria-label="Close modal">
+                <X size={16} />
+              </button>
+            </div>
+            {(modModal.action === 'suspend' || modModal.action === 'extend_suspend') && (
+              <div>
+                <label htmlFor="mod-days" className="block text-xs font-semibold mb-1">
+                  {modModal.action === 'extend_suspend'
+                    ? 'Additional Days (max 30 days total from today)'
+                    : 'Duration (1-30 days)'}
+                </label>
+                <input
+                  id="mod-days"
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={modDays}
+                  onChange={(e) => setModDays(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                />
+              </div>
+            )}
+            <div>
+              <label htmlFor="mod-reason" className="block text-xs font-semibold mb-1">
+                Audit Reason (Required)
+              </label>
+              <textarea
+                id="mod-reason"
+                rows={3}
+                required
+                minLength={3}
+                maxLength={240}
+                value={modReason}
+                onChange={(e) => setModReason(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm resize-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setModModal(null)}
+                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={modSubmitting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+              >
+                {modSubmitting && <Loader2 size={13} className="animate-spin" />}
+                Confirm
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Moderation History Modal */}
+      {historyModalUser && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Moderation history"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">
+                Moderation History — @{historyModalUser.username}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setHistoryModalUser(null)}
+                aria-label="Close history modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {loadingHistory ? (
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Loading history...</p>
+            ) : historyLogs.length === 0 ? (
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                No immutable moderation log entries for this user yet.
+              </p>
+            ) : (
+              <div className="max-h-72 overflow-y-auto divide-y divide-[#ECECE8] dark:divide-[#242424] border border-[#ECECE8] dark:border-[#242424] rounded-lg">
+                {historyLogs.map((l) => (
+                  <div key={l.id} className="p-3 text-xs space-y-0.5">
+                    <div className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400] uppercase">
+                      {l.action} ({l.previousStatus} → {l.newStatus})
+                    </div>
+                    <div>{l.reason}</div>
+                    <div className="text-[11px] text-[#8E93A0]">
+                      By {l.adminName || l.adminId}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

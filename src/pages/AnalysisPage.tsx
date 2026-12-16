@@ -14,6 +14,7 @@ import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
 import { EvalBar } from '../components/EvalBar';
 import { engineClient } from '../chess/engineClient';
+import { classifyReelMoveEvent } from '../chess/reelLogic';
 import { validatePgnInput } from '../chess/validation';
 import type { AnalyzedMove, MoveClassification } from '../chess/types';
 
@@ -148,29 +149,56 @@ export function AnalysisPage() {
           <div className="flex items-stretch gap-2.5">
             <EvalBar evalCpWhite={currentAnalysis ? currentAnalysis.evalAfterCp : 0} />
             <div className="flex-1 min-w-0">
-              <ChessBoard
-                fen={currentPos.fen}
-                boardTheme={prefs.boardTheme}
-                pieceStyle={prefs.pieceStyle}
-                animationStyle={prefs.pieceAnimation}
-                animationPack={prefs.animationPack}
-                showCoordinates={prefs.showCoordinates}
-                interactive={false}
-                lastMove={
-                  currentPos.from && currentPos.to
-                    ? { from: currentPos.from, to: currentPos.to }
-                    : null
-                }
-                hintMove={
-                  currentAnalysis && currentAnalysis.classification !== 'best'
-                    ? {
-                        from: currentAnalysis.bestMoveUci.slice(0, 2),
-                        to: currentAnalysis.bestMoveUci.slice(2, 4),
-                      }
-                    : null
-                }
-                onMove={() => {}}
-              />
+              {(() => {
+                const meme = currentAnalysis
+                  ? classifyReelMoveEvent({
+                      san: currentAnalysis.san,
+                      classification: currentAnalysis.classification,
+                      isCheck: currentAnalysis.san.includes('+'),
+                      isCheckmate: currentAnalysis.san.includes('#'),
+                    })
+                  : null;
+                return (
+                  <ChessBoard
+                    fen={currentPos.fen}
+                    boardTheme={prefs.boardTheme}
+                    pieceStyle={prefs.pieceStyle}
+                    animationStyle={prefs.pieceAnimation}
+                    animationPack={prefs.animationPack}
+                    reelContext="analysis"
+                    reelMode={prefs.reelMode}
+                    reelSpeed={prefs.reelSpeed}
+                    reelMoveBadge={
+                      currentAnalysis && currentPos.to && meme?.badge
+                        ? {
+                            square: currentPos.to,
+                            badge: meme.badge,
+                            key: `ana-${safePly}-${meme.badge}`,
+                          }
+                        : null
+                    }
+                    reelTextPop={
+                      meme?.text ? { text: meme.text, key: `ana-txt-${safePly}` } : null
+                    }
+                    showCoordinates={prefs.showCoordinates}
+                    interactive={false}
+                    lastMove={
+                      currentPos.from && currentPos.to
+                        ? { from: currentPos.from, to: currentPos.to }
+                        : null
+                    }
+                    hintMove={
+                      currentAnalysis && currentAnalysis.classification !== 'best'
+                        ? {
+                            from: currentAnalysis.bestMoveUci.slice(0, 2),
+                            to: currentAnalysis.bestMoveUci.slice(2, 4),
+                          }
+                        : null
+                    }
+                    onMove={() => {}}
+                  />
+                );
+              })()}
             </div>
           </div>
 

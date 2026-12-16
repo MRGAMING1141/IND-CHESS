@@ -60,6 +60,12 @@ export function PuzzlesPage() {
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintMove, setHintMove] = useState<{ from: string; to: string } | null>(null);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
+  const [reelMoveBadge, setReelMoveBadge] = useState<{
+    square: string;
+    badge: '!!' | '??';
+    key: string;
+  } | null>(null);
+  const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
   const replyTimerRef = useRef<number | null>(null);
 
   const categories = ['All', 'Mate in 1', 'Back Rank', 'Fork', 'Pin', 'Skewer', 'Discovered Attack', 'Mate in 2', 'Endgame'];
@@ -91,6 +97,8 @@ export function PuzzlesPage() {
     setHintsUsed(0);
     setHintMove(null);
     setLastMove(null);
+    setReelMoveBadge(null);
+    setReelTextPop(null);
   }
 
   useEffect(() => {
@@ -107,6 +115,8 @@ export function PuzzlesPage() {
     setHintsUsed(0);
     setHintMove(null);
     setLastMove(null);
+    setReelMoveBadge(null);
+    setReelTextPop(null);
   }, [activePuzzle]);
 
   function recordResult(solved: boolean) {
@@ -201,6 +211,8 @@ export function PuzzlesPage() {
 
     if (playedUci !== expectedUci) {
       setStatus('wrong');
+      setReelMoveBadge({ square: to, badge: '??', key: `wrong-${Date.now()}` });
+      setReelTextPop({ text: '*oops ??*', key: Date.now() });
       chessSound.playCapture();
       recordResult(false);
       notify('Not the strongest continuation. Try again or use a hint.', 'error');
@@ -215,11 +227,17 @@ export function PuzzlesPage() {
     setHintMove(null);
     setStatus('solving');
 
+    const isSacText = mv.piece === 'n' && Boolean(mv.captured) && mv.captured !== 'p';
     const nextStep = stepIndex + 1;
     if (nextStep >= activePuzzle.solution.length) {
       setChess(next);
       setStepIndex(nextStep);
       setStatus('solved');
+      setReelMoveBadge({ square: to, badge: '!!', key: `solve-${Date.now()}` });
+      setReelTextPop({
+        text: next.isCheckmate() ? '*CHECKMATE #*' : isSacText ? '*knight sac*' : '*BRILLIANT !!*',
+        key: Date.now(),
+      });
       chessSound.playCheckmate(true);
       recordResult(true);
       if (activePuzzle.id !== dailyPuzzle.id || dailyPuzzleStatus.completedToday) {
@@ -230,6 +248,11 @@ export function PuzzlesPage() {
 
     setChess(next);
     setStepIndex(nextStep);
+    setReelMoveBadge({ square: to, badge: '!!', key: `good-${Date.now()}` });
+    setReelTextPop({
+      text: isSacText ? '*knight sac*' : mv.captured === 'q' ? '*free queen*' : '*clean !!*',
+      key: Date.now(),
+    });
     if (mv.captured) chessSound.playCapture();
     else chessSound.playMove();
 
@@ -397,6 +420,12 @@ export function PuzzlesPage() {
             pieceStyle={prefs.pieceStyle}
             animationStyle={prefs.pieceAnimation}
             animationPack={prefs.animationPack}
+            reelContext="puzzles"
+            reelMode={prefs.reelMode}
+            reelSpeed={prefs.reelSpeed}
+            reelMoveBadge={reelMoveBadge}
+            reelTextPop={reelTextPop}
+            expectedMoveUci={activePuzzle.solution[stepIndex] ?? null}
             showCoordinates={prefs.showCoordinates}
             interactive={status !== 'solved'}
             allowedColor={chess.turn()}

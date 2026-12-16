@@ -30,6 +30,8 @@ import {
   computeServerClockRemaining,
   DISCONNECT_TIMEOUT_MS,
   DRAW_OFFER_CLOCK_BUFFER_MS,
+  filterFreshLivePublicGames,
+  filterOpenPublicWaitingRooms,
   getOpponentDisconnectState,
   MATCHMAKING_TICKET_STALE_MS,
   PUBLIC_ROOM_STALE_MS,
@@ -106,10 +108,43 @@ export interface CreateRoomOptions {
   visibility: 'public' | 'private';
 }
 
+/** Marks any stale/leftover waiting rooms owned by this host as aborted so ghost rooms disappear */
+export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
+  if (!uid) return;
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'games'),
+        where('creatorUid', '==', uid),
+        where('status', '==', 'waiting'),
+        limit(10),
+      ),
+    );
+    if (snap.empty) return;
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    snap.docs.forEach((d) => {
+      const data = d.data() as ChessGameDoc;
+      batch.update(d.ref, {
+        status: 'aborted',
+        resultReason: 'aborted',
+        updatedAt: now,
+      });
+      if (data.roomCode) {
+        batch.update(doc(db, 'roomCodes', data.roomCode), { status: 'closed' });
+      }
+    });
+    await batch.commit();
+  } catch {
+    // Non-fatal cleanup
+  }
+}
+
 export async function createOnlineRoom(
   profile: UserPublicProfile,
   options: CreateRoomOptions,
 ): Promise<{ gameId: string; roomCode: string }> {
+  await cleanupOwnWaitingRooms(profile.uid);
   const gameId = makeId('game');
   const roomCode = generateRoomCode();
   const tc = parseTimeControl(options.timeControl);
@@ -253,6 +288,10 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
       if (data.status !== 'waiting') {
         throw new Error('This match is already full or has ended.');
       }
+      const roomFreshMs = timestampToMs(data.updatedAt || data.createdAt);
+      if (roomFreshMs > 0 && getEstimatedServerNowMs() - roomFreshMs > PUBLIC_ROOM_STALE_MS) {
+        throw new Error('This public room has expired.');
+      }
       matchedRoomCode = data.roomCode || '';
 
       const oppUid = data.whiteUid || data.blackUid;
@@ -323,6 +362,7 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
     if (
       error instanceof Error &&
       (error.message.includes('already') ||
+        error.message.includes('expired') ||
         error.message.includes('does not exist') ||
         error.message.includes('Rated match blocked') ||
         error.message.includes('own account'))
@@ -1303,7 +1343,8 @@ export async function fetchLivePublicGames(): Promise<ChessGameDoc[]> {
         ),
       ),
     );
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }));
+    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }));
+    return filterFreshLivePublicGames(items, { nowMs: getEstimatedServerNowMs() });
   } catch {
     return [];
   }
@@ -1329,15 +1370,11 @@ export async function fetchOpenWaitingRooms(excludeUid?: string): Promise<ChessG
         ),
       ),
     );
-    const nowServer = getEstimatedServerNowMs();
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
-      .filter((g) => {
-        if (excludeUid && g.creatorUid === excludeUid) return false;
-        const freshMs = timestampToMs(g.updatedAt || g.createdAt);
-        return freshMs > 0 && nowServer - freshMs <= PUBLIC_ROOM_STALE_MS;
-      })
-      .sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+    const rooms = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }));
+    return filterOpenPublicWaitingRooms(rooms, {
+      excludeUid,
+      nowMs: getEstimatedServerNowMs(),
+    });
   } catch {
     return [];
   }

@@ -22,6 +22,8 @@ import {
   BOARD_THEMES,
   type BoardThemeId,
   type PieceAnimationStyle,
+  type ReelModePreference,
+  type ReelSpeedMode,
 } from '../chess/types';
 
 const ANIMATION_STYLES: {
@@ -153,7 +155,11 @@ export function SettingsPage() {
             {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
               const t = BOARD_THEMES[id];
               const active = prefs.boardTheme === id;
-              const owned = ownedShopItems.includes(`board:${id}`) || id === 'forest' || id === 'walnut';
+              const owned =
+                ownedShopItems.includes(`board:${id}`) ||
+                id === 'forest' ||
+                id === 'walnut' ||
+                id === 'reel_pink';
               if (!owned && !active) return null;
               return (
                 <button
@@ -294,11 +300,77 @@ export function SettingsPage() {
           })}
         </div>
 
+        <div className="pt-3 border-t border-[#ECECE8] dark:border-[#242424] grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
+              Reel Mode (Viral Chess FX)
+            </div>
+            <p className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
+              Auto = ON for Puzzles, Lessons &amp; Analysis; OFF for Online Rated &amp; Computer.
+            </p>
+            <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] p-1 bg-[#F5F5F3] dark:bg-[#101010]">
+              {(['auto', 'on', 'off'] as ReelModePreference[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`reel-mode-${mode}`}
+                  onClick={() => {
+                    chessSound.playUiClick();
+                    updatePreferences({ reelMode: mode });
+                    setDemoPreset('checkmate');
+                    setDemoSeq((s) => s + 1);
+                  }}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold uppercase transition-colors ${
+                    (prefs.reelMode ?? 'auto') === mode
+                      ? 'bg-[#E8B400] text-[#0F0F0F]'
+                      : 'text-[#52555E] dark:text-[#9CA3AF]'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
+              Reel Animation Speed
+            </div>
+            <p className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
+              Fast keeps moves snappy under 200ms; Cinematic emphasizes tactical pops.
+            </p>
+            <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] p-1 bg-[#F5F5F3] dark:bg-[#101010]">
+              {(['fast', 'cinematic'] as ReelSpeedMode[]).map((spd) => (
+                <button
+                  key={spd}
+                  type="button"
+                  data-testid={`reel-speed-${spd}`}
+                  onClick={() => {
+                    chessSound.playUiClick();
+                    updatePreferences({ reelSpeed: spd });
+                    setDemoPreset('capture');
+                    setDemoSeq((s) => s + 1);
+                  }}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold capitalize transition-colors ${
+                    (prefs.reelSpeed ?? 'fast') === spd
+                      ? 'bg-[#E8B400] text-[#0F0F0F]'
+                      : 'text-[#52555E] dark:text-[#9CA3AF]'
+                  }`}
+                >
+                  {spd}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <AnimationPreviewBoard
           boardTheme={prefs.boardTheme}
           pieceStyle={prefs.pieceStyle}
           animationStyle={prefs.pieceAnimation}
           animationPack={prefs.animationPack}
+          reelMode={prefs.reelMode}
+          reelSpeed={prefs.reelSpeed}
           autoTriggerPreset={demoPreset}
           autoTriggerSeq={demoSeq}
         />

@@ -6,6 +6,8 @@ import type {
   LocalGameRecord,
   PieceAnimationStyle,
   PieceStyleId,
+  ReelModePreference,
+  ReelSpeedMode,
   SoundPackId,
   ThemeMode,
 } from '../chess/types';
@@ -53,6 +55,8 @@ export interface LocalPreferences {
   soundEnabled: boolean;
   soundVolume: number;
   pieceAnimation: PieceAnimationStyle;
+  reelMode: ReelModePreference;
+  reelSpeed: ReelSpeedMode;
   showCoordinates: boolean;
   showHintArrows: boolean;
 }
@@ -83,6 +87,7 @@ export const VALID_BOARDS = new Set<BoardThemeId>([
   'sandstone',
   'royal_crimson',
   'midnight_indigo',
+  'reel_pink',
 ]);
 export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
   'classic',
@@ -112,6 +117,8 @@ export const DEFAULT_PREFS: LocalPreferences = {
   soundEnabled: true,
   soundVolume: 0.8,
   pieceAnimation: 'slide',
+  reelMode: 'auto',
+  reelSpeed: 'fast',
   showCoordinates: true,
   showHintArrows: true,
 };
@@ -157,6 +164,11 @@ export function loadLocalPrefs(): LocalPreferences {
         parsed.pieceAnimation && VALID_ANIMATIONS.has(parsed.pieceAnimation)
           ? parsed.pieceAnimation
           : 'slide',
+      reelMode:
+        parsed.reelMode === 'on' || parsed.reelMode === 'off' || parsed.reelMode === 'auto'
+          ? parsed.reelMode
+          : 'auto',
+      reelSpeed: parsed.reelSpeed === 'cinematic' ? 'cinematic' : 'fast',
       showCoordinates: typeof parsed.showCoordinates === 'boolean' ? parsed.showCoordinates : true,
       showHintArrows: typeof parsed.showHintArrows === 'boolean' ? parsed.showHintArrows : true,
     };

@@ -199,6 +199,9 @@ export async function completeUserOnboarding(user: User, payload: OnboardingPayl
     showFriendsPublicly: true,
     allowChallenges: true,
     status: 'active' as const,
+    role: 'user' as const,
+    coins: 250,
+    gems: 35,
     isOnline: true,
     verified: isOfficialVerified,
     lastSeenAt: now,
@@ -338,6 +341,8 @@ export async function updateUserPrivateSettings(
       | 'pieceStyle'
       | 'soundPack'
       | 'animationPack'
+      | 'reelMode'
+      | 'reelSpeed'
       | 'soundEnabled'
       | 'soundVolume'
       | 'pieceAnimation'

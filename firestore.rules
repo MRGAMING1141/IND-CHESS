@@ -56,6 +56,12 @@ service cloud.firestore {
         (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function isRoleAdmin() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
     // --- Validation Blueprints ---
     function isValidUserPublic(data, userId) {
       return data.keys().hasAll([
@@ -69,7 +75,10 @@ service cloud.firestore {
         'country', 'bio', 'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
         'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
         'dailyPuzzleStreak', 'bestDailyPuzzleStreak', 'lastDailyPuzzleDate',
-        'showFriendsPublicly', 'allowChallenges', 'status', 'isOnline', 'verified',
+        'showFriendsPublicly', 'allowChallenges', 'status',
+        'statusReason', 'statusUntil', 'bannedAt', 'bannedBy', 'role',
+        'coins', 'gems', 'lastEconomyUpdate', 'ticketBanUntil',
+        'isOnline', 'verified',
         'lastRatedGameId', 'lastRatedAt',
         'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
       ])
@@ -102,6 +111,15 @@ service cloud.firestore {
       && data.showFriendsPublicly is bool
       && data.allowChallenges is bool
       && data.status in ['active', 'suspended', 'banned']
+      && (!('statusReason' in data) || data.statusReason == null || (data.statusReason is string && data.statusReason.size() <= 240))
+      && (!('statusUntil' in data) || data.statusUntil == null || data.statusUntil is timestamp)
+      && (!('bannedAt' in data) || data.bannedAt == null || data.bannedAt is timestamp)
+      && (!('bannedBy' in data) || data.bannedBy == null || (data.bannedBy is string && data.bannedBy.size() <= 128))
+      && (!('role' in data) || data.role in ['user', 'admin'])
+      && (!('coins' in data) || (data.coins is number && data.coins >= 0 && data.coins <= 10000000))
+      && (!('gems' in data) || (data.gems is number && data.gems >= 0 && data.gems <= 1000000))
+      && (!('lastEconomyUpdate' in data) || data.lastEconomyUpdate is timestamp)
+      && (!('ticketBanUntil' in data) || data.ticketBanUntil == null || data.ticketBanUntil is timestamp)
       && data.isOnline is bool
       && (!('verified' in data) || data.verified is bool)
       && (!('lastRatedGameId' in data) || (data.lastRatedGameId is string && data.lastRatedGameId.size() <= 128))
@@ -118,7 +136,7 @@ service cloud.firestore {
         'soundEnabled', 'showCoordinates', 'blockedUids', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
         'uid', 'email', 'termsAccepted', 'theme', 'boardTheme',
-        'pieceStyle', 'soundPack', 'animationPack',
+        'pieceStyle', 'soundPack', 'animationPack', 'reelMode', 'reelSpeed',
         'soundEnabled', 'soundVolume', 'pieceAnimation', 'showCoordinates', 'showHintArrows',
         'lastDailyClaimDate', 'walletCoins', 'walletGems', 'walletExp', 'ownedShopItems',
         'blockedUids', 'createdAt', 'updatedAt'
@@ -128,10 +146,12 @@ service cloud.firestore {
       && data.email is string && data.email.size() <= 160
       && data.termsAccepted is bool
       && data.theme in ['dark', 'light']
-      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone', 'royal_crimson', 'midnight_indigo']
+      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone', 'royal_crimson', 'midnight_indigo', 'reel_pink']
       && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal', 'jade_emperor'])
       && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass', 'crystal_chime'])
       && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel', 'emerald_surge'])
+      && (!('reelMode' in data) || data.reelMode in ['auto', 'on', 'off'])
+      && (!('reelSpeed' in data) || data.reelSpeed in ['fast', 'cinematic'])
       && data.soundEnabled is bool
       && (!('soundVolume' in data) || (data.soundVolume is number && data.soundVolume >= 0 && data.soundVolume <= 1))
       && (!('pieceAnimation' in data) || data.pieceAnimation in ['slide', 'jump', 'off'])
@@ -377,6 +397,106 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidEconomyLog(data) {
+      return data.keys().hasAll([
+        'adminId', 'adminName', 'targetUid', 'type', 'action',
+        'amount', 'reason', 'oldBalance', 'newBalance', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'adminId', 'adminName', 'targetUid', 'targetUsername', 'type', 'action',
+        'amount', 'reason', 'oldBalance', 'newBalance', 'createdAt'
+      ])
+      && isValidId(data.adminId)
+      && isValidId(data.targetUid)
+      && data.adminId != data.targetUid
+      && data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 60
+      && (!('targetUsername' in data) || (data.targetUsername is string && data.targetUsername.size() <= 40))
+      && data.type in ['coins', 'gems']
+      && data.action in ['add', 'remove']
+      && data.amount is int && data.amount >= 1 && data.amount <= 100000
+      && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 200
+      && data.oldBalance is number && data.oldBalance >= 0
+      && data.newBalance is number && data.newBalance >= 0
+      && data.createdAt is timestamp;
+    }
+
+    function isValidModerationLog(data) {
+      return data.keys().hasAll([
+        'adminId', 'adminName', 'targetUid', 'action', 'reason',
+        'previousStatus', 'newStatus', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'adminId', 'adminName', 'targetUid', 'targetUsername', 'action', 'reason',
+        'previousStatus', 'newStatus', 'statusUntil', 'createdAt'
+      ])
+      && isValidId(data.adminId)
+      && isValidId(data.targetUid)
+      && data.adminId != data.targetUid
+      && data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 60
+      && (!('targetUsername' in data) || (data.targetUsername is string && data.targetUsername.size() <= 40))
+      && data.action in ['ban', 'unban', 'suspend', 'unsuspend', 'extend_suspend']
+      && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 240
+      && data.previousStatus in ['active', 'suspended', 'banned']
+      && data.newStatus in ['active', 'suspended', 'banned']
+      && (!('statusUntil' in data) || data.statusUntil == null || data.statusUntil is timestamp)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAppealLock(data) {
+      return data.keys().hasAll(['actorKey', 'ticketId', 'lastAppealAt', 'createdAt'])
+      && data.keys().hasOnly(['actorKey', 'ticketId', 'lastAppealAt', 'createdAt'])
+      && data.actorKey is string && data.actorKey.size() >= 1 && data.actorKey.size() <= 160
+      && isValidId(data.ticketId)
+      && data.lastAppealAt is timestamp
+      && data.createdAt is timestamp;
+    }
+
+    function isValidTicketMetadata(meta) {
+      return meta is map
+      && meta.keys().hasOnly(['deviceInfo', 'screenshotUrl', 'channelLink', 'followers', 'paymentMethod', 'transactionId', 'amount'])
+      && (!('deviceInfo' in meta) || (meta.deviceInfo is string && meta.deviceInfo.size() <= 120))
+      && (!('screenshotUrl' in meta) || (meta.screenshotUrl is string && meta.screenshotUrl.size() <= 260000))
+      && (!('channelLink' in meta) || (meta.channelLink is string && meta.channelLink.size() <= 200))
+      && (!('followers' in meta) || (meta.followers is number && meta.followers >= 0 && meta.followers <= 1000000000))
+      && (!('paymentMethod' in meta) || meta.paymentMethod in ['UPI', 'Card', 'Other'])
+      && (!('transactionId' in meta) || (meta.transactionId is string && meta.transactionId.size() <= 100))
+      && (!('amount' in meta) || (meta.amount is string && meta.amount.size() <= 32));
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+        'username', 'email', 'type', 'title', 'description',
+        'status', 'priority', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'username', 'email', 'emailHash', 'type', 'title', 'description',
+        'gameId', 'metadata', 'status', 'priority', 'createdAt', 'updatedAt',
+        'adminReply', 'resolvedBy'
+      ])
+      && (!('userId' in data) || data.userId == null || (data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128))
+      && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+      && (!('emailHash' in data) || (data.emailHash is string && data.emailHash.size() <= 64))
+      && data.type in ['BANNED_APPEAL', 'BUG_REPORT', 'COLLAB', 'DONATION']
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.description is string && data.description.size() >= 10 && data.description.size() <= 3000
+      && (!('gameId' in data) || (data.gameId is string && data.gameId.size() <= 64))
+      && (!('metadata' in data) || isValidTicketMetadata(data.metadata))
+      && data.status in ['open', 'in_review', 'resolved', 'rejected']
+      && data.priority in ['high', 'normal']
+      && (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 400))
+      && (!('resolvedBy' in data) || data.resolvedBy == null || (data.resolvedBy is string && data.resolvedBy.size() <= 128))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTicketReply(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'message', 'createdAt'])
+      && data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'message', 'createdAt'])
+      && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
+      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50
+      && data.senderRole in ['user', 'admin']
+      && data.message is string && data.message.size() >= 2 && data.message.size() <= 1500
+      && data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. Public User Profiles (NO PII; owner-only writes, 14-day username cooldown, atomic single ELO claim)
@@ -388,6 +508,9 @@ service cloud.firestore {
         && isOwner(userId)
         && isValidUserPublic(incoming(), userId)
         && incoming().status == 'active'
+        && (!('role' in incoming()) || incoming().role == 'user' || isAdmin())
+        && (!('coins' in incoming()) || incoming().coins <= 250 || isAdmin())
+        && (!('gems' in incoming()) || incoming().gems <= 35 || isAdmin())
         && (!('avatarModerationStatus' in incoming()) || incoming().avatarModerationStatus in ['approved', 'pending'])
         && (
           (incoming().rating == 400 && incoming().highestRating == 400 && incoming().puzzleRating == 400)
@@ -412,9 +535,11 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin()
+          || (userId != request.auth.uid && isRoleAdmin())
           || (
             isOwner(userId)
             && incoming().status == existing().status
+            && (!('role' in incoming()) || incoming().role == 'user' || ('role' in existing() && incoming().role == existing().role))
             && (!('verified' in incoming()) || ('verified' in existing() && incoming().verified == existing().verified))
             && (
               // Branch A: Profile metadata & avatar update (no ELO, no username, no admin status)
@@ -478,6 +603,21 @@ service cloud.firestore {
           )
         );
       allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // 1b. User Economy Log Subcollection (Admin-write via transaction, Owner-read)
+      match /economyLog/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin() || isRoleAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin() || isRoleAdmin());
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && (isAdmin() || isRoleAdmin())
+          && isValidEconomyLog(incoming())
+          && incoming().adminId == request.auth.uid
+          && incoming().targetUid == userId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
     }
 
     // 2. Private User PII & Settings (Strict PII Isolation)
@@ -501,7 +641,7 @@ service cloud.firestore {
           || (
             isOwner(userId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'theme', 'boardTheme', 'pieceStyle', 'soundPack', 'animationPack',
+              'theme', 'boardTheme', 'pieceStyle', 'soundPack', 'animationPack', 'reelMode', 'reelSpeed',
               'soundEnabled', 'soundVolume', 'pieceAnimation',
               'showCoordinates', 'showHintArrows',
               'lastDailyClaimDate', 'walletCoins', 'walletGems', 'walletExp', 'ownedShopItems',
@@ -538,7 +678,11 @@ service cloud.firestore {
 
     // 4b. Immutable ELO Claims (Guarantees ELO updates strictly once per completed rated game)
     match /eloClaims/{claimId} {
-      allow get: if isSignedIn() && isValidId(claimId) && (resource.data.uid == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(claimId) && (
+        (resource == null && claimId.matches('^.+_' + request.auth.uid + '$'))
+        || (resource != null && resource.data.uid == request.auth.uid)
+        || isAdmin()
+      );
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isVerifiedUser()
         && isValidId(claimId)
@@ -588,15 +732,18 @@ service cloud.firestore {
     // 5. Chess Games (Single Source of Truth: serverTimestamp clocks, 20s disconnect, 30s draw cooldown, self-play block)
     match /games/{gameId} {
       allow get: if isValidId(gameId) && (
-        resource.data.visibility == 'public'
-        || (isSignedIn() && (
-          request.auth.uid in resource.data.participantUids
-          || resource.data.creatorUid == request.auth.uid
-          || (
-            resource.data.status == 'waiting'
-            && isValidRoomCode(resource.data.roomCode)
-            && exists(/databases/$(database)/documents/roomCodes/$(resource.data.roomCode))
-          )
+        (resource == null && isSignedIn())
+        || (resource != null && (
+          resource.data.visibility == 'public'
+          || (isSignedIn() && (
+            request.auth.uid in resource.data.participantUids
+            || resource.data.creatorUid == request.auth.uid
+            || (
+              resource.data.status == 'waiting'
+              && isValidRoomCode(resource.data.roomCode)
+              && exists(/databases/$(database)/documents/roomCodes/$(resource.data.roomCode))
+            )
+          ))
         ))
         || isAdmin()
       );
@@ -913,7 +1060,12 @@ service cloud.firestore {
     // 8. Friend Requests
     match /friendRequests/{requestId} {
       allow get: if isSignedIn() && isValidId(requestId) && (
-        resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin()
+        (resource == null && (
+          requestId.matches('^' + request.auth.uid + '_.+$')
+          || requestId.matches('^.+_' + request.auth.uid + '$')
+        ))
+        || (resource != null && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid))
+        || isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin()
@@ -956,7 +1108,12 @@ service cloud.firestore {
     // 9. Friendships (Atomically linked to an accepted FriendRequest)
     match /friendships/{friendshipId} {
       allow get: if isSignedIn() && isValidId(friendshipId) && (
-        request.auth.uid in resource.data.uids || isAdmin()
+        (resource == null && (
+          friendshipId.matches('^' + request.auth.uid + '_.+$')
+          || friendshipId.matches('^.+_' + request.auth.uid + '$')
+        ))
+        || (resource != null && request.auth.uid in resource.data.uids)
+        || isAdmin()
       );
       allow list: if isSignedIn() && (
         request.auth.uid in resource.data.uids || isAdmin()
@@ -1106,6 +1263,151 @@ service cloud.firestore {
           'doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    // 16. Immutable Admin Economy Audit Logs
+    match /economy_logs/{logId} {
+      allow get: if isValidId(logId) && (
+        isAdmin() || isRoleAdmin() || (isSignedIn() && resource != null && resource.data.targetUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || isRoleAdmin() || (isSignedIn() && resource.data.targetUid == request.auth.uid);
+      allow create: if isValidId(logId)
+        && (isAdmin() || isRoleAdmin())
+        && isValidEconomyLog(incoming())
+        && incoming().adminId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 17. Immutable Account Moderation Audit Logs
+    match /moderation_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || isRoleAdmin());
+      allow list: if isAdmin() || isRoleAdmin();
+      allow create: if isValidId(logId)
+        && (isAdmin() || isRoleAdmin())
+        && isValidModerationLog(incoming())
+        && incoming().adminId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 18. 24-Hour Banned Appeal Rate Limit Locks (supports locked-out banned users by emailHash or uid)
+    match /appealLocks/{lockId} {
+      allow get: if isValidId(lockId);
+      allow list: if false;
+      allow create: if isValidId(lockId)
+        && isValidAppealLock(incoming())
+        && incoming().lastAppealAt == request.time
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId))
+        && getAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId)).data.type == 'BANNED_APPEAL';
+      allow update: if isValidId(lockId)
+        && isValidAppealLock(incoming())
+        && incoming().actorKey == existing().actorKey
+        && incoming().lastAppealAt == request.time
+        && incoming().createdAt == request.time
+        && request.time >= existing().lastAppealAt + duration.value(24, 'h')
+        && existsAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId))
+        && getAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId)).data.type == 'BANNED_APPEAL';
+      allow delete: if false;
+    }
+
+    // 19. Unified Support Tickets (BANNED_APPEAL, BUG_REPORT, COLLAB, DONATION)
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (
+        isAdmin()
+        || isRoleAdmin()
+        || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid)
+        || (!isSignedIn() && resource != null && resource.data.type == 'BANNED_APPEAL' && resource.data.userId is string && resource.data.userId.matches('^banned_.*'))
+      );
+      allow list: if isAdmin() || isRoleAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().status == 'open'
+        && (!('adminReply' in incoming()) || incoming().adminReply == '')
+        && (!('resolvedBy' in incoming()) || incoming().resolvedBy == null)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isVerifiedUser()
+            && incoming().type in ['BUG_REPORT', 'COLLAB', 'DONATION']
+            && incoming().userId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+            && (!('ticketBanUntil' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ticketBanUntil == null
+              || request.time >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ticketBanUntil)
+          )
+          || (
+            incoming().type == 'BANNED_APPEAL'
+            && incoming().priority == 'high'
+            && (
+              (
+                isSignedIn()
+                && incoming().userId == request.auth.uid
+                && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                  || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status in ['banned', 'suspended'])
+                && existsAfter(/databases/$(database)/documents/appealLocks/$('uid_' + request.auth.uid))
+              )
+              || (
+                !isSignedIn()
+                && 'emailHash' in incoming()
+                && incoming().emailHash is string
+                && incoming().emailHash.size() >= 8
+                && incoming().userId == 'banned_' + incoming().emailHash
+                && existsAfter(/databases/$(database)/documents/appealLocks/$('email_' + incoming().emailHash))
+              )
+            )
+          )
+        );
+      allow update: if (isAdmin() || isRoleAdmin())
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isRoleAdmin()) && isValidId(ticketId);
+
+      // 19b. Ticket Replies Subcollection (Admin + ticket owner only)
+      match /replies/{replyId} {
+        allow get: if isValidId(ticketId) && isValidId(replyId) && (
+          isAdmin()
+          || isRoleAdmin()
+          || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
+          || (!isSignedIn()
+            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL'
+            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId.matches('^banned_.*'))
+        );
+        allow list: if isValidId(ticketId) && (
+          isAdmin()
+          || isRoleAdmin()
+          || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
+          || (!isSignedIn()
+            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL'
+            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId.matches('^banned_.*'))
+        );
+        allow create: if isValidId(ticketId)
+          && isValidId(replyId)
+          && isValidTicketReply(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/tickets/$(ticketId))
+          && (
+            ((isAdmin() || isRoleAdmin()) && incoming().senderRole == 'admin' && incoming().senderUid == request.auth.uid)
+            || (isSignedIn()
+              && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid
+              && incoming().senderRole == 'user'
+              && incoming().senderUid == request.auth.uid)
+            || (!isSignedIn()
+              && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL'
+              && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId.matches('^banned_.*')
+              && incoming().senderRole == 'user'
+              && incoming().senderUid == get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId)
+          );
+        allow update: if false;
+        allow delete: if false;
+      }
     }
   }
 }

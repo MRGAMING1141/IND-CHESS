@@ -25,6 +25,27 @@ import {
   snapshotBoardFromMatrix,
   type BoardPieceSnapshot,
 } from '../chess/boardAnimation';
+import type {
+  ReelModePreference,
+  ReelSpeedMode,
+} from '../chess/types';
+import {
+  findBestAttackArrowForSelectedSquare,
+  getReelSpeedTiming,
+  shouldDisableReelAnimations,
+  type ReelGameContext,
+} from '../chess/reelLogic';
+import { chessSound } from '../chess/sound';
+import {
+  ReelAttackArrow,
+  ReelBoardFrame,
+  ReelCapturePop,
+  ReelCheckmateKingSkull,
+  ReelCheckmateVignette,
+  ReelCheckPulse,
+  ReelMoveBadge,
+  ReelTextPop,
+} from '../animations/ReelMode';
 import { ChessPieceSvg } from './ChessPieceSvg';
 
 const FILES = 'abcdefgh';
@@ -69,6 +90,12 @@ interface ChessBoardProps {
   showHintArrow?: boolean;
   isCheck?: boolean;
   gameOverBanner?: BoardGameOverBanner | null;
+  reelContext?: ReelGameContext;
+  reelMode?: ReelModePreference;
+  reelSpeed?: ReelSpeedMode;
+  reelMoveBadge?: { square: string; badge: '!!' | '??'; key: string } | null;
+  reelTextPop?: { text: string; key: string | number } | null;
+  expectedMoveUci?: string | null;
   onPlayAgain?: () => void;
   onAnalyzeGame?: () => void;
   onMove: (from: Square, to: Square, promotion?: PieceSymbol) => void;
@@ -90,6 +117,12 @@ export function ChessBoard({
   showHintArrow = true,
   isCheck = false,
   gameOverBanner = null,
+  reelContext = 'local',
+  reelMode = 'auto',
+  reelSpeed = 'fast',
+  reelMoveBadge = null,
+  reelTextPop = null,
+  expectedMoveUci = null,
   onPlayAgain,
   onAnalyzeGame,
   onMove,
@@ -107,6 +140,59 @@ export function ChessBoard({
   const [dismissedBannerKey, setDismissedBannerKey] = useState<string | null>(null);
   const [bannerReadyKey, setBannerReadyKey] = useState<string | null>(null);
   const [reelShowcaseTick, setReelShowcaseTick] = useState<number>(0);
+  const [reelCheckShakeKey, setReelCheckShakeKey] = useState<number>(0);
+  const [reelIntroActive, setReelIntroActive] = useState<boolean>(false);
+  const [attackArrow, setAttackArrow] = useState<{ from: string; to: string; key: number } | null>(null);
+  const pointerDragFromRef = useRef<Square | null>(null);
+
+  const reelEnabled = useMemo(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hw = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
+    const mem =
+      typeof navigator !== 'undefined'
+        ? (navigator as unknown as { deviceMemory?: number }).deviceMemory
+        : undefined;
+    return !shouldDisableReelAnimations({
+      pref: reelMode,
+      context: reelContext,
+      prefersReducedMotion: prefersReduced,
+      hardwareConcurrency: hw,
+      deviceMemoryGb: mem,
+    });
+  }, [reelMode, reelContext]);
+
+  const reelTiming = useMemo(() => getReelSpeedTiming(reelSpeed), [reelSpeed]);
+  const cartoonPieces = boardTheme === 'reel_pink';
+
+  // Trigger BoardIntro only in Puzzle / Lesson when Reel Mode is active
+  useEffect(() => {
+    if (!reelEnabled || (reelContext !== 'puzzles' && reelContext !== 'lessons')) {
+      setReelIntroActive(false);
+      return;
+    }
+    setReelIntroActive(true);
+    const t = window.setTimeout(() => setReelIntroActive(false), 420);
+    return () => window.clearTimeout(t);
+  }, [reelEnabled, reelContext]);
+
+  // AttackArrow on selected piece in Puzzle / Lesson (fades after 800ms)
+  useEffect(() => {
+    if (!reelEnabled || (reelContext !== 'puzzles' && reelContext !== 'lessons') || !selected || customState) {
+      setAttackArrow(null);
+      return;
+    }
+    const target = findBestAttackArrowForSelectedSquare(fen, selected, expectedMoveUci);
+    if (!target) {
+      setAttackArrow(null);
+      return;
+    }
+    setAttackArrow({ from: target.from, to: target.to, key: Date.now() });
+    const t = window.setTimeout(() => setAttackArrow(null), reelTiming.arrowFadeMs);
+    return () => window.clearTimeout(t);
+  }, [reelEnabled, reelContext, selected, fen, customState, expectedMoveUci, reelTiming.arrowFadeMs]);
 
   const bannerKey = gameOverBanner
     ? `${gameOverBanner.result}:${gameOverBanner.badge}:${gameOverBanner.title}`
@@ -125,12 +211,12 @@ export function ChessBoard({
       setReelShowcaseTick((t) => t + 1);
       const timer = window.setTimeout(() => {
         setBannerReadyKey(bannerKey);
-      }, 700);
+      }, reelEnabled ? reelTiming.checkmateMs : 700);
       return () => window.clearTimeout(timer);
     }
 
     setBannerReadyKey(bannerKey);
-  }, [bannerKey, gameOverBanner]);
+  }, [bannerKey, gameOverBanner, reelEnabled, reelTiming.checkmateMs]);
 
   const pieceElementRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevBoardSnapshotRef = useRef<{
@@ -188,7 +274,7 @@ export function ChessBoard({
     const movedPiece = currentSnapshot.get(to);
     if (!movedPiece) return;
 
-    // 1. Capture burst + fading/shattering captured piece ghost
+    // 1. Capture burst + fading/shattering captured piece ghost (or Reel CapturePop)
     const captured = detectCapturedPieceForMove(prev.pieces, currentSnapshot, from, to);
     if (captured) {
       if (captureTimerRef.current) window.clearTimeout(captureTimerRef.current);
@@ -197,12 +283,20 @@ export function ChessBoard({
         square: captured.square,
         piece: captured.piece,
       });
+      if (reelEnabled) {
+        chessSound.playCapturePop();
+      }
       captureTimerRef.current = window.setTimeout(() => {
         setCaptureEffect(null);
-      }, 500);
+      }, reelEnabled ? reelTiming.capturePopMs : 500);
     }
 
-    // 2. Smooth slide / jump flight from `from` -> `to` (plus companion rook on castling)
+    // Trigger CheckPulse 4px board shake when check arrives
+    if (reelEnabled && (isCheck || (chess && chess.inCheck()))) {
+      setReelCheckShakeKey((k) => k + 1);
+    }
+
+    // 2. Smooth slide / jump / Reel MoveSlide bounce flight from `from` -> `to`
     const flightsToRun: Array<{
       moveFrom: string;
       moveTo: string;
@@ -228,7 +322,6 @@ export function ChessBoard({
       const delta = computeMoveDeltaSquares(item.moveFrom, item.moveTo, orientation);
       if (delta.dxSquares === 0 && delta.dySquares === 0) continue;
 
-      // Cancel stale animations on this piece before launching the new smooth transition
       if (typeof el.getAnimations === 'function') {
         for (const stale of el.getAnimations()) {
           stale.cancel();
@@ -241,13 +334,28 @@ export function ChessBoard({
         style: animationStyle,
         pieceType: item.pieceType,
       });
-      maxDurationMs = Math.max(maxDurationMs, flight.durationMs);
+      const durationMs = reelEnabled ? reelTiming.moveMs : flight.durationMs;
+      const keyframes = reelEnabled
+        ? [
+            {
+              transform: `translate3d(${delta.dxSquares * 100}%, ${delta.dySquares * 100}%, 0) scale(1)`,
+            },
+            {
+              transform: 'translate3d(0, 0, 0) scale(1.08)',
+              offset: 0.78,
+            },
+            {
+              transform: 'translate3d(0, 0, 0) scale(1)',
+            },
+          ]
+        : flight.keyframes;
+      maxDurationMs = Math.max(maxDurationMs, durationMs);
       activeTargets.push(item.moveTo);
 
       try {
-        el.animate(flight.keyframes, {
-          duration: flight.durationMs,
-          easing: flight.easing,
+        el.animate(keyframes, {
+          duration: durationMs,
+          easing: reelEnabled ? 'cubic-bezier(0.22, 1, 0.36, 1)' : flight.easing,
           fill: 'none',
         });
       } catch {
@@ -264,7 +372,18 @@ export function ChessBoard({
       setAnimatingSquares([]);
       setOriginTrailSquare((curr) => (curr === from ? null : curr));
     }, maxDurationMs + 40);
-  }, [currentBoardKey, currentSnapshot, lastMove, orientation, animationStyle]);
+  }, [
+    currentBoardKey,
+    currentSnapshot,
+    lastMove,
+    orientation,
+    animationStyle,
+    reelEnabled,
+    reelTiming.capturePopMs,
+    reelTiming.moveMs,
+    isCheck,
+    chess,
+  ]);
 
   const getPieceAt = (sq: Square): { type: PieceSymbol; color: PieceColor } | null => {
     if (customState) {
@@ -393,17 +512,43 @@ export function ChessBoard({
     }
   }
 
+  const isCheckmateShowcase =
+    gameOverBanner?.badge.toLowerCase() === 'checkmate' && bannerReadyKey !== bannerKey;
+
   return (
-    <div
-      data-animation-style={animationStyle}
-      className="relative w-full aspect-square rounded-lg overflow-hidden ring-1 ring-black/15 dark:ring-white/10 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.45)] select-none"
+    <ReelBoardFrame
+      enabled={reelEnabled}
+      introActive={reelIntroActive}
+      checkShakeKey={reelCheckShakeKey}
+      checkmateActive={Boolean(reelEnabled && isCheckmateShowcase)}
     >
       <div
-        className="grid grid-cols-8 grid-rows-8 w-full h-full touch-manipulation"
-        role="grid"
-        aria-label="Chessboard"
-        data-testid="chessboard"
+        data-animation-style={animationStyle}
+        data-reel-mode={reelEnabled ? 'on' : 'off'}
+        className="relative w-full aspect-square rounded-lg overflow-hidden ring-1 ring-black/15 dark:ring-white/10 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.45)] select-none"
       >
+        <div
+          className="grid grid-cols-8 grid-rows-8 w-full h-full touch-manipulation"
+          role="grid"
+          aria-label="Chessboard"
+          data-testid="chessboard"
+          onPointerUp={(e) => {
+            if (e.pointerType !== 'touch') return;
+            const startSq = pointerDragFromRef.current;
+            pointerDragFromRef.current = null;
+            if (!startSq || !interactive || isBoardGameOver) return;
+            const targetEl = document
+              .elementFromPoint(e.clientX, e.clientY)
+              ?.closest('[data-square]') as HTMLElement | null;
+            const dropSq = targetEl?.dataset.square as Square | undefined;
+            if (dropSq && dropSq !== startSq) {
+              attemptMove(startSq, dropSq);
+            }
+          }}
+          onPointerCancel={() => {
+            pointerDragFromRef.current = null;
+          }}
+        >
         {squares.map(({ square, rank, file, isLight, piece }) => {
           const isSelected = selected === square;
           const isLast = lastMove?.from === square || lastMove?.to === square;
@@ -433,6 +578,11 @@ export function ChessBoard({
               data-square={square}
               data-animating={isAnimating ? 'true' : undefined}
               style={{ backgroundColor: bg }}
+              onPointerDown={(e) => {
+                if (e.pointerType === 'touch' && draggable) {
+                  pointerDragFromRef.current = square;
+                }
+              }}
               onClick={() => handleSquareClick(square)}
               onDragOver={(e) => {
                 if (dragFrom && legalTargets.has(square)) {
@@ -457,12 +607,18 @@ export function ChessBoard({
                 />
               )}
 
-              {isCheckedKing && (
+              {isCheckedKing && reelEnabled && (
+                <ReelCheckPulse pulseKey={reelCheckShakeKey} />
+              )}
+
+              {isCheckedKing && !reelEnabled && (
                 <span
                   aria-hidden="true"
                   className="absolute inset-0 pointer-events-none bg-rose-600/45 ring-2 ring-inset ring-rose-500"
                 />
               )}
+
+              {isCheckedKing && isCheckmateShowcase && reelEnabled && <ReelCheckmateKingSkull />}
 
               {isCheckedKing &&
                 gameOverBanner?.badge.toLowerCase() === 'checkmate' &&
@@ -477,6 +633,10 @@ export function ChessBoard({
                   </span>
                 )}
 
+              {reelEnabled && reelMoveBadge?.square === square && (
+                <ReelMoveBadge badge={reelMoveBadge.badge} badgeKey={reelMoveBadge.key} />
+              )}
+
               {isHint && (
                 <span
                   aria-hidden="true"
@@ -484,8 +644,15 @@ export function ChessBoard({
                 />
               )}
 
-              {/* Captured piece shatter/fade ghost + dust burst particles */}
-              {hasCaptureEffect && captureEffect && (
+              {/* Captured piece shatter/fade ghost + dust burst or Reel CapturePop */}
+              {hasCaptureEffect && captureEffect && reelEnabled && (
+                <ReelCapturePop
+                  piece={captureEffect.piece}
+                  pieceStyle={pieceStyle}
+                  cartoonOutline={cartoonPieces}
+                />
+              )}
+              {hasCaptureEffect && captureEffect && !reelEnabled && (
                 <span
                   key={captureEffect.key}
                   data-testid="capture-burst"
@@ -498,6 +665,7 @@ export function ChessBoard({
                       type={captureEffect.piece.type}
                       color={captureEffect.piece.color}
                       pieceStyle={pieceStyle}
+                      cartoonOutline={cartoonPieces}
                     />
                   </span>
                   {animationPack === 'cinema_reel' && (
@@ -555,20 +723,37 @@ export function ChessBoard({
                   onDragEnd={() => setDragFrom(null)}
                   className={`w-full h-full flex items-center justify-center will-change-transform ${
                     isAnimating ? 'z-20' : 'z-[1]'
+                  } ${
+                    reelEnabled &&
+                    reelMoveBadge?.badge === '??' &&
+                    reelMoveBadge.square === square
+                      ? 'reel-blunder-shake-x'
+                      : ''
+                  } ${
+                    reelEnabled &&
+                    reelMoveBadge?.badge === '!!' &&
+                    reelMoveBadge.square === square
+                      ? 'drop-shadow-[0_0_8px_rgba(16,185,129,0.9)]'
+                      : ''
                   } ${draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'}`}
                 >
-                  <ChessPieceSvg type={piece.type} color={piece.color} pieceStyle={pieceStyle} />
+                  <ChessPieceSvg
+                    type={piece.type}
+                    color={piece.color}
+                    pieceStyle={pieceStyle}
+                    cartoonOutline={cartoonPieces}
+                  />
                 </div>
               )}
 
-              {isTarget && !piece && (
+              {isTarget && !piece && !(reelEnabled && Boolean(attackArrow)) && (
                 <span
                   aria-hidden="true"
                   className="w-[26%] h-[26%] rounded-full bg-black/22 z-[2] pointer-events-none"
                 />
               )}
 
-              {isTarget && piece && (
+              {isTarget && piece && !(reelEnabled && Boolean(attackArrow)) && (
                 <span
                   aria-hidden="true"
                   className="absolute inset-[5%] rounded-full border-[4px] sm:border-[5px] border-black/25 z-[2] pointer-events-none"
@@ -598,6 +783,23 @@ export function ChessBoard({
           );
         })}
       </div>
+
+      {/* Reel Mode: AttackArrow (Puzzle/Lesson on piece select), Meme TextPop, Checkmate Red Vignette & Confetti */}
+      {reelEnabled && attackArrow && (
+        <ReelAttackArrow
+          from={attackArrow.from}
+          to={attackArrow.to}
+          orientation={orientation}
+        />
+      )}
+
+      {reelEnabled && reelTextPop && (
+        <ReelTextPop text={reelTextPop.text} popKey={reelTextPop.key} />
+      )}
+
+      {reelEnabled && isCheckmateShowcase && (
+        <ReelCheckmateVignette winnerConfetti={true} />
+      )}
 
       {/* Optional Hint Highlight Arrow Overlay */}
       {hintArrow && hintMove && (
@@ -667,6 +869,7 @@ export function ChessBoard({
                     type={sym}
                     color={pendingPromotion.color}
                     pieceStyle={pieceStyle}
+                    cartoonOutline={cartoonPieces}
                     className="w-11 h-11"
                   />
                 </button>
@@ -695,7 +898,7 @@ export function ChessBoard({
       )}
 
       {/* On-board Checkmate Reel Showcase Stamp (visible right as mate lands before modal) */}
-      {gameOverBanner?.badge.toLowerCase() === 'checkmate' && bannerReadyKey !== bannerKey && (
+      {isCheckmateShowcase && (
         <div
           key={`mate-stamp-${reelShowcaseTick}`}
           data-testid="checkmate-reel-stamp"
@@ -782,6 +985,7 @@ export function ChessBoard({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </ReelBoardFrame>
   );
 }

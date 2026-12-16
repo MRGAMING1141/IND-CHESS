@@ -36,6 +36,7 @@ export const DEFAULT_EVENTS_CONFIG: ActiveEventsConfig = {
 export const DEFAULT_OWNED_SHOP_ITEMS: string[] = [
   'board:forest',
   'board:walnut',
+  'board:reel_pink',
   'pieces:classic',
   'sound:classic_wood',
   'animation:standard',
@@ -118,6 +119,16 @@ export const SHOP_ITEMS: ShopItem[] = [
     description: 'Dark charcoal squares with warm gold highlight accents.',
     price: 260,
     currency: 'coins',
+  },
+  {
+    id: 'board:reel_pink',
+    itemKey: 'reel_pink',
+    category: 'board',
+    name: 'Reel Pink',
+    description: 'Viral pink & cream reel palette (#FFE3EE / #FF9EBB) with cartoon outline pieces.',
+    price: 0,
+    currency: 'coins',
+    badgeText: 'Reel Pack',
   },
 
   // Piece Styles (Coins)

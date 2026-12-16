@@ -23,17 +23,26 @@ export function LearnPage() {
     text: selectedLesson.prompt,
   });
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
+  const [reelMoveBadge, setReelMoveBadge] = useState<{
+    square: string;
+    badge: '!!' | '??';
+    key: string;
+  } | null>(null);
+  const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
 
   function openLesson(lesson: ChessLesson) {
     setSelectedLesson(lesson);
     setChess(new Chess(lesson.fen));
     setLastMove(null);
+    setReelMoveBadge(null);
+    setReelTextPop(null);
     setFeedback({ tone: 'idle', text: lesson.prompt });
   }
 
   function handleMove(from: Square, to: Square, promotion?: PieceSymbol) {
     const uci = from + to + (promotion ?? '');
     if (!selectedLesson.acceptedMoves.includes(uci)) {
+      setReelMoveBadge({ square: to, badge: '??', key: `lesson-wrong-${Date.now()}` });
       chessSound.playCapture();
       setFeedback({
         tone: 'retry',
@@ -47,6 +56,11 @@ export function LearnPage() {
     if (!mv) return;
     setChess(next);
     setLastMove({ from, to });
+    setReelMoveBadge({ square: to, badge: '!!', key: `lesson-ok-${Date.now()}` });
+    setReelTextPop({
+      text: next.isCheckmate() ? '*CHECKMATE #*' : mv.piece === 'n' ? '*knight sac*' : '*clean !!*',
+      key: Date.now(),
+    });
     chessSound.playGameOver(true);
     completeLesson(selectedLesson.id);
     setFeedback({ tone: 'success', text: selectedLesson.successMessage });
@@ -95,6 +109,12 @@ export function LearnPage() {
               pieceStyle={prefs.pieceStyle}
               animationStyle={prefs.pieceAnimation}
               animationPack={prefs.animationPack}
+              reelContext="lessons"
+              reelMode={prefs.reelMode}
+              reelSpeed={prefs.reelSpeed}
+              reelMoveBadge={reelMoveBadge}
+              reelTextPop={reelTextPop}
+              expectedMoveUci={selectedLesson.acceptedMoves[0] ?? null}
               showCoordinates={prefs.showCoordinates}
               interactive={feedback.tone !== 'success'}
               allowedColor={chess.turn()}

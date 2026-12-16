@@ -24,6 +24,7 @@ const PAGE_LABELS: Record<PageId, string> = {
   History: 'Match History',
   Profile: 'Player Profile',
   Settings: 'Settings',
+  Tickets: 'Support & Appeals',
   Admin: 'Admin Console',
 };
 
