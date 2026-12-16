@@ -3,6 +3,7 @@ import {
   Check,
   Loader2,
   QrCode,
+  RefreshCw,
   Search,
   Swords,
   UserMinus,
@@ -372,6 +373,16 @@ export function FriendsPage() {
           >
             <QrCode size={14} />
             {creatingQrChallenge ? 'Creating...' : '1v1 QR Challenge'}
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void loadSocial()}
+            title="Refresh friends and online status"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-50 whitespace-nowrap"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            Refresh
           </button>
         </div>
       </div>

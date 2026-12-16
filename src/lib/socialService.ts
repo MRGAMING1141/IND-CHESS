@@ -19,7 +19,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { getLeaderboardWindowStartMs } from '../chess/hardening';
+import { getLeaderboardWindowStartMs, isPlayerOnline } from '../chess/hardening';
 import { DEFAULT_EVENTS_CONFIG } from '../chess/shop';
 import type {
   ActiveEventsConfig,
@@ -163,7 +163,8 @@ export async function fetchActivePlayers(excludeUid?: string): Promise<UserPubli
       .sort(
         (a, b) =>
           Number(Boolean(b.verified)) - Number(Boolean(a.verified)) ||
-          Number(b.isOnline) - Number(a.isOnline) ||
+          Number(isPlayerOnline(b.isOnline, b.lastSeenAt)) -
+            Number(isPlayerOnline(a.isOnline, a.lastSeenAt)) ||
           b.rating - a.rating,
       );
   } catch {

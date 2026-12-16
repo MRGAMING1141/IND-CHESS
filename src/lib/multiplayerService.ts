@@ -31,6 +31,8 @@ import {
   DISCONNECT_TIMEOUT_MS,
   DRAW_OFFER_CLOCK_BUFFER_MS,
   getOpponentDisconnectState,
+  MATCHMAKING_TICKET_STALE_MS,
+  PUBLIC_ROOM_STALE_MS,
 } from '../chess/hardening';
 import { pickBestMatchmakingCandidate } from '../chess/matchHelpers';
 import { sendMatchInviteNotification } from './socialService';
@@ -237,6 +239,7 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
   const { ipHash: myIpHash } = await getClientFingerprint();
   const recentPeers = loadRecentRatedPeers();
 
+  let matchedRoomCode = '';
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(gameRef);
@@ -250,6 +253,7 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
       if (data.status !== 'waiting') {
         throw new Error('This match is already full or has ended.');
       }
+      matchedRoomCode = data.roomCode || '';
 
       const oppUid = data.whiteUid || data.blackUid;
       const oppDeviceId = data.whiteUid ? data.whiteDeviceId : data.blackDeviceId;
@@ -282,6 +286,10 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
         status: 'active',
         participantUids: [...data.participantUids, profile.uid],
         turnStartedAt: now,
+        // Reset BOTH players' presence heartbeats when transitioning waiting -> active
+        // so a host who waited >20s for a friend/public join is never immediately flagged abandoned.
+        whiteLastSeenAt: now,
+        blackLastSeenAt: now,
         updatedAt: now,
       };
 
@@ -291,20 +299,22 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
         updates.whiteRating = profile.rating;
         updates.whiteDeviceId = myDeviceId;
         updates.whiteIpHash = myIpHash;
-        updates.whiteLastSeenAt = now;
       } else if (!data.blackUid) {
         updates.blackUid = profile.uid;
         updates.blackName = profile.username;
         updates.blackRating = profile.rating;
         updates.blackDeviceId = myDeviceId;
         updates.blackIpHash = myIpHash;
-        updates.blackLastSeenAt = now;
       } else {
         throw new Error('Both player seats are already taken.');
       }
 
       tx.update(gameRef, updates);
     });
+
+    if (matchedRoomCode) {
+      void updateDoc(doc(db, 'roomCodes', matchedRoomCode), { status: 'matched' }).catch(() => {});
+    }
 
     if (myIpHash) {
       recordRecentRatedMatchPeer(`ip:${myIpHash}`);
@@ -323,6 +333,187 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
   }
 }
 
+async function findEligibleMatchmakingOpponent(
+  profile: UserPublicProfile,
+  tcLabel: string,
+  rated: boolean,
+  myDeviceId: string,
+  myIpHash: string,
+) {
+  const recentPeers = loadRecentRatedPeers();
+  const q = query(
+    collection(db, 'matchmaking'),
+    where('status', '==', 'searching'),
+    where('timeControl', '==', tcLabel),
+    where('rated', '==', rated),
+    orderBy('createdAt', 'desc'),
+    limit(20),
+  );
+  const snap = await getDocs(q).catch(() =>
+    getDocs(
+      query(
+        collection(db, 'matchmaking'),
+        where('status', '==', 'searching'),
+        where('timeControl', '==', tcLabel),
+        where('rated', '==', rated),
+        limit(20),
+      ),
+    ),
+  );
+
+  const nowServer = getEstimatedServerNowMs();
+  const eligibleCandidates = snap.docs
+    .filter((d) => {
+      const opp = d.data() as {
+        uid: string;
+        deviceId?: string;
+        ipHash?: string;
+        createdAt?: unknown;
+        updatedAt?: unknown;
+      };
+      if (opp.uid === profile.uid) return false;
+
+      // Ignore abandoned ghost tickets older than 2 minutes
+      const ticketMs = timestampToMs(opp.updatedAt || opp.createdAt);
+      if (ticketMs <= 0 || nowServer - ticketMs > MATCHMAKING_TICKET_STALE_MS) {
+        return false;
+      }
+
+      const recentSameIp = myIpHash
+        ? recentPeers.find((r) => r.key === `ip:${myIpHash}`)?.timestampMs
+        : undefined;
+      const farmCheck = checkRatedSelfFarming({
+        rated,
+        uidA: opp.uid,
+        uidB: profile.uid,
+        deviceIdA: opp.deviceId,
+        deviceIdB: myDeviceId,
+        ipHashA: opp.ipHash,
+        ipHashB: myIpHash,
+        recentSameIpMatchAtMs: recentSameIp,
+      });
+      if (!farmCheck.allowedRated) {
+        console.warn('[Anti-Farming] Skipped self-farming matchmaking candidate:', farmCheck.code);
+        return false;
+      }
+      return true;
+    })
+    .map((d) => {
+      const data = d.data() as { uid: string; rating?: number; createdAt?: unknown };
+      return {
+        id: d.id,
+        uid: data.uid,
+        rating: typeof data.rating === 'number' ? data.rating : 400,
+        createdAtMs: timestampToMs(data.createdAt),
+        docSnap: d,
+      };
+    });
+
+  const bestPick = pickBestMatchmakingCandidate(eligibleCandidates, profile.rating);
+  return bestPick?.docSnap ?? null;
+}
+
+async function claimMatchmakingOpponent(
+  profile: UserPublicProfile,
+  tc: ReturnType<typeof parseTimeControl>,
+  rated: boolean,
+  myDeviceId: string,
+  myIpHash: string,
+  opponentDoc: NonNullable<Awaited<ReturnType<typeof findEligibleMatchmakingOpponent>>>,
+  myTicketId?: string,
+): Promise<string> {
+  const gameId = makeId('match');
+  const opp = opponentDoc.data() as {
+    uid: string;
+    username: string;
+    rating: number;
+    deviceId?: string;
+    ipHash?: string;
+  };
+  const meWhite = Math.random() < 0.5;
+  const initialMs = tc.initialSeconds * 1000;
+  const startFen = new Chess().fen();
+
+  const finalGameId = await runTransaction(db, async (tx) => {
+    const myTicketRef = myTicketId ? doc(db, 'matchmaking', myTicketId) : null;
+    const freshMine = myTicketRef ? await tx.get(myTicketRef) : null;
+    if (freshMine?.exists()) {
+      const myData = freshMine.data() as { status?: string; matchedGameId?: string };
+      if (myData.status === 'matched' && myData.matchedGameId) {
+        return myData.matchedGameId;
+      }
+      if (myData.status !== 'searching') {
+        throw new Error('MY_TICKET_INACTIVE');
+      }
+    }
+
+    const freshOpp = await tx.get(opponentDoc.ref);
+    if (!freshOpp.exists() || freshOpp.data().status !== 'searching') {
+      throw new Error('OPPONENT_TAKEN');
+    }
+
+    const now = serverTimestamp();
+    tx.set(doc(db, 'games', gameId), {
+      roomCode: '',
+      mode: 'online',
+      visibility: 'public',
+      rated,
+      timeControl: tc.label,
+      initialSeconds: tc.initialSeconds,
+      incrementSeconds: tc.incrementSeconds,
+      whiteUid: meWhite ? profile.uid : opp.uid,
+      whiteName: meWhite ? profile.username : opp.username,
+      whiteRating: meWhite ? profile.rating : opp.rating,
+      blackUid: meWhite ? opp.uid : profile.uid,
+      blackName: meWhite ? opp.username : profile.username,
+      blackRating: meWhite ? opp.rating : profile.rating,
+      whiteDeviceId: meWhite ? myDeviceId : (opp.deviceId ?? ''),
+      blackDeviceId: meWhite ? (opp.deviceId ?? '') : myDeviceId,
+      whiteIpHash: meWhite ? myIpHash : (opp.ipHash ?? ''),
+      blackIpHash: meWhite ? (opp.ipHash ?? '') : myIpHash,
+      fen: startFen,
+      pgn: '',
+      moveCount: 0,
+      lastMoveUci: '',
+      turn: 'w',
+      whiteTimeMs: initialMs,
+      blackTimeMs: initialMs,
+      turnStartedAt: now,
+      whiteLastSeenAt: now,
+      blackLastSeenAt: now,
+      drawOfferAt: now,
+      status: 'active',
+      result: '*',
+      resultReason: '',
+      drawOfferBy: '',
+      ratingDeltaWhite: 0,
+      ratingDeltaBlack: 0,
+      spectatorCount: 0,
+      creatorUid: profile.uid,
+      participantUids: [profile.uid, opp.uid],
+      createdAt: now,
+      updatedAt: now,
+    });
+    tx.update(opponentDoc.ref, {
+      status: 'matched',
+      matchedGameId: gameId,
+      updatedAt: now,
+    });
+    if (myTicketRef && freshMine?.exists()) {
+      tx.update(myTicketRef, {
+        status: 'cancelled',
+        updatedAt: now,
+      });
+    }
+    return gameId;
+  });
+
+  if (rated && myIpHash) {
+    recordRecentRatedMatchPeer(`ip:${myIpHash}`);
+  }
+  return finalGameId;
+}
+
 export async function enterMatchmaking(
   profile: UserPublicProfile,
   timeControl: string,
@@ -331,138 +522,26 @@ export async function enterMatchmaking(
   const tc = parseTimeControl(timeControl);
   const myDeviceId = getOrCreateDeviceId();
   const { ipHash: myIpHash } = await getClientFingerprint();
-  const recentPeers = loadRecentRatedPeers();
-
-  // Paginated getDocs with small limit (never full collection snapshot)
-  const q = query(
-    collection(db, 'matchmaking'),
-    where('status', '==', 'searching'),
-    where('timeControl', '==', tc.label),
-    where('rated', '==', rated),
-    orderBy('createdAt', 'asc'),
-    limit(10),
-  );
 
   try {
-    const snap = await getDocs(q).catch(() =>
-      getDocs(
-        query(
-          collection(db, 'matchmaking'),
-          where('status', '==', 'searching'),
-          where('timeControl', '==', tc.label),
-          where('rated', '==', rated),
-          limit(10),
-        ),
-      ),
+    const opponentDoc = await findEligibleMatchmakingOpponent(
+      profile,
+      tc.label,
+      rated,
+      myDeviceId,
+      myIpHash,
     );
-    const eligibleCandidates = snap.docs
-      .filter((d) => {
-        const opp = d.data() as { uid: string; deviceId?: string; ipHash?: string };
-        if (opp.uid === profile.uid) return false;
-        const recentSameIp = myIpHash
-          ? recentPeers.find((r) => r.key === `ip:${myIpHash}`)?.timestampMs
-          : undefined;
-        const farmCheck = checkRatedSelfFarming({
-          rated,
-          uidA: opp.uid,
-          uidB: profile.uid,
-          deviceIdA: opp.deviceId,
-          deviceIdB: myDeviceId,
-          ipHashA: opp.ipHash,
-          ipHashB: myIpHash,
-          recentSameIpMatchAtMs: recentSameIp,
-        });
-        if (!farmCheck.allowedRated) {
-          console.warn('[Anti-Farming] Skipped self-farming matchmaking candidate:', farmCheck.code);
-          return false;
-        }
-        return true;
-      })
-      .map((d) => {
-        const data = d.data() as { uid: string; rating?: number; createdAt?: unknown };
-        return {
-          id: d.id,
-          uid: data.uid,
-          rating: typeof data.rating === 'number' ? data.rating : 400,
-          createdAtMs: timestampToMs(data.createdAt),
-          docSnap: d,
-        };
-      });
-
-    const bestPick = pickBestMatchmakingCandidate(eligibleCandidates, profile.rating);
-    const opponentDoc = bestPick?.docSnap;
 
     if (opponentDoc) {
-      const gameId = makeId('match');
-      const opp = opponentDoc.data() as {
-        uid: string;
-        username: string;
-        rating: number;
-        deviceId?: string;
-        ipHash?: string;
-      };
-      const meWhite = Math.random() < 0.5;
-      const initialMs = tc.initialSeconds * 1000;
-      const startFen = new Chess().fen();
-
-      await runTransaction(db, async (tx) => {
-        const freshOpp = await tx.get(opponentDoc.ref);
-        if (!freshOpp.exists() || freshOpp.data().status !== 'searching') {
-          throw new Error('OPPONENT_TAKEN');
-        }
-        const now = serverTimestamp();
-        tx.set(doc(db, 'games', gameId), {
-          roomCode: '',
-          mode: 'online',
-          visibility: 'public',
-          rated,
-          timeControl: tc.label,
-          initialSeconds: tc.initialSeconds,
-          incrementSeconds: tc.incrementSeconds,
-          whiteUid: meWhite ? profile.uid : opp.uid,
-          whiteName: meWhite ? profile.username : opp.username,
-          whiteRating: meWhite ? profile.rating : opp.rating,
-          blackUid: meWhite ? opp.uid : profile.uid,
-          blackName: meWhite ? opp.username : profile.username,
-          blackRating: meWhite ? opp.rating : profile.rating,
-          whiteDeviceId: meWhite ? myDeviceId : (opp.deviceId ?? ''),
-          blackDeviceId: meWhite ? (opp.deviceId ?? '') : myDeviceId,
-          whiteIpHash: meWhite ? myIpHash : (opp.ipHash ?? ''),
-          blackIpHash: meWhite ? (opp.ipHash ?? '') : myIpHash,
-          fen: startFen,
-          pgn: '',
-          moveCount: 0,
-          lastMoveUci: '',
-          turn: 'w',
-          whiteTimeMs: initialMs,
-          blackTimeMs: initialMs,
-          turnStartedAt: now,
-          whiteLastSeenAt: now,
-          blackLastSeenAt: now,
-          drawOfferAt: now,
-          status: 'active',
-          result: '*',
-          resultReason: '',
-          drawOfferBy: '',
-          ratingDeltaWhite: 0,
-          ratingDeltaBlack: 0,
-          spectatorCount: 0,
-          creatorUid: profile.uid,
-          participantUids: [profile.uid, opp.uid],
-          createdAt: now,
-          updatedAt: now,
-        });
-        tx.update(opponentDoc.ref, {
-          status: 'matched',
-          matchedGameId: gameId,
-          updatedAt: now,
-        });
-      });
-
-      if (rated && myIpHash) {
-        recordRecentRatedMatchPeer(`ip:${myIpHash}`);
-      }
-      return { matchedGameId: gameId, ticketId: null };
+      const matchedGameId = await claimMatchmakingOpponent(
+        profile,
+        tc,
+        rated,
+        myDeviceId,
+        myIpHash,
+        opponentDoc,
+      );
+      return { matchedGameId, ticketId: null };
     }
 
     // No eligible opponent — enqueue our ticket
@@ -493,14 +572,18 @@ export async function enterMatchmaking(
   }
 }
 
-/** Lightweight single-document polling while waiting for match (no collection onSnapshot) */
+/** Lightweight single-document polling + periodic queue scan to prevent simultaneous-search deadlock */
 export function pollMatchmakingTicket(
   ticketId: string,
   onMatched: (gameId: string) => void,
+  context?: { profile: UserPublicProfile; timeControl: string; rated: boolean },
 ): Unsubscribe {
   let stopped = false;
+  let pollCount = 0;
+
   const check = async () => {
     if (stopped) return;
+    pollCount += 1;
     try {
       const snap = await getDoc(doc(db, 'matchmaking', ticketId));
       if (!snap.exists() || stopped) return;
@@ -508,6 +591,44 @@ export function pollMatchmakingTicket(
       if (data.status === 'matched' && data.matchedGameId) {
         stopped = true;
         onMatched(data.matchedGameId);
+        return;
+      }
+      if (data.status !== 'searching') {
+        stopped = true;
+        return;
+      }
+
+      // Every ~4 seconds, actively scan for another searching player so simultaneous entrants match cleanly
+      if (context && pollCount % 2 === 0) {
+        const tc = parseTimeControl(context.timeControl);
+        const myDeviceId = getOrCreateDeviceId();
+        const { ipHash: myIpHash } = await getClientFingerprint();
+        const opponentDoc = await findEligibleMatchmakingOpponent(
+          context.profile,
+          tc.label,
+          context.rated,
+          myDeviceId,
+          myIpHash,
+        );
+        if (opponentDoc && !stopped) {
+          try {
+            const gameId = await claimMatchmakingOpponent(
+              context.profile,
+              tc,
+              context.rated,
+              myDeviceId,
+              myIpHash,
+              opponentDoc,
+              ticketId,
+            );
+            if (!stopped) {
+              stopped = true;
+              onMatched(gameId);
+            }
+          } catch {
+            // Another player took the ticket first; next poll cycle will inspect our ticket
+          }
+        }
       }
     } catch {
       // Transient retry on next interval
@@ -930,6 +1051,10 @@ export async function claimOnlineAbandonment(
         oppLastSeenMs,
         getEstimatedServerNowMs(),
         DISCONNECT_TIMEOUT_MS,
+        {
+          moveCount: fresh.moveCount,
+          turnStartedAtMs: timestampToMs(fresh.turnStartedAt || fresh.updatedAt),
+        },
       );
       if (!disconnect.disconnected) return false;
 
@@ -1204,9 +1329,14 @@ export async function fetchOpenWaitingRooms(excludeUid?: string): Promise<ChessG
         ),
       ),
     );
+    const nowServer = getEstimatedServerNowMs();
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
-      .filter((g) => !excludeUid || g.creatorUid !== excludeUid)
+      .filter((g) => {
+        if (excludeUid && g.creatorUid === excludeUid) return false;
+        const freshMs = timestampToMs(g.updatedAt || g.createdAt);
+        return freshMs > 0 && nowServer - freshMs <= PUBLIC_ROOM_STALE_MS;
+      })
       .sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
   } catch {
     return [];

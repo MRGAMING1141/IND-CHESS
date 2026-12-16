@@ -781,12 +781,17 @@ service cloud.firestore {
                   'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
                 ])
               )
-              // Action 4g: Opponent disconnect win after 20s without heartbeat
+              // Action 4g: Opponent disconnect win after 20s without heartbeat (with move-0 match-start grace)
               || (
                 existing().status == 'active'
                 && incoming().status == 'completed'
                 && incoming().resultReason == 'abandoned'
                 && incoming().drawOfferBy == ''
+                && (
+                  existing().moveCount > 0
+                  || !('turnStartedAt' in existing())
+                  || request.time >= existing().turnStartedAt + duration.value(20, 's')
+                )
                 && (
                   (existing().whiteUid == request.auth.uid
                     && 'blackLastSeenAt' in existing()

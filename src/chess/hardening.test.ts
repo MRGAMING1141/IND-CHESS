@@ -49,7 +49,7 @@ test('server-timestamp clock computes accurate delta across background tab suspe
   assert.equal(inf.whiteMs, 0);
 });
 
-test('disconnect detection triggers exactly at 20 seconds', () => {
+test('disconnect detection triggers at 20 seconds and enforces move-0 start grace', () => {
   const seenAt = 1_700_000_000_000;
   const before = getOpponentDisconnectState(seenAt, seenAt + 19_500);
   assert.equal(before.disconnected, false);
@@ -58,6 +58,14 @@ test('disconnect detection triggers exactly at 20 seconds', () => {
   const atLimit = getOpponentDisconnectState(seenAt, seenAt + DISCONNECT_TIMEOUT_MS);
   assert.equal(atLimit.disconnected, true);
   assert.equal(atLimit.remainingSec, 0);
+
+  // If host created waiting room 45s earlier and guest joined 2s ago (moveCount 0), must NOT disconnect
+  const moveZeroGrace = getOpponentDisconnectState(seenAt, seenAt + 45_000, DISCONNECT_TIMEOUT_MS, {
+    moveCount: 0,
+    turnStartedAtMs: seenAt + 43_000,
+  });
+  assert.equal(moveZeroGrace.disconnected, false);
+  assert.equal(moveZeroGrace.remainingSec, 18);
 });
 
 test('draw offer allows only 1 pending offer and enforces 30s cooldown', () => {
@@ -199,11 +207,13 @@ test('resolveLocalHistoryOutcome determines win/loss accurately when human plays
   );
 });
 
-test('isPlayerOnline requires fresh heartbeat and active isOnline flag', () => {
+test('isPlayerOnline requires non-missing fresh heartbeat within 90s and active isOnline flag', () => {
   const now = 1_700_000_000_000;
   assert.equal(isPlayerOnline(false, { toMillis: () => now - 5_000 }, now), false);
+  assert.equal(isPlayerOnline(true, null, now), false);
+  assert.equal(isPlayerOnline(true, undefined, now), false);
   assert.equal(isPlayerOnline(true, { toMillis: () => now - 60_000 }, now), true);
-  assert.equal(isPlayerOnline(true, { toMillis: () => now - 190_000 }, now), false);
+  assert.equal(isPlayerOnline(true, { toMillis: () => now - 95_000 }, now), false);
 });
 
 test('mergeCloudAndLocalWallet keeps latest daily claim date and prefers cloud currency when present', () => {

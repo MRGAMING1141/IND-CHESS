@@ -399,11 +399,13 @@ export default function App() {
                       {n.linkGameId && (
                         <button
                           type="button"
+                          disabled={busyNotifId === n.id}
                           onClick={async () => {
                             if (!profile) return;
-                            await markNotificationRead(n.id);
-                            void refreshNotifications();
+                            setBusyNotifId(n.id);
                             try {
+                              await markNotificationRead(n.id);
+                              void refreshNotifications();
                               const room = await fetchGameById(n.linkGameId);
                               if (!room) {
                                 notify('This match invite has expired or been removed.', 'info');
@@ -425,11 +427,13 @@ export default function App() {
                                 err instanceof Error ? err.message : 'Unable to join match.',
                                 'error',
                               );
+                            } finally {
+                              setBusyNotifId(null);
                             }
                           }}
-                          className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                          className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline disabled:opacity-50"
                         >
-                          Accept &amp; join match
+                          {busyNotifId === n.id ? 'Joining match...' : 'Accept & join match'}
                         </button>
                       )}
                     </li>

@@ -6,7 +6,9 @@ export const RECONNECT_WINDOW_MS = 30_000;
 export const DRAW_OFFER_COOLDOWN_MS = 30_000;
 export const DRAW_OFFER_CLOCK_BUFFER_MS = 1_500;
 export const SELF_FARM_IP_WINDOW_MS = 10 * 60 * 1000;
-export const ONLINE_PRESENCE_STALE_MS = 180_000;
+export const ONLINE_PRESENCE_STALE_MS = 90_000;
+export const MATCHMAKING_TICKET_STALE_MS = 120_000;
+export const PUBLIC_ROOM_STALE_MS = 20 * 60 * 1000;
 
 export interface ServerClockInput {
   whiteTimeMs: number;
@@ -55,16 +57,24 @@ export function computeServerClockRemaining(input: ServerClockInput): ServerCloc
   };
 }
 
-/** Checks if the opponent has been disconnected for at least 20 seconds */
+/** Checks if the opponent has been disconnected for at least 20 seconds (with move-0 start grace) */
 export function getOpponentDisconnectState(
   opponentLastSeenAtMs: number,
   nowMs: number,
   thresholdMs: number = DISCONNECT_TIMEOUT_MS,
+  options?: { moveCount?: number; turnStartedAtMs?: number },
 ): { disconnected: boolean; elapsedMs: number; remainingSec: number } {
   if (!Number.isFinite(opponentLastSeenAtMs) || opponentLastSeenAtMs <= 0) {
     return { disconnected: false, elapsedMs: 0, remainingSec: Math.ceil(thresholdMs / 1000) };
   }
-  const elapsedMs = Math.max(0, nowMs - opponentLastSeenAtMs);
+  const moveCount = options?.moveCount ?? 1;
+  const turnStartedAtMs = options?.turnStartedAtMs ?? 0;
+  // On move 0, enforce at least thresholdMs after match activation/turnStartedAt so slow/waiting hosts are never falsely forfeited upon join
+  const effectiveBaselineMs =
+    moveCount === 0 && Number.isFinite(turnStartedAtMs) && turnStartedAtMs > 0
+      ? Math.max(opponentLastSeenAtMs, turnStartedAtMs)
+      : opponentLastSeenAtMs;
+  const elapsedMs = Math.max(0, nowMs - effectiveBaselineMs);
   const disconnected = elapsedMs >= thresholdMs;
   const remainingSec = Math.max(0, Math.ceil((thresholdMs - elapsedMs) / 1000));
   return { disconnected, elapsedMs, remainingSec };
@@ -321,7 +331,7 @@ export function isPlayerOnline(
 ): boolean {
   if (!isOnline) return false;
   const seenMs = extractTimestampMs(lastSeenAt);
-  if (seenMs <= 0) return true;
+  if (seenMs <= 0) return false;
   return nowMs - seenMs <= staleMs;
 }
 

@@ -434,31 +434,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void Promise.all([refreshNotifications(), refreshSocialCounts()]);
   }, [authReady, uid, refreshNotifications, refreshSocialCounts]);
 
-  // Real online/offline network detection, 90s visible presence heartbeat, and throttled focus refresh
+  // Real online/offline network detection, 45s visible presence heartbeat, 15s hidden-tab offline, and throttled focus refresh
   useEffect(() => {
+    let hiddenOfflineTimer: number | null = null;
+
+    const clearHiddenTimer = () => {
+      if (hiddenOfflineTimer !== null) {
+        window.clearTimeout(hiddenOfflineTimer);
+        hiddenOfflineTimer = null;
+      }
+    };
+
     const handleOnline = () => {
       setIsNetworkOnline(true);
-      if (uid) {
+      clearHiddenTimer();
+      if (uid && document.visibilityState === 'visible') {
         void updateUserProfile(uid, { isOnline: true }).catch(() => {});
         void Promise.all([refreshNotifications(), refreshSocialCounts()]);
       }
     };
     const handleOffline = () => {
       setIsNetworkOnline(false);
+      clearHiddenTimer();
       if (uid) {
         void updateUserProfile(uid, { isOnline: false }).catch(() => {});
       }
     };
     const handlePageHide = () => {
+      clearHiddenTimer();
       if (uid && navigator.onLine) {
         void updateUserProfile(uid, { isOnline: false }).catch(() => {});
       }
     };
     const handleFocusOrVisible = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState === 'hidden') {
+        clearHiddenTimer();
+        if (uid && navigator.onLine) {
+          hiddenOfflineTimer = window.setTimeout(() => {
+            if (document.visibilityState === 'hidden' && navigator.onLine) {
+              void updateUserProfile(uid, { isOnline: false }).catch(() => {});
+            }
+          }, 15_000);
+        }
+        return;
+      }
+      clearHiddenTimer();
       if (uid && navigator.onLine) {
         const now = Date.now();
-        if (now - lastFocusSyncRef.current >= 30_000) {
+        if (now - lastFocusSyncRef.current >= 25_000) {
           lastFocusSyncRef.current = now;
           void updateUserProfile(uid, { isOnline: true }).catch(() => {});
           void Promise.all([refreshNotifications(), refreshSocialCounts()]);
@@ -469,6 +492,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
     window.addEventListener('focus', handleFocusOrVisible);
     document.addEventListener('visibilitychange', handleFocusOrVisible);
 
@@ -477,13 +501,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (navigator.onLine && document.visibilityState === 'visible') {
             void updateUserProfile(uid, { isOnline: true }).catch(() => {});
           }
-        }, 90_000)
+        }, 45_000)
       : null;
 
     return () => {
+      clearHiddenTimer();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
       window.removeEventListener('focus', handleFocusOrVisible);
       document.removeEventListener('visibilitychange', handleFocusOrVisible);
       if (heartbeat !== null) window.clearInterval(heartbeat);

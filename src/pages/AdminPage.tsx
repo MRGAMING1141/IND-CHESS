@@ -32,6 +32,7 @@ import {
 import { createOnlineRoom } from '../lib/multiplayerService';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
+import { isPlayerOnline } from '../chess/hardening';
 import type {
   AdminLogDoc,
   AnnouncementDoc,
@@ -468,7 +469,16 @@ export function AdminPage() {
                       </span>
                     </div>
                     <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
-                      {u.rating} ELO · {u.gamesPlayed} games · Status: {u.status}
+                      {u.rating} ELO · {u.gamesPlayed} games · Account: {u.status} ·{' '}
+                      <span
+                        className={
+                          isPlayerOnline(u.isOnline, u.lastSeenAt)
+                            ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                            : ''
+                        }
+                      >
+                        {isPlayerOnline(u.isOnline, u.lastSeenAt) ? 'Online' : 'Offline'}
+                      </span>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">

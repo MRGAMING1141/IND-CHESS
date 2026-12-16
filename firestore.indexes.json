@@ -50,7 +50,7 @@
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "timeControl", "order": "ASCENDING" },
         { "fieldPath": "rated", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "ASCENDING" }
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
     },
     {
