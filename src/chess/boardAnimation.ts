@@ -173,7 +173,82 @@ export function buildPieceFlightKeyframes(options: {
       { transform: `${startTransform} scale(1.06)` },
       { transform: 'translate3d(0, 0, 0) scale(1)' },
     ],
-    durationMs: 320,
+    durationMs: 300,
     easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   };
 }
+
+export interface HintArrowGeometry {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  tipX: number;
+  tipY: number;
+  angleDeg: number;
+}
+
+/**
+ * Computes SVG arrow line and tip coordinates in an 800x800 board viewBox
+ * for a hint move from `from` to `to`, handling white and black orientations.
+ */
+export function computeHintArrowGeometry(
+  from: string,
+  to: string,
+  orientation: 'white' | 'black',
+): HintArrowGeometry | null {
+  if (!from || !to || from === to) return null;
+  const fFile = FILES.indexOf(from[0] ?? '');
+  const fRank = Number(from[1] ?? '0');
+  const tFile = FILES.indexOf(to[0] ?? '');
+  const tRank = Number(to[1] ?? '0');
+  if (fFile < 0 || fRank < 1 || fRank > 8 || tFile < 0 || tRank < 1 || tRank > 8) {
+    return null;
+  }
+
+  const start = squareToVisualCoords(from, orientation);
+  const end = squareToVisualCoords(to, orientation);
+
+  const cx1 = start.col * 100 + 50;
+  const cy1 = start.row * 100 + 50;
+  const cx2 = end.col * 100 + 50;
+  const cy2 = end.row * 100 + 50;
+
+  const dx = cx2 - cx1;
+  const dy = cy2 - cy1;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return null;
+
+  const ux = dx / len;
+  const uy = dy / len;
+  const startInset = 14;
+  const tipInset = 12;
+  const headLength = 26;
+
+  const x1 = Math.round((cx1 + ux * startInset) * 10) / 10;
+  const y1 = Math.round((cy1 + uy * startInset) * 10) / 10;
+  const tipX = Math.round((cx2 - ux * tipInset) * 10) / 10;
+  const tipY = Math.round((cy2 - uy * tipInset) * 10) / 10;
+  const x2 = Math.round((tipX - ux * headLength) * 10) / 10;
+  const y2 = Math.round((tipY - uy * headLength) * 10) / 10;
+  const angleDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10;
+
+  return { x1, y1, x2, y2, tipX, tipY, angleDeg };
+}
+
+/**
+ * Returns the companion rook move when a king executes castling so both pieces animate smoothly.
+ */
+export function getCastlingRookCompanionMove(
+  from: string,
+  to: string,
+  pieceType: PieceSymbol,
+): { from: string; to: string } | null {
+  if (pieceType !== 'k') return null;
+  if (from === 'e1' && to === 'g1') return { from: 'h1', to: 'f1' };
+  if (from === 'e1' && to === 'c1') return { from: 'a1', to: 'd1' };
+  if (from === 'e8' && to === 'g8') return { from: 'h8', to: 'f8' };
+  if (from === 'e8' && to === 'c8') return { from: 'a8', to: 'd8' };
+  return null;
+}
+

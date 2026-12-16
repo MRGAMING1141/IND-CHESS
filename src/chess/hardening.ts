@@ -6,6 +6,7 @@ export const RECONNECT_WINDOW_MS = 30_000;
 export const DRAW_OFFER_COOLDOWN_MS = 30_000;
 export const DRAW_OFFER_CLOCK_BUFFER_MS = 1_500;
 export const SELF_FARM_IP_WINDOW_MS = 10 * 60 * 1000;
+export const ONLINE_PRESENCE_STALE_MS = 180_000;
 
 export interface ServerClockInput {
   whiteTimeMs: number;
@@ -140,7 +141,14 @@ export function checkRatedSelfFarming(input: AntiFarmCheckInput): AntiFarmCheckR
     };
   }
   const now = input.nowMs ?? Date.now();
-  if (input.ipHashA && input.ipHashB && input.ipHashA === input.ipHashB) {
+  const hasDistinctKnownDevices =
+    Boolean(input.deviceIdA) &&
+    Boolean(input.deviceIdB) &&
+    input.deviceIdA !== 'dev_ephemeral' &&
+    input.deviceIdB !== 'dev_ephemeral' &&
+    input.deviceIdA !== input.deviceIdB;
+
+  if (!hasDistinctKnownDevices && input.ipHashA && input.ipHashB && input.ipHashA === input.ipHashB) {
     if (
       typeof input.recentSameIpMatchAtMs !== 'number' ||
       now - input.recentSameIpMatchAtMs <= SELF_FARM_IP_WINDOW_MS
@@ -148,7 +156,7 @@ export function checkRatedSelfFarming(input: AntiFarmCheckInput): AntiFarmCheckR
       return {
         allowedRated: false,
         code: 'same_ip_recent',
-        reason: 'Rated match blocked: same network detected within the last 10 minutes.',
+        reason: 'Rated match blocked: same network detected without distinct device verification.',
       };
     }
   }
@@ -291,3 +299,87 @@ export function resolveLocalHistoryOutcome(
   if (userIsWhite) return rec.result === '1-0' ? 'win' : 'loss';
   return rec.result === '0-1' ? 'win' : 'loss';
 }
+
+function extractTimestampMs(val: unknown): number {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (!val || typeof val !== 'object') return 0;
+  const maybeTs = val as { toMillis?: () => number; seconds?: number };
+  if (typeof maybeTs.toMillis === 'function') return maybeTs.toMillis();
+  if (typeof maybeTs.seconds === 'number') return maybeTs.seconds * 1000;
+  return 0;
+}
+
+/**
+ * Evaluates true online presence by checking both the player's `isOnline` flag
+ * and whether their `lastSeenAt` heartbeat is fresh within the staleness window.
+ */
+export function isPlayerOnline(
+  isOnline: boolean | undefined,
+  lastSeenAt: unknown,
+  nowMs: number = Date.now(),
+  staleMs: number = ONLINE_PRESENCE_STALE_MS,
+): boolean {
+  if (!isOnline) return false;
+  const seenMs = extractTimestampMs(lastSeenAt);
+  if (seenMs <= 0) return true;
+  return nowMs - seenMs <= staleMs;
+}
+
+export interface WalletSnapshot {
+  coins: number;
+  gems: number;
+  exp: number;
+  lastDailyClaimDate: string;
+}
+
+/**
+ * Merges cloud userPrivate wallet state with local wallet state so daily rewards stay 1x/day
+ * across reloads & devices, and cloud currency balances override stale guest caches.
+ */
+export function mergeCloudAndLocalWallet(
+  localWallet: WalletSnapshot,
+  cloud?: {
+    walletCoins?: number;
+    walletGems?: number;
+    walletExp?: number;
+    lastDailyClaimDate?: string;
+  } | null,
+  baselineExp: number = 0,
+): { wallet: WalletSnapshot; needsCloudBackfill: boolean } {
+  const safeDate = (d: unknown): string =>
+    typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+
+  const localDate = safeDate(localWallet.lastDailyClaimDate);
+  const cloudDate = safeDate(cloud?.lastDailyClaimDate);
+  const mergedDate = cloudDate > localDate ? cloudDate : localDate;
+
+  const hasCloudCoins = typeof cloud?.walletCoins === 'number' && Number.isFinite(cloud.walletCoins);
+  const hasCloudGems = typeof cloud?.walletGems === 'number' && Number.isFinite(cloud.walletGems);
+  const hasCloudExp = typeof cloud?.walletExp === 'number' && Number.isFinite(cloud.walletExp);
+
+  const coins = hasCloudCoins
+    ? Math.max(0, Math.floor(cloud!.walletCoins!))
+    : Math.max(0, Math.floor(localWallet.coins));
+  const gems = hasCloudGems
+    ? Math.max(0, Math.floor(cloud!.walletGems!))
+    : Math.max(0, Math.floor(localWallet.gems));
+  const exp = Math.max(
+    Math.max(0, Math.floor(baselineExp)),
+    hasCloudExp ? Math.max(0, Math.floor(cloud!.walletExp!)) : Math.max(0, Math.floor(localWallet.exp)),
+  );
+
+  const needsCloudBackfill = Boolean(
+    cloud && (!hasCloudCoins || !hasCloudGems || !hasCloudExp || (mergedDate && mergedDate !== cloudDate)),
+  );
+
+  return {
+    wallet: {
+      coins,
+      gems,
+      exp,
+      lastDailyClaimDate: mergedDate,
+    },
+    needsCloudBackfill,
+  };
+}
+

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
   Award,
+  CalendarCheck2,
   CheckCircle2,
   Edit3,
+  Flame,
   Globe,
   Loader2,
   ShieldCheck,
+  Sparkles,
   UserRound,
 } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore';
@@ -30,7 +33,10 @@ export function ProfilePage() {
     profile,
     localGames,
     puzzleProgress,
+    dailyPuzzleStatus,
     completedLessons,
+    friendsCount,
+    pendingFriendReqCount,
     handleGoogleLogin,
     refreshProfile,
     notify,
@@ -66,32 +72,70 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="max-w-2xl mx-auto rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-8 text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-full bg-[#E8B400]/15 flex items-center justify-center text-[#B58900] dark:text-[#E8B400]">
-          <UserRound size={26} />
+      <div className="max-w-2xl mx-auto space-y-6">
+        <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-8 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[#E8B400]/15 flex items-center justify-center text-[#B58900] dark:text-[#E8B400]">
+            <UserRound size={26} />
+          </div>
+          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+            Your IND Chess Profile
+          </h1>
+          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] max-w-md mx-auto">
+            Sign in with Google to claim a unique handle, track your ELO rating across devices, earn achievements, and play rated online games.
+          </p>
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleGoogleLogin()}
+              className="px-5 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00]"
+            >
+              Continue with Google
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage('Play')}
+              className="px-4 py-2.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-sm font-semibold"
+            >
+              Play as guest
+            </button>
+          </div>
         </div>
-        <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
-          Your IND Chess Profile
-        </h1>
-        <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] max-w-md mx-auto">
-          Sign in with Google to claim a unique handle, track your ELO rating across devices, earn achievements, and play rated online games.
-        </p>
-        <div className="pt-2 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => void handleGoogleLogin()}
-            className="px-5 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00]"
-          >
-            Continue with Google
-          </button>
-          <button
-            type="button"
-            onClick={() => setPage('Play')}
-            className="px-4 py-2.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-sm font-semibold"
-          >
-            Play as guest
-          </button>
-        </div>
+
+        {/* Daily Puzzle Streak Card for Guest Profile */}
+        <section
+          data-testid="profile-daily-streak-card"
+          className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <CalendarCheck2 size={18} className="text-[#E8B400]" />
+              <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                Daily Puzzle Streak
+              </h2>
+            </div>
+            <span className="font-mono-num text-sm font-bold text-[#B58900] dark:text-[#E8B400] inline-flex items-center gap-1">
+              <Flame size={15} /> {dailyPuzzleStatus.effectiveStreak}d
+            </span>
+          </div>
+          <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+            {dailyPuzzleStatus.completedToday
+              ? 'Today’s daily puzzle is completed. Next reward scales with consecutive days.'
+              : `Solve today's daily puzzle to earn +${dailyPuzzleStatus.nextBonus.coins} Coins, +${dailyPuzzleStatus.nextBonus.gems} Gems, and +${dailyPuzzleStatus.nextBonus.exp} EXP.`}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="text-xs font-mono-num text-[#52555E] dark:text-[#8E93A0]">
+              Best: {dailyPuzzleStatus.bestStreak}d · Solved: {puzzleProgress.solvedIds.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage('Puzzles')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+            >
+              <Sparkles size={13} />
+              {dailyPuzzleStatus.completedToday ? 'View Puzzles' : 'Play Daily Puzzle'}
+            </button>
+          </div>
+        </section>
       </div>
     );
   }
@@ -134,6 +178,12 @@ export function ProfilePage() {
       title: 'Chess Scholar',
       desc: 'Complete 3 interactive lessons.',
       earned: completedLessons.length >= 3,
+    },
+    {
+      id: 'ach-daily-streak',
+      title: 'Daily Tactician',
+      desc: 'Build a 3-day Daily Puzzle streak.',
+      earned: dailyPuzzleStatus.bestStreak >= 3,
     },
     {
       id: 'ach-club',
@@ -229,7 +279,7 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 sm:gap-6 border-t sm:border-t-0 pt-4 sm:pt-0 border-[#E2E8F0] dark:border-[#22252E]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 border-t sm:border-t-0 pt-4 sm:pt-0 border-[#E2E8F0] dark:border-[#22252E]">
             <div>
               <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Rating</div>
               <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
@@ -250,10 +300,78 @@ export function ProfilePage() {
                 {profile.puzzleRating}
               </div>
               <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                {profile.puzzlesSolved} solved
+                {profile.puzzlesSolved} solved · {dailyPuzzleStatus.effectiveStreak}d streak
               </div>
             </div>
+            <button
+              type="button"
+              data-testid="profile-friends-counter"
+              onClick={() => setPage('Friends')}
+              className="text-left group focus:outline-none"
+            >
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
+                Friends
+              </div>
+              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                {friendsCount}
+              </div>
+              <div className="text-xs text-[#B58900] dark:text-[#E8B400] group-hover:underline">
+                {pendingFriendReqCount > 0 ? `${pendingFriendReqCount} pending` : 'View friends'}
+              </div>
+            </button>
           </div>
+        </div>
+      </section>
+
+      {/* Daily Puzzle Streak & Bonus Dashboard Section */}
+      <section
+        data-testid="profile-daily-streak-card"
+        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      >
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <CalendarCheck2 size={17} className="text-[#E8B400] shrink-0" />
+            <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              Daily Puzzle Streak · {dailyPuzzleStatus.nextBonus.tierLabel}
+            </h2>
+          </div>
+          <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+            {dailyPuzzleStatus.completedToday
+              ? 'Today’s Daily Puzzle bonus is claimed. Solve tomorrow UTC to keep your streak climbing.'
+              : dailyPuzzleStatus.atRisk
+                ? `Your ${dailyPuzzleStatus.effectiveStreak}-day streak is ready to extend today for bigger rewards.`
+                : 'Complete today’s Daily Puzzle to start your streak and unlock bonus Coins, Gems, and EXP.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 shrink-0">
+          <div>
+            <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">Active / Best</div>
+            <div className="font-mono-num text-sm font-bold text-[#141518] dark:text-[#F4F5F7] inline-flex items-center gap-1">
+              <Flame size={14} className="text-amber-500" />
+              {dailyPuzzleStatus.effectiveStreak}d / {dailyPuzzleStatus.bestStreak}d
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">
+              {dailyPuzzleStatus.completedToday ? 'Earned Today' : 'Today’s Bonus'}
+            </div>
+            <div className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+              +{dailyPuzzleStatus.nextBonus.coins}C · +{dailyPuzzleStatus.nextBonus.gems}G · +{dailyPuzzleStatus.nextBonus.exp} EXP
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPage('Puzzles')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${
+              dailyPuzzleStatus.completedToday
+                ? 'border border-[#D8D8D4] dark:border-[#2C2C2C] text-[#141518] dark:text-[#F4F5F7] hover:border-[#E8B400]'
+                : 'bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] shadow-[0_2px_0_#A67F00]'
+            }`}
+          >
+            <Sparkles size={13} />
+            {dailyPuzzleStatus.completedToday ? 'View Puzzles' : 'Play Daily Puzzle'}
+          </button>
         </div>
       </section>
 

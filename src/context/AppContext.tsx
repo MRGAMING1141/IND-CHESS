@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import {
@@ -30,6 +30,11 @@ import {
   saveLocalPuzzleProgress,
   saveOwnedShopItems,
   savePlayerWallet,
+  VALID_ANIMATION_PACKS,
+  VALID_ANIMATIONS,
+  VALID_BOARDS,
+  VALID_PIECE_STYLES,
+  VALID_SOUND_PACKS,
   type LocalPreferences,
   type LocalPuzzleProgress,
 } from '../lib/localStore';
@@ -45,18 +50,25 @@ import {
   canClaimDailyReward,
   computePlayerLevel,
   estimateBaselineExpFromStats,
+  getDailyPuzzleStreakStatus,
+  type DailyPuzzleStreakStatus,
   type PlayerLevelInfo,
   type PlayerWallet,
 } from '../chess/progression';
 import {
   applyEventMultipliers,
   DEFAULT_EVENTS_CONFIG,
+  DEFAULT_OWNED_SHOP_ITEMS,
   purchaseShopItem,
   SHOP_ITEMS,
 } from '../chess/shop';
-import { fetchActiveEvents, fetchNotifications } from '../lib/socialService';
+import { fetchActiveEvents, fetchNotifications, fetchSocialCounts } from '../lib/socialService';
 import { fetchGameById } from '../lib/multiplayerService';
-import { formatReadableError, RECONNECT_WINDOW_MS } from '../chess/hardening';
+import {
+  formatReadableError,
+  mergeCloudAndLocalWallet,
+  RECONNECT_WINDOW_MS,
+} from '../chess/hardening';
 import { chessSound } from '../chess/sound';
 import type {
   ActiveEventsConfig,
@@ -100,9 +112,13 @@ interface AppContextValue {
   privateSettings: UserPrivateSettings | null;
   needsOnboarding: boolean;
   isAdmin: boolean;
+  isNetworkOnline: boolean;
   notifications: NotificationDoc[];
   unreadCount: number;
+  friendsCount: number;
+  pendingFriendReqCount: number;
   refreshNotifications: () => Promise<void>;
+  refreshSocialCounts: () => Promise<void>;
   prefs: LocalPreferences;
   localGames: LocalGameRecord[];
   puzzleProgress: LocalPuzzleProgress;
@@ -113,6 +129,7 @@ interface AppContextValue {
   wallet: PlayerWallet;
   levelInfo: PlayerLevelInfo;
   dailyClaimAvailable: boolean;
+  dailyPuzzleStatus: DailyPuzzleStreakStatus;
   ownedShopItems: string[];
   activeEvents: ActiveEventsConfig;
   refreshEvents: () => Promise<void>;
@@ -151,7 +168,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [privateSettings, setPrivateSettings] = useState<UserPrivateSettings | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
   const [notifications, setNotifications] = useState<NotificationDoc[]>([]);
+  const [friendsCount, setFriendsCount] = useState(0);
+  const [pendingFriendReqCount, setPendingFriendReqCount] = useState(0);
 
   const [prefs, setPrefs] = useState<LocalPreferences>(() => loadLocalPrefs());
   const [localGames, setLocalGames] = useState<LocalGameRecord[]>(() => loadLocalGames());
@@ -173,6 +195,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const [wallet, setWallet] = useState<PlayerWallet>(() => loadPlayerWallet(null, guestBaselineExp));
+  const walletRef = useRef<PlayerWallet>(wallet);
+  walletRef.current = wallet;
+  const lastFocusSyncRef = useRef(0);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -219,7 +244,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveLocalPrefs(prefs);
   }, [prefs]);
 
-  // Sync wallet & owned shop items storage key when user switches between guest and signed-in account
+  // Sync wallet & owned shop items storage key when user switches or cloud settings arrive
   useEffect(() => {
     const uid = profile?.uid ?? null;
     const baseline = profile
@@ -230,14 +255,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           lessonsCompleted: completedLessons.length,
         })
       : guestBaselineExp;
-    const loaded = loadPlayerWallet(uid, baseline);
-    setWallet(loaded);
-    savePlayerWallet(loaded, uid);
+    const localWallet = loadPlayerWallet(uid, baseline);
+    const merged = mergeCloudAndLocalWallet(localWallet, privateSettings, baseline);
+    walletRef.current = merged.wallet;
+    setWallet(merged.wallet);
+    savePlayerWallet(merged.wallet, uid);
 
-    const owned = loadOwnedShopItems(uid);
-    setOwnedShopItems(owned);
-    saveOwnedShopItems(owned, uid);
-  }, [profile, completedLessons.length, guestBaselineExp]);
+    const localOwned = loadOwnedShopItems(uid);
+    const cloudOwned = Array.isArray(privateSettings?.ownedShopItems)
+      ? privateSettings.ownedShopItems
+      : [];
+    const mergedOwned = Array.from(
+      new Set([...DEFAULT_OWNED_SHOP_ITEMS, ...localOwned, ...cloudOwned]),
+    );
+    setOwnedShopItems(mergedOwned);
+    saveOwnedShopItems(mergedOwned, uid);
+  }, [profile, privateSettings, completedLessons.length, guestBaselineExp]);
 
   // Support deep link ?autostart=1
   useEffect(() => {
@@ -259,7 +292,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const verifiedProfile = await ensureOfficialVerifiedBadge(user, pub);
         setProfile(verifiedProfile);
         setNeedsOnboarding(false);
-        void updateUserProfile(user.uid, { isOnline: true }).catch(() => {});
+        const onlineNow = typeof navigator !== 'undefined' ? navigator.onLine : true;
+        void updateUserProfile(user.uid, { isOnline: onlineNow }).catch(() => {});
 
         // Reconnect within 30s if the user refreshed during an active online match
         const savedGameId = loadActiveOnlineGameSession(user.uid, RECONNECT_WINDOW_MS);
@@ -284,22 +318,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (priv) {
         setPrivateSettings(priv);
         setPrefs((curr) => ({
-          theme: priv.theme,
-          boardTheme: priv.boardTheme,
+          theme: priv.theme === 'light' ? 'light' : 'dark',
+          boardTheme: VALID_BOARDS.has(priv.boardTheme) ? priv.boardTheme : curr.boardTheme,
           pieceStyle:
-            priv.pieceStyle === 'classic' ||
-            priv.pieceStyle === 'royal_gold' ||
-            priv.pieceStyle === 'neo_minimal'
+            priv.pieceStyle && VALID_PIECE_STYLES.has(priv.pieceStyle)
               ? priv.pieceStyle
               : curr.pieceStyle,
           soundPack:
-            priv.soundPack === 'classic_wood' ||
-            priv.soundPack === 'marble_click' ||
-            priv.soundPack === 'studio_bass'
+            priv.soundPack && VALID_SOUND_PACKS.has(priv.soundPack)
               ? priv.soundPack
               : curr.soundPack,
           animationPack:
-            priv.animationPack === 'standard' || priv.animationPack === 'cinema_reel'
+            priv.animationPack && VALID_ANIMATION_PACKS.has(priv.animationPack)
               ? priv.animationPack
               : curr.animationPack,
           soundEnabled: priv.soundEnabled,
@@ -308,13 +338,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ? Math.min(1, Math.max(0, priv.soundVolume))
               : curr.soundVolume,
           pieceAnimation:
-            priv.pieceAnimation === 'slide' ||
-            priv.pieceAnimation === 'jump' ||
-            priv.pieceAnimation === 'off'
+            priv.pieceAnimation && VALID_ANIMATIONS.has(priv.pieceAnimation)
               ? priv.pieceAnimation
               : curr.pieceAnimation,
           showCoordinates: priv.showCoordinates,
+          showHintArrows:
+            typeof priv.showHintArrows === 'boolean' ? priv.showHintArrows : curr.showHintArrows,
         }));
+
+        if (pub) {
+          const baseline = estimateBaselineExpFromStats({
+            gamesPlayed: pub.gamesPlayed,
+            wins: pub.wins,
+            puzzlesSolved: pub.puzzlesSolved,
+            lessonsCompleted: loadCompletedLessons().length,
+          });
+          const localW = loadPlayerWallet(user.uid, baseline);
+          const merged = mergeCloudAndLocalWallet(localW, priv, baseline);
+          walletRef.current = merged.wallet;
+          setWallet(merged.wallet);
+          savePlayerWallet(merged.wallet, user.uid);
+
+          const mergedOwned = Array.from(
+            new Set([
+              ...DEFAULT_OWNED_SHOP_ITEMS,
+              ...loadOwnedShopItems(user.uid),
+              ...(Array.isArray(priv.ownedShopItems) ? priv.ownedShopItems : []),
+            ]),
+          );
+          setOwnedShopItems(mergedOwned);
+          saveOwnedShopItems(mergedOwned, user.uid);
+
+          if (merged.needsCloudBackfill || !Array.isArray(priv.ownedShopItems)) {
+            void updateUserPrivateSettings(user.uid, {
+              lastDailyClaimDate: merged.wallet.lastDailyClaimDate,
+              walletCoins: merged.wallet.coins,
+              walletGems: merged.wallet.gems,
+              walletExp: merged.wallet.exp,
+              ownedShopItems: mergedOwned,
+            }).catch(() => {});
+          }
+        }
       }
     },
     [notify],
@@ -335,13 +399,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setNeedsOnboarding(false);
         setIsAdmin(false);
         setNotifications([]);
+        setFriendsCount(0);
+        setPendingFriendReqCount(0);
       }
       setAuthReady(true);
     });
     return unsub;
   }, [loadUserRecords]);
 
-  // Paginated get() for notifications (no persistent collection onSnapshot)
+  // Paginated get() for notifications & social counters (no persistent collection onSnapshot)
   const uid = profile?.uid;
   const refreshNotifications = useCallback(async () => {
     if (!uid) {
@@ -352,10 +418,77 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setNotifications(items);
   }, [uid]);
 
+  const refreshSocialCounts = useCallback(async () => {
+    if (!uid) {
+      setFriendsCount(0);
+      setPendingFriendReqCount(0);
+      return;
+    }
+    const counts = await fetchSocialCounts(uid);
+    setFriendsCount(counts.friendsCount);
+    setPendingFriendReqCount(counts.pendingRequestsCount);
+  }, [uid]);
+
   useEffect(() => {
     if (!authReady || !uid) return;
-    void refreshNotifications();
-  }, [authReady, uid, refreshNotifications]);
+    void Promise.all([refreshNotifications(), refreshSocialCounts()]);
+  }, [authReady, uid, refreshNotifications, refreshSocialCounts]);
+
+  // Real online/offline network detection, 90s visible presence heartbeat, and throttled focus refresh
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsNetworkOnline(true);
+      if (uid) {
+        void updateUserProfile(uid, { isOnline: true }).catch(() => {});
+        void Promise.all([refreshNotifications(), refreshSocialCounts()]);
+      }
+    };
+    const handleOffline = () => {
+      setIsNetworkOnline(false);
+      if (uid) {
+        void updateUserProfile(uid, { isOnline: false }).catch(() => {});
+      }
+    };
+    const handlePageHide = () => {
+      if (uid && navigator.onLine) {
+        void updateUserProfile(uid, { isOnline: false }).catch(() => {});
+      }
+    };
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (uid && navigator.onLine) {
+        const now = Date.now();
+        if (now - lastFocusSyncRef.current >= 30_000) {
+          lastFocusSyncRef.current = now;
+          void updateUserProfile(uid, { isOnline: true }).catch(() => {});
+          void Promise.all([refreshNotifications(), refreshSocialCounts()]);
+        }
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    const heartbeat = uid
+      ? window.setInterval(() => {
+          if (navigator.onLine && document.visibilityState === 'visible') {
+            void updateUserProfile(uid, { isOnline: true }).catch(() => {});
+          }
+        }, 90_000)
+      : null;
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+      if (heartbeat !== null) window.clearInterval(heartbeat);
+    };
+  }, [uid, refreshNotifications, refreshSocialCounts]);
 
   // Refresh saved active online session timestamp right before unload so 30s window starts at refresh
   useEffect(() => {
@@ -415,6 +548,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : prev.soundVolume,
           pieceAnimation: (patch.pieceAnimation ?? prev.pieceAnimation) as PieceAnimationStyle,
           showCoordinates: patch.showCoordinates ?? prev.showCoordinates,
+          showHintArrows: patch.showHintArrows ?? prev.showHintArrows,
         };
         if (firebaseUser && profile) {
           void updateUserPrivateSettings(firebaseUser.uid, next).catch(() => {});
@@ -460,10 +594,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, message: msg };
       }
 
+      walletRef.current = res.nextWallet;
       setWallet(res.nextWallet);
       savePlayerWallet(res.nextWallet, profile?.uid ?? null);
       setOwnedShopItems(res.nextOwnedIds);
       saveOwnedShopItems(res.nextOwnedIds, profile?.uid ?? null);
+
+      if (firebaseUser && profile) {
+        setPrivateSettings((prev) =>
+          prev
+            ? {
+                ...prev,
+                walletCoins: res.nextWallet.coins,
+                walletGems: res.nextWallet.gems,
+                walletExp: res.nextWallet.exp,
+                ownedShopItems: res.nextOwnedIds,
+              }
+            : prev,
+        );
+        void updateUserPrivateSettings(firebaseUser.uid, {
+          walletCoins: res.nextWallet.coins,
+          walletGems: res.nextWallet.gems,
+          walletExp: res.nextWallet.exp,
+          ownedShopItems: res.nextOwnedIds,
+        }).catch(() => {});
+      }
 
       if (item.category === 'board') {
         updatePreferences({ boardTheme: item.itemKey as BoardThemeId });
@@ -480,7 +635,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(successMsg, 'success');
       return { ok: true, message: successMsg };
     },
-    [wallet, ownedShopItems, equipShopItem, profile?.uid, updatePreferences, notify],
+    [wallet, ownedShopItems, equipShopItem, firebaseUser, profile, updatePreferences, notify],
   );
 
   const grantReward = useCallback(
@@ -488,51 +643,88 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const finalReward = applyEventMultipliers(reward, activeEvents);
       if (finalReward.coins === 0 && finalReward.gems === 0 && finalReward.exp === 0) return;
 
-      setWallet((prev) => {
-        const next: PlayerWallet = {
-          ...prev,
-          coins: prev.coins + finalReward.coins,
-          gems: prev.gems + finalReward.gems,
-          exp: prev.exp + finalReward.exp,
-        };
-        savePlayerWallet(next, profile?.uid ?? null);
-        return next;
-      });
+      const prev = walletRef.current;
+      const next: PlayerWallet = {
+        ...prev,
+        coins: prev.coins + finalReward.coins,
+        gems: prev.gems + finalReward.gems,
+        exp: prev.exp + finalReward.exp,
+      };
+      walletRef.current = next;
+      setWallet(next);
+      savePlayerWallet(next, profile?.uid ?? null);
+
+      if (firebaseUser && profile) {
+        setPrivateSettings((ps) =>
+          ps
+            ? {
+                ...ps,
+                walletCoins: next.coins,
+                walletGems: next.gems,
+                walletExp: next.exp,
+              }
+            : ps,
+        );
+        void updateUserPrivateSettings(firebaseUser.uid, {
+          walletCoins: next.coins,
+          walletGems: next.gems,
+          walletExp: next.exp,
+        }).catch(() => {});
+      }
     },
-    [profile?.uid, activeEvents],
+    [firebaseUser, profile, activeEvents],
   );
 
   const claimDailyReward = useCallback(() => {
-    const multiplied = applyEventMultipliers({ coins: 60, gems: 12, exp: 35 }, activeEvents);
-    let wasClaimed = false;
-    setWallet((prev) => {
-      const { nextWallet, claimed } = applyDailyClaimToWallet(prev);
-      if (claimed) {
-        wasClaimed = true;
-        const boosted: PlayerWallet = {
-          ...nextWallet,
-          coins: prev.coins + multiplied.coins,
-          gems: prev.gems + multiplied.gems,
-          exp: prev.exp + multiplied.exp,
-        };
-        savePlayerWallet(boosted, profile?.uid ?? null);
-        return boosted;
-      }
-      return nextWallet;
-    });
-    if (wasClaimed) {
-      chessSound.playUiClick();
-      const eventNote =
-        activeEvents.doubleCoins || activeEvents.doubleGems || activeEvents.doubleExp
-          ? ' (2x Event Active!)'
-          : '';
-      notify(
-        `Daily reward claimed: +${multiplied.coins} Coins, +${multiplied.gems} Gems, +${multiplied.exp} EXP${eventNote}!`,
-        'success',
-      );
+    const current = walletRef.current;
+    const { nextWallet, claimed } = applyDailyClaimToWallet(current);
+    if (!claimed) {
+      return false;
     }
-    return wasClaimed;
-  }, [profile?.uid, notify, activeEvents]);
+
+    const multiplied = applyEventMultipliers({ coins: 60, gems: 12, exp: 35 }, activeEvents);
+    const boosted: PlayerWallet = {
+      ...nextWallet,
+      coins: current.coins + multiplied.coins,
+      gems: current.gems + multiplied.gems,
+      exp: current.exp + multiplied.exp,
+    };
+
+    walletRef.current = boosted;
+    setWallet(boosted);
+    savePlayerWallet(boosted, profile?.uid ?? null);
+
+    if (firebaseUser && profile) {
+      setPrivateSettings((ps) =>
+        ps
+          ? {
+              ...ps,
+              lastDailyClaimDate: boosted.lastDailyClaimDate,
+              walletCoins: boosted.coins,
+              walletGems: boosted.gems,
+              walletExp: boosted.exp,
+            }
+          : ps,
+      );
+      void updateUserPrivateSettings(firebaseUser.uid, {
+        lastDailyClaimDate: boosted.lastDailyClaimDate,
+        walletCoins: boosted.coins,
+        walletGems: boosted.gems,
+        walletExp: boosted.exp,
+      }).catch(() => {});
+    }
+
+    chessSound.playUiClick();
+    const eventNote =
+      activeEvents.doubleCoins || activeEvents.doubleGems || activeEvents.doubleExp
+        ? ' (2x Event Active!)'
+        : '';
+    notify(
+      `Daily reward claimed: +${multiplied.coins} Coins, +${multiplied.gems} Gems, +${multiplied.exp} EXP${eventNote}!`,
+      'success',
+    );
+    return true;
+  }, [firebaseUser, profile, notify, activeEvents]);
 
   const saveLocalGame = useCallback((rec: LocalGameRecord) => {
     setLocalGames(appendLocalGame(rec));
@@ -579,6 +771,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adaptiveBot = computeAdaptiveBotProfile(effectiveUserElo, botStats);
   const levelInfo = useMemo(() => computePlayerLevel(wallet.exp), [wallet.exp]);
   const dailyClaimAvailable = canClaimDailyReward(wallet.lastDailyClaimDate);
+  const dailyPuzzleStatus = useMemo(() => {
+    const cloudDate = profile?.lastDailyPuzzleDate ?? '';
+    const localDate = puzzleProgress.lastDailyDate ?? '';
+    const useCloud = Boolean(profile && cloudDate && cloudDate >= localDate);
+    return getDailyPuzzleStreakStatus({
+      currentStreak: useCloud
+        ? (profile?.dailyPuzzleStreak ?? 0)
+        : puzzleProgress.dailyStreak,
+      bestStreak: Math.max(
+        profile?.bestDailyPuzzleStreak ?? 0,
+        puzzleProgress.bestDailyStreak,
+      ),
+      lastSolvedUtcDate: useCloud ? cloudDate : localDate,
+    });
+  }, [profile, puzzleProgress.dailyStreak, puzzleProgress.bestDailyStreak, puzzleProgress.lastDailyDate]);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
@@ -598,9 +805,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         privateSettings,
         needsOnboarding,
         isAdmin,
+        isNetworkOnline,
         notifications,
         unreadCount,
+        friendsCount,
+        pendingFriendReqCount,
         refreshNotifications,
+        refreshSocialCounts,
         prefs,
         localGames,
         puzzleProgress,
@@ -611,6 +822,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         wallet,
         levelInfo,
         dailyClaimAvailable,
+        dailyPuzzleStatus,
         ownedShopItems,
         activeEvents,
         refreshEvents,

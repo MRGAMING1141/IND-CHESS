@@ -3,13 +3,13 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
   orderBy,
   query,
   serverTimestamp,
-  setDoc,
   startAfter,
   Timestamp,
   updateDoc,
@@ -214,7 +214,8 @@ export async function sendFriendRequest(
     }
 
     const now = serverTimestamp();
-    await setDoc(doc(db, 'friendRequests', reqId), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'friendRequests', reqId), {
       fromUid: me.uid,
       fromUsername: me.username,
       toUid: target.uid,
@@ -223,7 +224,8 @@ export async function sendFriendRequest(
       createdAt: now,
       updatedAt: now,
     });
-    await addDoc(collection(db, 'notifications'), {
+    const notifRef = doc(collection(db, 'notifications'));
+    batch.set(notifRef, {
       toUid: target.uid,
       fromUid: me.uid,
       type: 'friend_request',
@@ -233,10 +235,13 @@ export async function sendFriendRequest(
       read: false,
       createdAt: now,
     });
+    await batch.commit();
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message.includes('already') || error.message.includes('cannot add'))
+      (error.message.includes('already') ||
+        error.message.includes('cannot add') ||
+        error.message.includes('pending'))
     ) {
       throw error;
     }
@@ -269,6 +274,17 @@ export async function respondFriendRequest(
       usernameB: isFromFirst ? req.toUsername : req.fromUsername,
       createdAt: now,
     });
+    const confirmNotifRef = doc(collection(db, 'notifications'));
+    batch.set(confirmNotifRef, {
+      toUid: req.fromUid,
+      fromUid: req.toUid,
+      type: 'announcement',
+      title: 'Friend request accepted',
+      body: `@${req.toUsername} accepted your friend request on IND Chess.`,
+      linkGameId: '',
+      read: false,
+      createdAt: now,
+    });
   }
 
   try {
@@ -276,6 +292,24 @@ export async function respondFriendRequest(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `friendRequests/${req.id}`);
   }
+}
+
+export async function respondFriendRequestByUsers(
+  myUid: string,
+  fromUid: string,
+  accept: boolean,
+): Promise<{ status: 'accepted' | 'rejected' | 'not_pending' }> {
+  const reqId = `${fromUid}_${myUid}`;
+  const snap = await getDoc(doc(db, 'friendRequests', reqId));
+  if (!snap.exists()) {
+    return { status: 'not_pending' };
+  }
+  const data = snap.data() as Omit<FriendRequestDoc, 'id'>;
+  if (data.status !== 'pending' || data.toUid !== myUid) {
+    return { status: 'not_pending' };
+  }
+  await respondFriendRequest({ id: snap.id, ...data }, accept);
+  return { status: accept ? 'accepted' : 'rejected' };
 }
 
 export async function removeFriendship(friendshipId: string): Promise<void> {
@@ -286,6 +320,44 @@ export async function removeFriendship(friendshipId: string): Promise<void> {
   }
 }
 
+export async function fetchSocialCounts(uid: string): Promise<{
+  friendsCount: number;
+  pendingRequestsCount: number;
+}> {
+  try {
+    const [friendsCountSnap, pendingCountSnap] = await Promise.all([
+      getCountFromServer(query(collection(db, 'friendships'), where('uids', 'array-contains', uid))),
+      getCountFromServer(
+        query(
+          collection(db, 'friendRequests'),
+          where('toUid', '==', uid),
+          where('status', '==', 'pending'),
+        ),
+      ),
+    ]);
+    return {
+      friendsCount: friendsCountSnap.data().count,
+      pendingRequestsCount: pendingCountSnap.data().count,
+    };
+  } catch {
+    try {
+      const [friendsSnap, pendingSnap] = await Promise.all([
+        getDocs(query(collection(db, 'friendships'), where('uids', 'array-contains', uid), limit(50))),
+        getDocs(query(collection(db, 'friendRequests'), where('toUid', '==', uid), limit(30))),
+      ]);
+      const pendingRequestsCount = pendingSnap.docs.filter(
+        (d) => (d.data() as { status?: string }).status === 'pending',
+      ).length;
+      return {
+        friendsCount: friendsSnap.size,
+        pendingRequestsCount,
+      };
+    } catch {
+      return { friendsCount: 0, pendingRequestsCount: 0 };
+    }
+  }
+}
+
 export async function fetchFriendsAndRequests(uid: string): Promise<{
   friends: (FriendshipDoc & { peerProfile?: UserPublicProfile })[];
   incoming: FriendRequestDoc[];
@@ -293,9 +365,38 @@ export async function fetchFriendsAndRequests(uid: string): Promise<{
 }> {
   try {
     const [friendSnap, incSnap, outSnap] = await Promise.all([
-      getDocs(query(collection(db, 'friendships'), where('uids', 'array-contains', uid), limit(20))),
-      getDocs(query(collection(db, 'friendRequests'), where('toUid', '==', uid), limit(20))),
-      getDocs(query(collection(db, 'friendRequests'), where('fromUid', '==', uid), limit(20))),
+      getDocs(
+        query(
+          collection(db, 'friendships'),
+          where('uids', 'array-contains', uid),
+          orderBy('createdAt', 'desc'),
+          limit(25),
+        ),
+      ).catch(() =>
+        getDocs(query(collection(db, 'friendships'), where('uids', 'array-contains', uid), limit(25))),
+      ),
+      getDocs(
+        query(
+          collection(db, 'friendRequests'),
+          where('toUid', '==', uid),
+          where('status', '==', 'pending'),
+          orderBy('createdAt', 'desc'),
+          limit(20),
+        ),
+      ).catch(() =>
+        getDocs(query(collection(db, 'friendRequests'), where('toUid', '==', uid), limit(25))),
+      ),
+      getDocs(
+        query(
+          collection(db, 'friendRequests'),
+          where('fromUid', '==', uid),
+          where('status', '==', 'pending'),
+          orderBy('createdAt', 'desc'),
+          limit(20),
+        ),
+      ).catch(() =>
+        getDocs(query(collection(db, 'friendRequests'), where('fromUid', '==', uid), limit(25))),
+      ),
     ]);
 
     const friendships = friendSnap.docs.map((d) => ({
@@ -357,28 +458,62 @@ export async function sendMatchInviteNotification(
   }
 }
 
-/** Paginated one-time fetch for notifications (replaces persistent onSnapshot to save Firestore reads) */
+export interface NotificationsPageResult {
+  notifications: NotificationDoc[];
+  lastCursor: DocumentSnapshot | null;
+  hasMore: boolean;
+}
+
+/** Ordered + cursor-paginated one-time fetch for notifications */
+export async function fetchNotificationsPage(
+  uid: string,
+  options?: { pageLimit?: number; cursor?: DocumentSnapshot | null },
+): Promise<NotificationsPageResult> {
+  const pageLimit = options?.pageLimit ?? 20;
+  const cursor = options?.cursor ?? null;
+  try {
+    const constraints: QueryConstraint[] = [
+      where('toUid', '==', uid),
+      orderBy('createdAt', 'desc'),
+    ];
+    if (cursor) {
+      constraints.push(startAfter(cursor));
+    }
+    constraints.push(limit(pageLimit + 1));
+
+    const snap = await getDocs(query(collection(db, 'notifications'), ...constraints));
+    const hasMore = snap.docs.length > pageLimit;
+    const pageDocs = hasMore ? snap.docs.slice(0, pageLimit) : snap.docs;
+    return {
+      notifications: pageDocs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+      lastCursor: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+      hasMore,
+    };
+  } catch {
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'notifications'), where('toUid', '==', uid), limit(pageLimit)),
+      );
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) }))
+        .sort((a, b) => {
+          const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+          const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+      return { notifications: list, lastCursor: null, hasMore: false };
+    } catch {
+      return { notifications: [], lastCursor: null, hasMore: false };
+    }
+  }
+}
+
 export async function fetchNotifications(
   uid: string,
   pageLimit: number = 20,
 ): Promise<NotificationDoc[]> {
-  try {
-    const q = query(
-      collection(db, 'notifications'),
-      where('toUid', '==', uid),
-      limit(pageLimit),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) }))
-      .sort((a, b) => {
-        const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-        const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-        return tb - ta;
-      });
-  } catch {
-    return [];
-  }
+  const res = await fetchNotificationsPage(uid, { pageLimit });
+  return res.notifications;
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -419,12 +554,19 @@ export async function recordPuzzleAttemptToCloud(
     solved: boolean;
     hintsUsed: number;
     ratingDelta: number;
+    dailyStreak?: {
+      dailyPuzzleStreak: number;
+      bestDailyPuzzleStreak: number;
+      lastDailyPuzzleDate: string;
+    };
   },
 ): Promise<void> {
   const clampedDelta = Math.max(-40, Math.min(40, Math.round(payload.ratingDelta)));
   const now = serverTimestamp();
   try {
-    await addDoc(collection(db, 'puzzleAttempts'), {
+    const batch = writeBatch(db);
+    const attemptRef = doc(collection(db, 'puzzleAttempts'));
+    batch.set(attemptRef, {
       uid: profile.uid,
       puzzleId: payload.puzzleId,
       category: payload.category,
@@ -434,12 +576,28 @@ export async function recordPuzzleAttemptToCloud(
       ratingDelta: clampedDelta,
       createdAt: now,
     });
-    await updateDoc(doc(db, 'users', profile.uid), {
+    const userUpdates: Record<string, unknown> = {
       puzzleRating: Math.min(3500, Math.max(100, profile.puzzleRating + clampedDelta)),
       puzzleStreak: payload.solved ? profile.puzzleStreak + 1 : 0,
       puzzlesSolved: profile.puzzlesSolved + (payload.solved ? 1 : 0),
       updatedAt: now,
-    });
+    };
+    if (payload.solved && payload.dailyStreak) {
+      const currentCloudStreak = Math.max(0, Math.floor(profile.dailyPuzzleStreak ?? 0));
+      const safeStreak = Math.min(
+        currentCloudStreak + 1,
+        Math.max(0, Math.floor(payload.dailyStreak.dailyPuzzleStreak)),
+      );
+      userUpdates.dailyPuzzleStreak = safeStreak;
+      userUpdates.bestDailyPuzzleStreak = Math.max(
+        safeStreak,
+        Math.floor(profile.bestDailyPuzzleStreak ?? 0),
+        Math.floor(payload.dailyStreak.bestDailyPuzzleStreak),
+      );
+      userUpdates.lastDailyPuzzleDate = payload.dailyStreak.lastDailyPuzzleDate;
+    }
+    batch.update(doc(db, 'users', profile.uid), userUpdates);
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'puzzleAttempts');
   }
@@ -476,17 +634,28 @@ export async function submitAbuseReport(payload: {
 
 export async function fetchPublishedAnnouncements(): Promise<AnnouncementDoc[]> {
   try {
-    const q = query(collection(db, 'announcements'), where('published', '==', true), limit(10));
+    const q = query(
+      collection(db, 'announcements'),
+      where('published', '==', true),
+      orderBy('createdAt', 'desc'),
+      limit(10),
+    );
     const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<AnnouncementDoc, 'id'>) }))
-      .sort((a, b) => {
-        const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-        const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-        return tb - ta;
-      });
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AnnouncementDoc, 'id'>) }));
   } catch {
-    return [];
+    try {
+      const q = query(collection(db, 'announcements'), where('published', '==', true), limit(10));
+      const snap = await getDocs(q);
+      return snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<AnnouncementDoc, 'id'>) }))
+        .sort((a, b) => {
+          const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+          const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+    } catch {
+      return [];
+    }
   }
 }
 
@@ -500,10 +669,18 @@ export async function fetchAdminDashboardData(): Promise<{
 }> {
   try {
     const [uSnap, rSnap, aSnap, lSnap] = await Promise.all([
-      getDocs(query(collection(db, 'users'), limit(20))),
-      getDocs(query(collection(db, 'reports'), limit(20))),
-      getDocs(query(collection(db, 'announcements'), limit(20))),
-      getDocs(query(collection(db, 'adminLogs'), limit(20))),
+      getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(20))).catch(() =>
+        getDocs(query(collection(db, 'users'), limit(20))),
+      ),
+      getDocs(query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(20))).catch(() =>
+        getDocs(query(collection(db, 'reports'), limit(20))),
+      ),
+      getDocs(query(collection(db, 'announcements'), orderBy('createdAt', 'desc'), limit(20))).catch(
+        () => getDocs(query(collection(db, 'announcements'), limit(20))),
+      ),
+      getDocs(query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(20))).catch(() =>
+        getDocs(query(collection(db, 'adminLogs'), limit(20))),
+      ),
     ]);
     return {
       users: uSnap.docs.map((d) => d.data() as UserPublicProfile),
@@ -523,14 +700,16 @@ export async function adminSetUserStatus(
 ): Promise<void> {
   const now = serverTimestamp();
   try {
-    await updateDoc(doc(db, 'users', targetUid), { status, updatedAt: now });
-    await addDoc(collection(db, 'adminLogs'), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', targetUid), { status, updatedAt: now });
+    batch.set(doc(collection(db, 'adminLogs')), {
       adminUid,
       action: `USER_${status.toUpperCase()}`,
       targetId: targetUid,
       summary: `Set account status of ${targetUid} to ${status}.`,
       createdAt: now,
     });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${targetUid}`);
   }
@@ -543,14 +722,16 @@ export async function adminSetUserVerified(
 ): Promise<void> {
   const now = serverTimestamp();
   try {
-    await updateDoc(doc(db, 'users', targetUid), { verified, updatedAt: now });
-    await addDoc(collection(db, 'adminLogs'), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', targetUid), { verified, updatedAt: now });
+    batch.set(doc(collection(db, 'adminLogs')), {
       adminUid,
       action: verified ? 'USER_VERIFIED' : 'USER_UNVERIFIED',
       targetId: targetUid,
       summary: `${verified ? 'Granted' : 'Removed'} verified blue tick for ${targetUid}.`,
       createdAt: now,
     });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${targetUid}`);
   }
@@ -564,18 +745,20 @@ export async function adminResolveReport(
 ): Promise<void> {
   const now = serverTimestamp();
   try {
-    await updateDoc(doc(db, 'reports', reportId), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'reports', reportId), {
       status,
       resolutionNote: resolutionNote.trim().slice(0, 300),
       updatedAt: now,
     });
-    await addDoc(collection(db, 'adminLogs'), {
+    batch.set(doc(collection(db, 'adminLogs')), {
       adminUid,
       action: `REPORT_${status.toUpperCase()}`,
       targetId: reportId,
       summary: `Marked report ${reportId} as ${status}.`,
       createdAt: now,
     });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `reports/${reportId}`);
   }
@@ -587,7 +770,9 @@ export async function adminPublishAnnouncement(
 ): Promise<void> {
   const now = serverTimestamp();
   try {
-    const ref = await addDoc(collection(db, 'announcements'), {
+    const batch = writeBatch(db);
+    const annRef = doc(collection(db, 'announcements'));
+    batch.set(annRef, {
       title: payload.title.trim().slice(0, 100),
       body: payload.body.trim().slice(0, 1000),
       category: payload.category,
@@ -596,13 +781,14 @@ export async function adminPublishAnnouncement(
       createdAt: now,
       updatedAt: now,
     });
-    await addDoc(collection(db, 'adminLogs'), {
+    batch.set(doc(collection(db, 'adminLogs')), {
       adminUid,
       action: 'ANNOUNCEMENT_CREATED',
-      targetId: ref.id,
+      targetId: annRef.id,
       summary: `Published announcement: ${payload.title.trim().slice(0, 80)}`,
       createdAt: now,
     });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'announcements');
   }
@@ -633,7 +819,8 @@ export async function adminUpdateActiveEvents(
   const now = serverTimestamp();
   const cleanTitle = config.eventTitle.trim().slice(0, 80);
   try {
-    await setDoc(doc(db, 'appConfig', 'events'), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'appConfig', 'events'), {
       doubleCoins: Boolean(config.doubleCoins),
       doubleExp: Boolean(config.doubleExp),
       doubleGems: Boolean(config.doubleGems),
@@ -648,13 +835,14 @@ export async function adminUpdateActiveEvents(
     ]
       .filter(Boolean)
       .join(', ');
-    await addDoc(collection(db, 'adminLogs'), {
+    batch.set(doc(collection(db, 'adminLogs')), {
       adminUid,
       action: 'EVENT_UPDATED',
       targetId: 'events',
       summary: `${cleanTitle || 'Live Event'}: ${activeFlags || 'No active multipliers'}`,
       createdAt: now,
     });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'appConfig/events');
   }

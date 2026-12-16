@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PieceSymbol, Square } from 'chess.js';
 import {
   BookOpen,
+  Check,
   History,
   Home,
   Menu,
@@ -40,6 +41,7 @@ import {
   deleteNotification,
   markAllNotificationsRead,
   markNotificationRead,
+  respondFriendRequestByUsers,
 } from './lib/socialService';
 import { fetchGameById, joinWaitingGame } from './lib/multiplayerService';
 import type { GameMode, PageId } from './chess/types';
@@ -74,7 +76,10 @@ export default function App() {
     needsOnboarding,
     isAdmin,
     notifications,
+    friendsCount,
+    pendingFriendReqCount,
     refreshNotifications,
+    refreshSocialCounts,
     prefs,
     toast,
     handleGoogleLogin,
@@ -89,6 +94,7 @@ export default function App() {
   const [launchConfig, setLaunchConfig] = useState<PlayLaunchConfig | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [busyNotifId, setBusyNotifId] = useState<string | null>(null);
 
   // Deep link support for ?join=ROOMCODE, ?addFriend=USERNAME, or ?autostart=1
   useEffect(() => {
@@ -154,24 +160,42 @@ export default function App() {
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
     const active = page === item.id;
+    const isFriends = item.id === 'Friends';
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => handleNavigate(item.id)}
-        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
+        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
           active
             ? 'bg-[#EAEAE6] dark:bg-[#1E1E1E] text-[#141518] dark:text-[#FFFFFF] font-semibold'
             : 'text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#181818] hover:text-[#141518] dark:hover:text-[#F4F5F7] font-medium'
         }`}
       >
-        <Icon
-          size={17}
-          className={`shrink-0 ${
-            active ? 'text-[#141518] dark:text-[#FFFFFF]' : 'text-[#717580] dark:text-[#737373]'
-          }`}
-        />
-        <span>{item.label}</span>
+        <span className="flex items-center gap-3 min-w-0">
+          <Icon
+            size={17}
+            className={`shrink-0 ${
+              active ? 'text-[#141518] dark:text-[#FFFFFF]' : 'text-[#717580] dark:text-[#737373]'
+            }`}
+          />
+          <span>{item.label}</span>
+        </span>
+        {isFriends && profile && pendingFriendReqCount > 0 ? (
+          <span
+            data-testid="nav-friends-pending-badge"
+            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E8B400] text-[#0F0F0F]"
+          >
+            {pendingFriendReqCount}
+          </span>
+        ) : isFriends && profile ? (
+          <span
+            data-testid="nav-friends-count"
+            className="font-mono-num text-xs text-[#717580] dark:text-[#8E93A0]"
+          >
+            {friendsCount}
+          </span>
+        ) : null}
       </button>
     );
   };
@@ -305,6 +329,73 @@ export default function App() {
                         </div>
                       </div>
                       <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{n.body}</p>
+                      {n.type === 'friend_request' && n.fromUid && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={busyNotifId === n.id}
+                            onClick={async () => {
+                              if (!profile) return;
+                              setBusyNotifId(n.id);
+                              try {
+                                const res = await respondFriendRequestByUsers(profile.uid, n.fromUid, true);
+                                await markNotificationRead(n.id);
+                                await Promise.all([refreshNotifications(), refreshSocialCounts()]);
+                                if (res.status === 'accepted') {
+                                  notify('Friend request accepted!', 'success');
+                                } else {
+                                  notify('This friend request was already handled.', 'info');
+                                }
+                              } catch (err) {
+                                notify(
+                                  err instanceof Error ? err.message : 'Unable to accept friend request.',
+                                  'error',
+                                );
+                              } finally {
+                                setBusyNotifId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-[11px] font-bold disabled:opacity-50"
+                          >
+                            <Check size={12} /> Accept
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyNotifId === n.id}
+                            onClick={async () => {
+                              if (!profile) return;
+                              setBusyNotifId(n.id);
+                              try {
+                                await respondFriendRequestByUsers(profile.uid, n.fromUid, false);
+                                await markNotificationRead(n.id);
+                                await Promise.all([refreshNotifications(), refreshSocialCounts()]);
+                                notify('Friend request declined.', 'info');
+                              } catch (err) {
+                                notify(
+                                  err instanceof Error ? err.message : 'Unable to decline request.',
+                                  'error',
+                                );
+                              } finally {
+                                setBusyNotifId(null);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-md border border-[#D8D8D4] dark:border-[#2C2C2C] text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void markNotificationRead(n.id);
+                              setNotifOpen(false);
+                              setPage('Friends');
+                            }}
+                            className="text-[11px] font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline ml-auto"
+                          >
+                            View Friends
+                          </button>
+                        </div>
+                      )}
                       {n.linkGameId && (
                         <button
                           type="button"
@@ -457,19 +548,29 @@ export default function App() {
                 .map((item) => {
                   const Icon = item.icon;
                   const active = page === item.id;
+                  const isFriends = item.id === 'Friends';
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleNavigate(item.id)}
-                      className={`flex items-center gap-2.5 px-3.5 py-3 rounded-lg text-sm font-medium ${
+                      className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-sm font-medium ${
                         active
                           ? 'bg-[#EAEAE6] dark:bg-[#222222] text-[#141518] dark:text-white font-semibold'
                           : 'bg-[#F5F5F3] dark:bg-[#121212] text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
-                      <Icon size={16} />
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-2.5">
+                        <Icon size={16} />
+                        <span>{item.label}</span>
+                      </span>
+                      {isFriends && profile && pendingFriendReqCount > 0 ? (
+                        <span className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E8B400] text-[#0F0F0F]">
+                          {pendingFriendReqCount}
+                        </span>
+                      ) : isFriends && profile ? (
+                        <span className="font-mono-num text-xs opacity-75">{friendsCount}</span>
+                      ) : null}
                     </button>
                   );
                 })}

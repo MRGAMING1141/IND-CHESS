@@ -28,6 +28,7 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { QrCodeCard } from '../components/QrCodeCard';
+import { isPlayerOnline } from '../chess/hardening';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
 const QUICK_CHALLENGE_CONTROLS = ['1+0', '3+0', '5+0', '10+0', '15+10'] as const;
@@ -41,6 +42,9 @@ export function FriendsPage() {
     setPage,
     pendingFriendUsername,
     setPendingFriendUsername,
+    friendsCount,
+    pendingFriendReqCount,
+    refreshSocialCounts,
   } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState<UserPublicProfile[]>([]);
@@ -74,10 +78,13 @@ export function FriendsPage() {
       setFriends(social.friends);
       setIncoming(social.incoming);
       setOutgoing(social.outgoing);
+      if (profile) {
+        void refreshSocialCounts();
+      }
     } finally {
       setLoading(false);
     }
-  }, [profile]);
+  }, [profile, refreshSocialCounts]);
 
   useEffect(() => {
     void loadSocial();
@@ -263,7 +270,7 @@ export function FriendsPage() {
               </span>
             </div>
             <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
-              {u.rating} ELO · {u.country} · {u.isOnline ? 'Online' : 'Offline'}
+              {u.rating} ELO · {u.country} · {isPlayerOnline(u.isOnline, u.lastSeenAt) ? 'Online' : 'Offline'}
             </div>
           </div>
         </button>
@@ -366,6 +373,31 @@ export function FriendsPage() {
             <QrCode size={14} />
             {creatingQrChallenge ? 'Creating...' : '1v1 QR Challenge'}
           </button>
+        </div>
+      </div>
+
+      {/* Friends Summary Counter Strip */}
+      <div
+        data-testid="friends-counter"
+        className="grid grid-cols-3 gap-3"
+      >
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF]">Friends</div>
+          <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+            {profile ? friends.length : friendsCount}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF]">Online Now</div>
+          <div className="font-mono-num text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+            {friends.filter((f) => f.peerProfile && isPlayerOnline(f.peerProfile.isOnline, f.peerProfile.lastSeenAt)).length}
+          </div>
+        </div>
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF]">Pending Requests</div>
+          <div className="font-mono-num text-xl font-bold text-[#B58900] dark:text-[#E8B400] mt-0.5">
+            {profile ? incoming.length : pendingFriendReqCount}
+          </div>
         </div>
       </div>
 
@@ -527,7 +559,11 @@ export function FriendsPage() {
                             </span>
                           </div>
                           <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
-                            {peer ? `${peer.rating} ELO · ${peer.country} · ${peer.isOnline ? 'Online' : 'Offline'}` : 'IND Chess player'}
+                            {peer
+                              ? `${peer.rating} ELO · ${peer.country} · ${
+                                  isPlayerOnline(peer.isOnline, peer.lastSeenAt) ? 'Online' : 'Offline'
+                                }`
+                              : 'IND Chess player'}
                           </div>
                         </div>
                       </button>

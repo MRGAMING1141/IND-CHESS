@@ -50,6 +50,7 @@ export function AdminPage() {
     profile,
     activeEvents,
     refreshEvents,
+    refreshSocialCounts,
     notify,
     setActiveOnlineGameId,
     setPage,
@@ -100,12 +101,15 @@ export function AdminPage() {
       setFriends(social.friends);
       setIncoming(social.incoming);
       setOutgoing(social.outgoing);
+      if (profile) {
+        void refreshSocialCounts();
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to load admin records.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [notify, profile]);
+  }, [notify, profile, refreshSocialCounts]);
 
   useEffect(() => {
     if (isAdmin) {

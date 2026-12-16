@@ -18,13 +18,21 @@ export type AiDifficulty = 'Beginner' | 'Easy' | 'Medium' | 'Hard' | 'Expert' | 
 
 export type ThemeMode = 'dark' | 'light';
 
-export type BoardThemeId = 'forest' | 'walnut' | 'slate' | 'marble' | 'obsidian_gold' | 'sandstone';
+export type BoardThemeId =
+  | 'forest'
+  | 'walnut'
+  | 'slate'
+  | 'marble'
+  | 'obsidian_gold'
+  | 'sandstone'
+  | 'royal_crimson'
+  | 'midnight_indigo';
 
-export type PieceStyleId = 'classic' | 'royal_gold' | 'neo_minimal';
+export type PieceStyleId = 'classic' | 'royal_gold' | 'neo_minimal' | 'jade_emperor';
 
-export type SoundPackId = 'classic_wood' | 'marble_click' | 'studio_bass';
+export type SoundPackId = 'classic_wood' | 'marble_click' | 'studio_bass' | 'crystal_chime';
 
-export type AnimationPackId = 'standard' | 'cinema_reel';
+export type AnimationPackId = 'standard' | 'cinema_reel' | 'emerald_surge';
 
 export type PieceAnimationStyle = 'slide' | 'jump' | 'off';
 
@@ -80,6 +88,9 @@ export interface UserPublicProfile {
   puzzleRating: number;
   puzzleStreak: number;
   puzzlesSolved: number;
+  dailyPuzzleStreak?: number;
+  bestDailyPuzzleStreak?: number;
+  lastDailyPuzzleDate?: string;
   showFriendsPublicly: boolean;
   allowChallenges: boolean;
   status: 'active' | 'suspended' | 'banned';
@@ -106,7 +117,13 @@ export interface UserPrivateSettings {
   soundVolume?: number;
   pieceAnimation?: PieceAnimationStyle;
   showCoordinates: boolean;
+  showHintArrows?: boolean;
   blockedUids: string[];
+  lastDailyClaimDate?: string;
+  walletCoins?: number;
+  walletGems?: number;
+  walletExp?: number;
+  ownedShopItems?: string[];
   createdAt: unknown;
   updatedAt: unknown;
 }
@@ -346,6 +363,22 @@ export const BOARD_THEMES: Record<
     dark: '#A47148',
     lastLight: '#F4DF89',
     lastDark: '#C49A45',
+    selected: '#E8B400',
+  },
+  royal_crimson: {
+    name: 'Royal Crimson',
+    light: '#F6ECE8',
+    dark: '#8C2D38',
+    lastLight: '#FCE59E',
+    lastDark: '#C86D4B',
+    selected: '#E8B400',
+  },
+  midnight_indigo: {
+    name: 'Midnight Indigo',
+    light: '#E8ECF5',
+    dark: '#313F6B',
+    lastLight: '#CDE0FF',
+    lastDark: '#5573B8',
     selected: '#E8B400',
   },
 };

@@ -11,6 +11,8 @@ import {
   formatReadableError,
   getLeaderboardWindowStartMs,
   getOpponentDisconnectState,
+  isPlayerOnline,
+  mergeCloudAndLocalWallet,
   resolveLocalHistoryOutcome,
 } from './hardening';
 import { canChangeUsername } from './validation';
@@ -73,7 +75,7 @@ test('draw offer allows only 1 pending offer and enforces 30s cooldown', () => {
   assert.equal(afterCooldown.allowed, true);
 });
 
-test('anti-self-farming blocks same UID, same device ID, and same IP hash within 10 mins for rated games', () => {
+test('anti-self-farming blocks same UID, same device, or shared IP with unverified device, while allowing distinct devices on hotspot', () => {
   assert.equal(
     checkRatedSelfFarming({ rated: true, uidA: 'u1', uidB: 'u1' }).code,
     'same_uid',
@@ -82,12 +84,26 @@ test('anti-self-farming blocks same UID, same device ID, and same IP hash within
     checkRatedSelfFarming({ rated: true, uidA: 'u1', uidB: 'u2', deviceIdA: 'dev_1', deviceIdB: 'dev_1' }).code,
     'same_device',
   );
+  // Distinct persistent devices on the same Wi-Fi/mobile hotspot are allowed to play rated matches
   assert.equal(
     checkRatedSelfFarming({
       rated: true,
       uidA: 'u1',
       uidB: 'u2',
       deviceIdA: 'dev_1',
+      deviceIdB: 'dev_2',
+      ipHashA: 'hash_abc',
+      ipHashB: 'hash_abc',
+    }).allowedRated,
+    true,
+  );
+  // Ephemeral/missing device IDs on the same IP remain blocked
+  assert.equal(
+    checkRatedSelfFarming({
+      rated: true,
+      uidA: 'u1',
+      uidB: 'u2',
+      deviceIdA: 'dev_ephemeral',
       deviceIdB: 'dev_2',
       ipHashA: 'hash_abc',
       ipHashB: 'hash_abc',
@@ -181,4 +197,33 @@ test('resolveLocalHistoryOutcome determines win/loss accurately when human plays
     ),
     'other',
   );
+});
+
+test('isPlayerOnline requires fresh heartbeat and active isOnline flag', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(isPlayerOnline(false, { toMillis: () => now - 5_000 }, now), false);
+  assert.equal(isPlayerOnline(true, { toMillis: () => now - 60_000 }, now), true);
+  assert.equal(isPlayerOnline(true, { toMillis: () => now - 190_000 }, now), false);
+});
+
+test('mergeCloudAndLocalWallet keeps latest daily claim date and prefers cloud currency when present', () => {
+  const res = mergeCloudAndLocalWallet(
+    { coins: 120, gems: 20, exp: 50, lastDailyClaimDate: '2026-12-15' },
+    { walletCoins: 300, walletGems: 45, walletExp: 180, lastDailyClaimDate: '2026-12-16' },
+    90,
+  );
+  assert.equal(res.wallet.coins, 300);
+  assert.equal(res.wallet.gems, 45);
+  assert.equal(res.wallet.exp, 180);
+  assert.equal(res.wallet.lastDailyClaimDate, '2026-12-16');
+  assert.equal(res.needsCloudBackfill, false);
+
+  const backfill = mergeCloudAndLocalWallet(
+    { coins: 150, gems: 25, exp: 70, lastDailyClaimDate: '2026-12-16' },
+    { lastDailyClaimDate: '' },
+    40,
+  );
+  assert.equal(backfill.wallet.coins, 150);
+  assert.equal(backfill.wallet.lastDailyClaimDate, '2026-12-16');
+  assert.equal(backfill.needsCloudBackfill, true);
 });

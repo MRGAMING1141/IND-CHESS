@@ -82,6 +82,26 @@ export const SHOP_ITEMS: ShopItem[] = [
     currency: 'coins',
   },
   {
+    id: 'board:royal_crimson',
+    itemKey: 'royal_crimson',
+    category: 'board',
+    name: 'Royal Crimson',
+    description: 'Warm parchment light squares paired with rich velvet crimson.',
+    price: 150,
+    currency: 'coins',
+    badgeText: 'New',
+  },
+  {
+    id: 'board:midnight_indigo',
+    itemKey: 'midnight_indigo',
+    category: 'board',
+    name: 'Midnight Indigo',
+    description: 'Cool starlight ivory squares with deep tournament indigo.',
+    price: 190,
+    currency: 'coins',
+    badgeText: 'New',
+  },
+  {
     id: 'board:sandstone',
     itemKey: 'sandstone',
     category: 'board',
@@ -129,6 +149,16 @@ export const SHOP_ITEMS: ShopItem[] = [
     price: 220,
     currency: 'coins',
   },
+  {
+    id: 'pieces:jade_emperor',
+    itemKey: 'jade_emperor',
+    category: 'pieces',
+    name: 'Jade Emperor Carved',
+    description: 'Luminous jade-and-ivory tournament figures with polished stone highlights.',
+    price: 200,
+    currency: 'coins',
+    badgeText: 'Free-to-Earn',
+  },
 
   // Sound Packs (Gems)
   {
@@ -159,6 +189,16 @@ export const SHOP_ITEMS: ShopItem[] = [
     price: 35,
     currency: 'gems',
   },
+  {
+    id: 'sound:crystal_chime',
+    itemKey: 'crystal_chime',
+    category: 'sound',
+    name: 'Crystal Resonant Chime',
+    description: 'Shimmering harmonic chime on slides and crisp crystalline capture strike.',
+    price: 25,
+    currency: 'gems',
+    badgeText: 'Free-to-Earn',
+  },
 
   // Animation & Checkmate Packs (Gems)
   {
@@ -179,6 +219,16 @@ export const SHOP_ITEMS: ShopItem[] = [
     description: 'Crisp gold shockwave ring on captures and dramatic checkmate impact flash.',
     price: 30,
     currency: 'gems',
+  },
+  {
+    id: 'animation:emerald_surge',
+    itemKey: 'emerald_surge',
+    category: 'animation',
+    name: 'Emerald Surge VFX Pack',
+    description: 'Radiant emerald ripple ring on captures with luminous shard trails.',
+    price: 35,
+    currency: 'gems',
+    badgeText: 'Free-to-Earn',
   },
 ];
 

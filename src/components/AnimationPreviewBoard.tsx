@@ -101,10 +101,16 @@ export function AnimationPreviewBoard({
       setFen(scenario.beforeFen);
 
       const usedStyle = forceStyle ?? animationStyle;
+      const packLabel =
+        animationPack === 'cinema_reel'
+          ? 'Checkmate Reel FX'
+          : animationPack === 'emerald_surge'
+            ? 'Emerald Surge FX'
+            : 'Standard FX';
       setStatusNote(
         usedStyle === 'off'
           ? `Running "${scenario.label}" with Piece Animation Off`
-          : `Running "${scenario.label}" (${usedStyle.toUpperCase()} · ${animationPack === 'cinema_reel' ? 'Checkmate Reel FX' : 'Standard FX'})`,
+          : `Running "${scenario.label}" (${usedStyle.toUpperCase()} · ${packLabel})`,
       );
 
       timerRef.current = window.setTimeout(() => {
@@ -229,7 +235,11 @@ export function AnimationPreviewBoard({
               onClick={() => runScenario('checkmate')}
               className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              {animationPack === 'cinema_reel' ? <Flame size={12} /> : <Sparkles size={12} />}
+              {animationPack === 'cinema_reel' || animationPack === 'emerald_surge' ? (
+                <Flame size={12} />
+              ) : (
+                <Sparkles size={12} />
+              )}
               Checkmate Reel
             </button>
           </div>

@@ -69,13 +69,17 @@ export function ShopPage() {
   const [animPreviewId, setAnimPreviewId] = useState<string | null>(null);
   const [animPreviewTick, setAnimPreviewTick] = useState(0);
 
-  const visibleItems =
-    category === 'all' ? SHOP_ITEMS : SHOP_ITEMS.filter((item) => item.category === category);
+  const sectionDefs: { id: ShopCategory; title: string; subtitle: string }[] = [
+    { id: 'board', title: 'Boards', subtitle: 'Free-to-earn tournament surfaces unlocked with Coins.' },
+    { id: 'pieces', title: 'Piece Sets', subtitle: 'Distinctive carved silhouettes unlocked with Coins.' },
+    { id: 'sound', title: 'Sound Packs', subtitle: 'Crafted WebAudio soundscapes unlocked with Gems.' },
+    { id: 'animation', title: 'Animations & Reels', subtitle: 'Capture shockwaves & checkmate reels unlocked with Gems.' },
+  ];
 
   function triggerAnimationPreview(packId: string) {
-    const isCinema = packId.includes('cinema');
+    const isReel = packId.includes('cinema') || packId.includes('emerald');
     chessSound.playCapture();
-    if (isCinema) {
+    if (isReel) {
       window.setTimeout(() => chessSound.playCheckmate(true), 120);
     }
     setAnimPreviewId(packId);
@@ -156,17 +160,34 @@ export function ShopPage() {
         />
       )}
 
-      {/* Shop Catalog Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {visibleItems.map((item) => {
-          const owned = ownedShopItems.includes(item.id) || item.price === 0;
-          const equipped = isItemEquipped(item, prefs);
-          const affordable = canAffordShopItem(wallet, item);
+      {/* Shop Catalog Grid (Grouped cleanly by section when viewing All Items) */}
+      {(category === 'all' ? sectionDefs : sectionDefs.filter((s) => s.id === category)).map((sec) => {
+        const sectionItems = SHOP_ITEMS.filter((item) => item.category === sec.id);
+        return (
+          <section key={sec.id} data-testid={`shop-section-${sec.id}`} className="space-y-3">
+            {category === 'all' && (
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#141518] dark:text-[#F4F5F7]">
+                    {sec.title}
+                  </h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{sec.subtitle}</p>
+                </div>
+                <span className="font-mono-num text-xs font-semibold text-[#717580] dark:text-[#8E93A0]">
+                  {sectionItems.length} items
+                </span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {sectionItems.map((item) => {
+                const owned = ownedShopItems.includes(item.id) || item.price === 0;
+                const equipped = isItemEquipped(item, prefs);
+                const affordable = canAffordShopItem(wallet, item);
 
-          return (
-            <article
-              key={item.id}
-              data-testid={`shop-item-${item.id}`}
+                return (
+                  <article
+                    key={item.id}
+                    data-testid={`shop-item-${item.id}`}
               className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#161616] transition-colors ${
                 equipped
                   ? 'border-[#E8B400]'
@@ -248,6 +269,8 @@ export function ShopPage() {
                 {item.category === 'animation' && (() => {
                   const isPlaying = animPreviewId === item.id;
                   const isCinema = item.itemKey === 'cinema_reel';
+                  const isEmerald = item.itemKey === 'emerald_surge';
+                  const isReel = isCinema || isEmerald;
                   const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
                   return (
                     <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 relative flex items-center justify-between px-4 bg-[#121212]">
@@ -276,14 +299,26 @@ export function ShopPage() {
                                 key={`fx-${animPreviewTick}`}
                                 className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
                               >
-                                <span className="absolute w-9 h-9 rounded-full bg-[#FFF7D6]/80 animate-impact-flash" />
+                                <span
+                                  className={`absolute w-9 h-9 rounded-full animate-impact-flash ${
+                                    isEmerald ? 'bg-[#6EE7B7]/80' : 'bg-[#FFF7D6]/80'
+                                  }`}
+                                />
                                 <span className="absolute inset-0 flex items-center justify-center animate-captured-shatter">
                                   <ChessPieceSvg type="p" color="b" pieceStyle={prefs.pieceStyle} className="w-7 h-7" />
                                 </span>
-                                {isCinema && (
+                                {isReel && (
                                   <>
-                                    <span className="absolute w-11 h-11 rounded-full border-2 border-[#E8B400] animate-reel-ring" />
-                                    <span className="absolute w-11 h-11 rounded-full border border-[#FFF3B0] animate-reel-ring-delayed" />
+                                    <span
+                                      className={`absolute w-11 h-11 rounded-full border-2 animate-reel-ring ${
+                                        isEmerald ? 'border-[#10B981]' : 'border-[#E8B400]'
+                                      }`}
+                                    />
+                                    <span
+                                      className={`absolute w-11 h-11 rounded-full border animate-reel-ring-delayed ${
+                                        isEmerald ? 'border-[#6EE7B7]' : 'border-[#FFF3B0]'
+                                      }`}
+                                    />
                                   </>
                                 )}
                                 {PREVIEW_DUST.map((p) => (
@@ -294,7 +329,12 @@ export function ShopPage() {
                                       {
                                         width: `${p.sizePx}px`,
                                         height: `${p.sizePx}px`,
-                                        backgroundColor: isCinema && p.id % 2 === 0 ? '#E8B400' : p.color,
+                                        backgroundColor:
+                                          isEmerald && p.id % 2 === 0
+                                            ? '#10B981'
+                                            : isCinema && p.id % 2 === 0
+                                              ? '#E8B400'
+                                              : p.color,
                                         animationDelay: `${p.delayMs}ms`,
                                         '--dust-x': `${p.dxPx}px`,
                                         '--dust-y': `${p.dyPx}px`,
@@ -316,16 +356,24 @@ export function ShopPage() {
                         </div>
                         <div style={{ backgroundColor: t.light }} className="relative flex items-center justify-center">
                           <ChessPieceSvg type="k" color="b" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />
-                          {isPlaying && isCinema && (
-                            <span className="absolute inset-0 bg-rose-600/45 ring-2 ring-inset ring-rose-500 pointer-events-none" />
+                          {isPlaying && isReel && (
+                            <span
+                              className={`absolute inset-0 pointer-events-none ring-2 ring-inset ${
+                                isEmerald ? 'bg-emerald-600/40 ring-emerald-400' : 'bg-rose-600/45 ring-rose-500'
+                              }`}
+                            />
                           )}
                         </div>
                       </div>
 
                       <div className="pl-3 flex-1 flex flex-col items-end gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E8B400]">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11px] font-bold ${
+                            isEmerald ? 'text-[#34D399]' : 'text-[#E8B400]'
+                          }`}
+                        >
                           <Sparkles size={13} />
-                          {isCinema ? 'Reel Impact' : 'Standard'}
+                          {isEmerald ? 'Emerald Surge' : isCinema ? 'Reel Impact' : 'Standard'}
                         </span>
                         <button
                           type="button"
@@ -404,10 +452,13 @@ export function ShopPage() {
                     : `Need ${item.price} ${item.currency === 'coins' ? 'Coins' : 'Gems'}`}
                 </button>
               )}
-            </article>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
           );
         })}
-      </div>
     </div>
   );
 }

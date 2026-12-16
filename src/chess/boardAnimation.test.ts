@@ -4,8 +4,10 @@ import { Chess } from 'chess.js';
 import {
   buildDustBurstParticles,
   buildPieceFlightKeyframes,
+  computeHintArrowGeometry,
   computeMoveDeltaSquares,
   detectCapturedPieceForMove,
+  getCastlingRookCompanionMove,
   snapshotBoardFromFen,
   squareToVisualCoords,
 } from './boardAnimation';
@@ -86,3 +88,30 @@ test('buildDustBurstParticles returns non-empty radial particle specs', () => {
   assert.equal(particles.length, 8);
   assert.ok(particles.some((p) => p.dxPx !== 0 || p.dyPx !== 0));
 });
+
+test('computeHintArrowGeometry calculates directional coordinates for white and black orientations', () => {
+  const whiteArrow = computeHintArrowGeometry('e2', 'e4', 'white');
+  assert.ok(whiteArrow);
+  assert.equal(whiteArrow.x1, 450);
+  assert.equal(whiteArrow.tipX, 450);
+  assert.ok(whiteArrow.y1 > whiteArrow.tipY); // Points upward on white board
+
+  const blackArrow = computeHintArrowGeometry('e2', 'e4', 'black');
+  assert.ok(blackArrow);
+  assert.equal(blackArrow.x1, 350);
+  assert.equal(blackArrow.tipX, 350);
+  assert.ok(blackArrow.y1 < blackArrow.tipY); // Points downward on black board
+
+  assert.equal(computeHintArrowGeometry('e2', 'e2', 'white'), null);
+  assert.equal(computeHintArrowGeometry('z9', 'e4', 'white'), null);
+});
+
+test('getCastlingRookCompanionMove returns companion rook move for all four castling directions', () => {
+  assert.deepEqual(getCastlingRookCompanionMove('e1', 'g1', 'k'), { from: 'h1', to: 'f1' });
+  assert.deepEqual(getCastlingRookCompanionMove('e1', 'c1', 'k'), { from: 'a1', to: 'd1' });
+  assert.deepEqual(getCastlingRookCompanionMove('e8', 'g8', 'k'), { from: 'h8', to: 'f8' });
+  assert.deepEqual(getCastlingRookCompanionMove('e8', 'c8', 'k'), { from: 'a8', to: 'd8' });
+  assert.equal(getCastlingRookCompanionMove('e1', 'e2', 'k'), null);
+  assert.equal(getCastlingRookCompanionMove('e1', 'g1', 'q'), null);
+});
+

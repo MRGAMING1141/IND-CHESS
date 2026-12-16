@@ -198,3 +198,34 @@
   animation: ind-banner-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
+
+@keyframes ind-hint-arrow {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+}
+
+.animate-hint-arrow {
+  animation: ind-hint-arrow 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-captured-shatter,
+  .animate-dust-burst,
+  .animate-impact-flash,
+  .animate-origin-trail,
+  .animate-reel-ring,
+  .animate-reel-ring-delayed,
+  .animate-reel-stamp,
+  .animate-banner-pop,
+  .animate-hint-arrow {
+    animation-duration: 1ms !important;
+  }
+}
+

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
+import type { DocumentSnapshot } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
 import { fetchUserGameHistory } from '../lib/multiplayerService';
 import { resolveLocalHistoryOutcome } from '../chess/hardening';
@@ -61,31 +62,60 @@ function formatDateLabel(ms: number): string {
 export function HistoryPage() {
   const { profile, localGames, openGameInAnalysis, notify, setPage } = useApp();
   const [cloudGames, setCloudGames] = useState<ChessGameDoc[]>([]);
+  const [historyCursor, setHistoryCursor] = useState<DocumentSnapshot | null>(null);
+  const [hasMoreHistory, setHasMoreHistory] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
   const [modeFilter, setModeFilter] = useState<'all' | GameMode>('all');
   const [resultFilter, setResultFilter] = useState<'all' | 'win' | 'loss' | 'draw'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const loadCloudHistory = async (uid: string) => {
+  const loadCloudHistory = useCallback(async (uid: string) => {
     setLoading(true);
     try {
-      const list = await fetchUserGameHistory(uid);
-      setCloudGames(list);
+      const res = await fetchUserGameHistory(uid, { cursor: null, pageSize: 20 });
+      setCloudGames(res.games);
+      setHistoryCursor(res.lastCursor);
+      setHasMoreHistory(res.hasMore);
     } catch {
       // Non-fatal
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const loadOlderHistory = useCallback(async (uid: string) => {
+    if (!historyCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetchUserGameHistory(uid, { cursor: historyCursor, pageSize: 20 });
+      setCloudGames((prev) => {
+        const seen = new Set(prev.map((g) => g.id));
+        const next = [...prev];
+        for (const g of res.games) {
+          if (!seen.has(g.id)) next.push(g);
+        }
+        return next;
+      });
+      setHistoryCursor(res.lastCursor);
+      setHasMoreHistory(res.hasMore);
+    } catch {
+      // Non-fatal
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [historyCursor, loadingMore]);
 
   useEffect(() => {
     if (!profile?.uid) {
       setCloudGames([]);
+      setHistoryCursor(null);
+      setHasMoreHistory(false);
       return;
     }
     void loadCloudHistory(profile.uid);
-  }, [profile?.uid]);
+  }, [profile?.uid, loadCloudHistory]);
 
   const rows = useMemo<UnifiedGameRow[]>(() => {
     const myUid = profile?.uid;
@@ -325,6 +355,19 @@ export function HistoryPage() {
           </div>
         )}
       </div>
+
+      {profile && hasMoreHistory && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            disabled={loadingMore}
+            onClick={() => void loadOlderHistory(profile.uid)}
+            className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading older games...' : 'Load older games'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

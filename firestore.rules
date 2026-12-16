@@ -68,6 +68,7 @@ service cloud.firestore {
         'uid', 'username', 'usernameLower', 'displayName', 'avatar', 'avatarModerationStatus',
         'country', 'bio', 'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
         'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
+        'dailyPuzzleStreak', 'bestDailyPuzzleStreak', 'lastDailyPuzzleDate',
         'showFriendsPublicly', 'allowChallenges', 'status', 'isOnline', 'verified',
         'lastRatedGameId', 'lastRatedAt',
         'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
@@ -95,6 +96,9 @@ service cloud.firestore {
       && data.puzzleRating is number && data.puzzleRating >= 100 && data.puzzleRating <= 3500
       && data.puzzleStreak is number && data.puzzleStreak >= 0 && data.puzzleStreak <= 100000
       && data.puzzlesSolved is number && data.puzzlesSolved >= 0 && data.puzzlesSolved <= 1000000
+      && (!('dailyPuzzleStreak' in data) || (data.dailyPuzzleStreak is number && data.dailyPuzzleStreak >= 0 && data.dailyPuzzleStreak <= 100000))
+      && (!('bestDailyPuzzleStreak' in data) || (data.bestDailyPuzzleStreak is number && data.bestDailyPuzzleStreak >= 0 && data.bestDailyPuzzleStreak <= 100000))
+      && (!('lastDailyPuzzleDate' in data) || (data.lastDailyPuzzleDate is string && data.lastDailyPuzzleDate.size() <= 10 && (data.lastDailyPuzzleDate == '' || data.lastDailyPuzzleDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
       && data.showFriendsPublicly is bool
       && data.allowChallenges is bool
       && data.status in ['active', 'suspended', 'banned']
@@ -115,21 +119,29 @@ service cloud.firestore {
       ]) && data.keys().hasOnly([
         'uid', 'email', 'termsAccepted', 'theme', 'boardTheme',
         'pieceStyle', 'soundPack', 'animationPack',
-        'soundEnabled', 'soundVolume', 'pieceAnimation', 'showCoordinates', 'blockedUids', 'createdAt', 'updatedAt'
+        'soundEnabled', 'soundVolume', 'pieceAnimation', 'showCoordinates', 'showHintArrows',
+        'lastDailyClaimDate', 'walletCoins', 'walletGems', 'walletExp', 'ownedShopItems',
+        'blockedUids', 'createdAt', 'updatedAt'
       ])
       && data.uid == userId
       && isValidId(data.uid)
       && data.email is string && data.email.size() <= 160
       && data.termsAccepted is bool
       && data.theme in ['dark', 'light']
-      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone']
-      && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal'])
-      && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass'])
-      && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel'])
+      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone', 'royal_crimson', 'midnight_indigo']
+      && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal', 'jade_emperor'])
+      && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass', 'crystal_chime'])
+      && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel', 'emerald_surge'])
       && data.soundEnabled is bool
       && (!('soundVolume' in data) || (data.soundVolume is number && data.soundVolume >= 0 && data.soundVolume <= 1))
       && (!('pieceAnimation' in data) || data.pieceAnimation in ['slide', 'jump', 'off'])
       && data.showCoordinates is bool
+      && (!('showHintArrows' in data) || data.showHintArrows is bool)
+      && (!('lastDailyClaimDate' in data) || (data.lastDailyClaimDate is string && data.lastDailyClaimDate.size() <= 10 && (data.lastDailyClaimDate == '' || data.lastDailyClaimDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+      && (!('walletCoins' in data) || (data.walletCoins is number && data.walletCoins >= 0 && data.walletCoins <= 10000000))
+      && (!('walletGems' in data) || (data.walletGems is number && data.walletGems >= 0 && data.walletGems <= 1000000))
+      && (!('walletExp' in data) || (data.walletExp is number && data.walletExp >= 0 && data.walletExp <= 100000000))
+      && (!('ownedShopItems' in data) || (data.ownedShopItems is list && data.ownedShopItems.size() <= 60 && (data.ownedShopItems.size() == 0 || data.ownedShopItems[0] is string)))
       && data.blockedUids is list && data.blockedUids.size() <= 50
       && (data.blockedUids.size() == 0 || data.blockedUids[0] is string)
       && data.createdAt is timestamp
@@ -424,9 +436,23 @@ service cloud.firestore {
               )
               // Branch C: Puzzle stats update
               || (
-                incoming().diff(existing()).affectedKeys().hasOnly(['puzzleRating', 'puzzleStreak', 'puzzlesSolved', 'updatedAt'])
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
+                  'dailyPuzzleStreak', 'bestDailyPuzzleStreak', 'lastDailyPuzzleDate',
+                  'updatedAt'
+                ])
                 && incoming().puzzleRating >= existing().puzzleRating - 40
                 && incoming().puzzleRating <= existing().puzzleRating + 40
+                && (
+                  !('dailyPuzzleStreak' in incoming())
+                  || (
+                    incoming().dailyPuzzleStreak >= 0
+                    && (
+                      (!('dailyPuzzleStreak' in existing()) && incoming().dailyPuzzleStreak <= 1)
+                      || ('dailyPuzzleStreak' in existing() && incoming().dailyPuzzleStreak <= existing().dailyPuzzleStreak + 1)
+                    )
+                  )
+                )
               )
               // Branch D: Transactional single-application ELO update backed by immutable eloClaims/{gameId}_{uid}
               || (
@@ -477,7 +503,9 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'theme', 'boardTheme', 'pieceStyle', 'soundPack', 'animationPack',
               'soundEnabled', 'soundVolume', 'pieceAnimation',
-              'showCoordinates', 'blockedUids', 'termsAccepted', 'updatedAt'
+              'showCoordinates', 'showHintArrows',
+              'lastDailyClaimDate', 'walletCoins', 'walletGems', 'walletExp', 'ownedShopItems',
+              'blockedUids', 'termsAccepted', 'updatedAt'
             ])
           )
         );
@@ -564,7 +592,11 @@ service cloud.firestore {
         || (isSignedIn() && (
           request.auth.uid in resource.data.participantUids
           || resource.data.creatorUid == request.auth.uid
-          || resource.data.status == 'waiting'
+          || (
+            resource.data.status == 'waiting'
+            && isValidRoomCode(resource.data.roomCode)
+            && exists(/databases/$(database)/documents/roomCodes/$(resource.data.roomCode))
+          )
         ))
         || isAdmin()
       );
@@ -866,6 +898,8 @@ service cloud.firestore {
             && isValidId(incoming().matchedGameId)
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'matchedGameId', 'updatedAt'])
             && existsAfter(/databases/$(database)/documents/games/$(incoming().matchedGameId))
+            && request.auth.uid in getAfter(/databases/$(database)/documents/games/$(incoming().matchedGameId)).data.participantUids
+            && existing().uid in getAfter(/databases/$(database)/documents/games/$(incoming().matchedGameId)).data.participantUids
           )
         );
       allow delete: if isVerifiedUser() && isValidId(ticketId) && (existing().uid == request.auth.uid || isAdmin());
@@ -882,6 +916,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidId(requestId)
         && isValidFriendRequest(incoming())
+        && requestId == incoming().fromUid + '_' + incoming().toUid
         && incoming().fromUid == request.auth.uid
         && incoming().status == 'pending'
         && incoming().createdAt == request.time
@@ -924,6 +959,9 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidId(friendshipId)
         && isValidFriendship(incoming())
+        && incoming().uidA < incoming().uidB
+        && friendshipId == incoming().uidA + '_' + incoming().uidB
+        && incoming().uids == [incoming().uidA, incoming().uidB]
         && request.auth.uid in incoming().uids
         && incoming().createdAt == request.time
         && (
@@ -952,6 +990,7 @@ service cloud.firestore {
         && isValidId(notificationId)
         && isValidNotification(incoming())
         && incoming().fromUid == request.auth.uid
+        && incoming().toUid != request.auth.uid
         && incoming().read == false
         && incoming().createdAt == request.time;
       allow update: if isVerifiedUser()

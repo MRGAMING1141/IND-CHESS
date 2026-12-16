@@ -21,6 +21,7 @@ import type {
   UserPrivateSettings,
   UserPublicProfile,
 } from '../chess/types';
+import { DEFAULT_OWNED_SHOP_ITEMS } from '../chess/shop';
 import {
   canChangeUsername,
   canClaimOfficialHandle,
@@ -192,6 +193,9 @@ export async function completeUserOnboarding(user: User, payload: OnboardingPayl
     puzzleRating: startingElo,
     puzzleStreak: 0,
     puzzlesSolved: 0,
+    dailyPuzzleStreak: 0,
+    bestDailyPuzzleStreak: 0,
+    lastDailyPuzzleDate: '',
     showFriendsPublicly: true,
     allowChallenges: true,
     status: 'active' as const,
@@ -213,6 +217,12 @@ export async function completeUserOnboarding(user: User, payload: OnboardingPayl
     boardTheme: payload.boardTheme,
     soundEnabled: payload.soundEnabled,
     showCoordinates: payload.showCoordinates,
+    showHintArrows: true,
+    lastDailyClaimDate: '',
+    walletCoins: 250,
+    walletGems: 35,
+    walletExp: 0,
+    ownedShopItems: [...DEFAULT_OWNED_SHOP_ITEMS],
     blockedUids: [],
     createdAt: now,
     updatedAt: now,
@@ -332,16 +342,28 @@ export async function updateUserPrivateSettings(
       | 'soundVolume'
       | 'pieceAnimation'
       | 'showCoordinates'
+      | 'showHintArrows'
+      | 'lastDailyClaimDate'
+      | 'walletCoins'
+      | 'walletGems'
+      | 'walletExp'
+      | 'ownedShopItems'
       | 'blockedUids'
     >
   >,
 ): Promise<void> {
   const path = `userPrivate/${uid}`;
+  const clean: Record<string, unknown> = {
+    ...updates,
+    updatedAt: serverTimestamp(),
+  };
+  if (Array.isArray(updates.ownedShopItems)) {
+    clean.ownedShopItems = Array.from(
+      new Set([...DEFAULT_OWNED_SHOP_ITEMS, ...updates.ownedShopItems.filter((x) => typeof x === 'string')]),
+    ).slice(0, 60);
+  }
   try {
-    await updateDoc(doc(db, 'userPrivate', uid), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'userPrivate', uid), clean);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

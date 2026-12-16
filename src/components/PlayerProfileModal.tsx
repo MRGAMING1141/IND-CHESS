@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { COUNTRIES, type FriendRequestDoc, type FriendshipDoc, type UserPublicProfile } from '../chess/types';
 import { calculateWinRate } from '../chess/elo';
+import { isPlayerOnline } from '../chess/hardening';
 import { VerifiedBadge } from './VerifiedBadge';
 import { AvatarDisplay } from './AvatarDisplay';
 
@@ -99,9 +100,14 @@ export function PlayerProfileModal({
                   <Globe size={12} /> {countryName}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className={player.isOnline ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>
-                  {player.isOnline ? 'Online' : 'Offline'}
-                </span>
+                {(() => {
+                  const online = isPlayerOnline(player.isOnline, player.lastSeenAt);
+                  return (
+                    <span className={online ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>
+                      {online ? 'Online' : 'Offline'}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           </div>

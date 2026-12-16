@@ -17,8 +17,10 @@ import {
 import {
   buildDustBurstParticles,
   buildPieceFlightKeyframes,
+  computeHintArrowGeometry,
   computeMoveDeltaSquares,
   detectCapturedPieceForMove,
+  getCastlingRookCompanionMove,
   snapshotBoardFromFen,
   snapshotBoardFromMatrix,
   type BoardPieceSnapshot,
@@ -64,6 +66,7 @@ interface ChessBoardProps {
   allowedColor?: PieceColor | 'both';
   lastMove?: { from: string; to: string } | null;
   hintMove?: { from: string; to: string } | null;
+  showHintArrow?: boolean;
   isCheck?: boolean;
   gameOverBanner?: BoardGameOverBanner | null;
   onPlayAgain?: () => void;
@@ -84,6 +87,7 @@ export function ChessBoard({
   allowedColor = 'both',
   lastMove = null,
   hintMove = null,
+  showHintArrow = true,
   isCheck = false,
   gameOverBanner = null,
   onPlayAgain,
@@ -97,7 +101,7 @@ export function ChessBoard({
     to: Square;
     color: PieceColor;
   } | null>(null);
-  const [animatingSquare, setAnimatingSquare] = useState<string | null>(null);
+  const [animatingSquares, setAnimatingSquares] = useState<string[]>([]);
   const [originTrailSquare, setOriginTrailSquare] = useState<string | null>(null);
   const [captureEffect, setCaptureEffect] = useState<CaptureEffectState | null>(null);
   const [dismissedBannerKey, setDismissedBannerKey] = useState<string | null>(null);
@@ -172,6 +176,13 @@ export function ChessBoard({
     if (animationStyle === 'off') {
       return;
     }
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
 
     const { from, to } = lastMove;
     const movedPiece = currentSnapshot.get(to);
@@ -191,42 +202,68 @@ export function ChessBoard({
       }, 500);
     }
 
-    // 2. Smooth slide / jump flight from `from` -> `to`
-    const el = pieceElementRefs.current.get(to);
-    if (!el || typeof el.animate !== 'function') return;
+    // 2. Smooth slide / jump flight from `from` -> `to` (plus companion rook on castling)
+    const flightsToRun: Array<{
+      moveFrom: string;
+      moveTo: string;
+      pieceType: PieceSymbol;
+    }> = [{ moveFrom: from, moveTo: to, pieceType: movedPiece.type }];
 
-    const delta = computeMoveDeltaSquares(from, to, orientation);
-    if (delta.dxSquares === 0 && delta.dySquares === 0) return;
+    const rookCompanion = getCastlingRookCompanionMove(from, to, movedPiece.type);
+    if (rookCompanion && currentSnapshot.get(rookCompanion.to)?.type === 'r') {
+      flightsToRun.push({
+        moveFrom: rookCompanion.from,
+        moveTo: rookCompanion.to,
+        pieceType: 'r',
+      });
+    }
 
-    const flight = buildPieceFlightKeyframes({
-      dxSquares: delta.dxSquares,
-      dySquares: delta.dySquares,
-      style: animationStyle,
-      pieceType: movedPiece.type,
-    });
+    const activeTargets: string[] = [];
+    let maxDurationMs = 0;
 
-    setAnimatingSquare(to);
+    for (const item of flightsToRun) {
+      const el = pieceElementRefs.current.get(item.moveTo);
+      if (!el || typeof el.animate !== 'function') continue;
+
+      const delta = computeMoveDeltaSquares(item.moveFrom, item.moveTo, orientation);
+      if (delta.dxSquares === 0 && delta.dySquares === 0) continue;
+
+      // Cancel stale animations on this piece before launching the new smooth transition
+      if (typeof el.getAnimations === 'function') {
+        for (const stale of el.getAnimations()) {
+          stale.cancel();
+        }
+      }
+
+      const flight = buildPieceFlightKeyframes({
+        dxSquares: delta.dxSquares,
+        dySquares: delta.dySquares,
+        style: animationStyle,
+        pieceType: item.pieceType,
+      });
+      maxDurationMs = Math.max(maxDurationMs, flight.durationMs);
+      activeTargets.push(item.moveTo);
+
+      try {
+        el.animate(flight.keyframes, {
+          duration: flight.durationMs,
+          easing: flight.easing,
+          fill: 'none',
+        });
+      } catch {
+        // Ignore WAAPI fallback errors in non-DOM test environments
+      }
+    }
+
+    if (activeTargets.length === 0) return;
+
+    setAnimatingSquares(activeTargets);
     setOriginTrailSquare(from);
     if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
     animTimerRef.current = window.setTimeout(() => {
-      setAnimatingSquare((curr) => (curr === to ? null : curr));
+      setAnimatingSquares([]);
       setOriginTrailSquare((curr) => (curr === from ? null : curr));
-    }, flight.durationMs + 40);
-
-    try {
-      const anim = el.animate(flight.keyframes, {
-        duration: flight.durationMs,
-        easing: flight.easing,
-        fill: 'none',
-      });
-      anim.onfinish = () => {
-        setAnimatingSquare((curr) => (curr === to ? null : curr));
-        setOriginTrailSquare((curr) => (curr === from ? null : curr));
-      };
-    } catch {
-      setAnimatingSquare(null);
-      setOriginTrailSquare(null);
-    }
+    }, maxDurationMs + 40);
   }, [currentBoardKey, currentSnapshot, lastMove, orientation, animationStyle]);
 
   const getPieceAt = (sq: Square): { type: PieceSymbol; color: PieceColor } | null => {
@@ -290,6 +327,11 @@ export function ChessBoard({
       }),
     );
   }, [chess, customState, orientation]);
+
+  const hintArrow = useMemo(() => {
+    if (!showHintArrow || !hintMove) return null;
+    return computeHintArrowGeometry(hintMove.from, hintMove.to, orientation);
+  }, [showHintArrow, hintMove, orientation]);
 
   function attemptMove(from: Square, to: Square) {
     const piece = getPieceAt(from);
@@ -368,7 +410,7 @@ export function ChessBoard({
           const isHint = hintMove?.from === square || hintMove?.to === square;
           const isTarget = legalTargets.has(square);
           const isCheckedKing = checkedKingSquares.has(square);
-          const isAnimating = animatingSquare === square;
+          const isAnimating = animatingSquares.includes(square);
           const hasCaptureEffect = captureEffect?.square === square;
 
           let bg = isLight ? theme.light : theme.dark;
@@ -464,6 +506,12 @@ export function ChessBoard({
                       <span className="absolute w-[95%] h-[95%] rounded-full border-2 border-[#FFF3B0] animate-reel-ring-delayed pointer-events-none" />
                     </>
                   )}
+                  {animationPack === 'emerald_surge' && (
+                    <>
+                      <span className="absolute w-[95%] h-[95%] rounded-full border-[3px] border-[#10B981] animate-reel-ring pointer-events-none" />
+                      <span className="absolute w-[95%] h-[95%] rounded-full border-2 border-[#6EE7B7] animate-reel-ring-delayed pointer-events-none" />
+                    </>
+                  )}
                   {DUST_PARTICLES.map((p) => (
                     <span
                       key={p.id}
@@ -472,7 +520,14 @@ export function ChessBoard({
                         {
                           width: `${p.sizePx}px`,
                           height: `${p.sizePx}px`,
-                          backgroundColor: animationPack === 'cinema_reel' && p.id % 2 === 0 ? '#E8B400' : p.color,
+                          backgroundColor:
+                            animationPack === 'emerald_surge' && p.id % 2 === 0
+                              ? '#10B981'
+                              : animationPack === 'emerald_surge' && p.id % 3 === 0
+                                ? '#6EE7B7'
+                                : animationPack === 'cinema_reel' && p.id % 2 === 0
+                                  ? '#E8B400'
+                                  : p.color,
                           animationDelay: `${p.delayMs}ms`,
                           '--dust-x': `${p.dxPx}px`,
                           '--dust-y': `${p.dyPx}px`,
@@ -544,6 +599,46 @@ export function ChessBoard({
         })}
       </div>
 
+      {/* Optional Hint Highlight Arrow Overlay */}
+      {hintArrow && hintMove && (
+        <svg
+          key={`hint-arrow-${hintMove.from}-${hintMove.to}-${orientation}`}
+          data-testid="board-hint-arrow"
+          viewBox="0 0 800 800"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full z-[25] animate-hint-arrow"
+        >
+          <line
+            x1={hintArrow.x1}
+            y1={hintArrow.y1}
+            x2={hintArrow.x2}
+            y2={hintArrow.y2}
+            stroke="rgba(15, 15, 15, 0.45)"
+            strokeWidth="22"
+            strokeLinecap="round"
+          />
+          <polygon
+            points="0,-24 38,0 0,24"
+            fill="rgba(15, 15, 15, 0.45)"
+            transform={`translate(${hintArrow.tipX} ${hintArrow.tipY}) rotate(${hintArrow.angleDeg}) translate(-34 0)`}
+          />
+          <line
+            x1={hintArrow.x1}
+            y1={hintArrow.y1}
+            x2={hintArrow.x2}
+            y2={hintArrow.y2}
+            stroke="#E8B400"
+            strokeWidth="14"
+            strokeLinecap="round"
+          />
+          <polygon
+            points="0,-20 34,0 0,20"
+            fill="#E8B400"
+            transform={`translate(${hintArrow.tipX} ${hintArrow.tipY}) rotate(${hintArrow.angleDeg}) translate(-32 0)`}
+          />
+        </svg>
+      )}
+
       {/* Pawn Promotion Picker Modal */}
       {pendingPromotion && (
         <div
@@ -611,7 +706,9 @@ export function ChessBoard({
             className={`px-6 py-2.5 rounded-2xl border-2 font-display text-2xl sm:text-3xl font-black tracking-wider uppercase shadow-2xl animate-reel-stamp ${
               animationPack === 'cinema_reel'
                 ? 'bg-[#0F0F0F]/95 border-[#E8B400] text-[#E8B400]'
-                : 'bg-[#161616]/95 border-white/25 text-white'
+                : animationPack === 'emerald_surge'
+                  ? 'bg-[#06281E]/95 border-[#10B981] text-[#34D399]'
+                  : 'bg-[#161616]/95 border-white/25 text-white'
             }`}
           >
             CHECKMATE!
@@ -631,13 +728,17 @@ export function ChessBoard({
             className={`relative w-full max-w-xs rounded-2xl border bg-white dark:bg-[#161616] p-5 text-center shadow-2xl animate-banner-pop space-y-3 ${
               animationPack === 'cinema_reel'
                 ? 'border-[#E8B400] ring-2 ring-[#E8B400]/30'
-                : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
+                : animationPack === 'emerald_surge'
+                  ? 'border-[#10B981] ring-2 ring-[#10B981]/30'
+                  : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
             }`}
           >
-            {animationPack === 'cinema_reel' && (
+            {(animationPack === 'cinema_reel' || animationPack === 'emerald_surge') && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-[#E8B400] animate-reel-ring"
+                className={`pointer-events-none absolute inset-0 rounded-2xl border-2 animate-reel-ring ${
+                  animationPack === 'emerald_surge' ? 'border-[#10B981]' : 'border-[#E8B400]'
+                }`}
               />
             )}
             <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold uppercase tracking-wider">

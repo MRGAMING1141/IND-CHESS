@@ -5,6 +5,7 @@ import {
   Loader2,
   LogOut,
   Moon,
+  Navigation,
   ShoppingBag,
   Sparkles,
   Sun,
@@ -21,7 +22,6 @@ import {
   BOARD_THEMES,
   type BoardThemeId,
   type PieceAnimationStyle,
-  type SoundPackId,
 } from '../chess/types';
 
 const ANIMATION_STYLES: {
@@ -40,7 +40,6 @@ export function SettingsPage() {
     profile,
     prefs,
     ownedShopItems,
-    equipShopItem,
     updatePreferences,
     handleGoogleLogin,
     handleLogout,
@@ -135,13 +134,27 @@ export function SettingsPage() {
         </div>
 
         <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424]">
-          <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] mb-3">
-            Chessboard theme
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              Chessboard theme
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                chessSound.playUiClick();
+                setPage('Shop');
+              }}
+              className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+            >
+              More boards in Shop →
+            </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
               const t = BOARD_THEMES[id];
               const active = prefs.boardTheme === id;
+              const owned = ownedShopItems.includes(`board:${id}`) || id === 'forest' || id === 'walnut';
+              if (!owned && !active) return null;
               return (
                 <button
                   key={id}
@@ -196,6 +209,36 @@ export function SettingsPage() {
             }`}
           >
             {prefs.showCoordinates ? 'Visible' : 'Hidden'}
+          </button>
+        </div>
+
+        <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <Navigation size={16} className="text-[#E8B400] shrink-0" />
+            <div>
+              <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                Hint highlight arrows
+              </div>
+              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                Show directional board arrows when requesting hints in Puzzles or vs AI.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-testid="settings-hint-arrows-toggle"
+            aria-pressed={prefs.showHintArrows}
+            onClick={() => {
+              chessSound.playUiClick();
+              updatePreferences({ showHintArrows: !prefs.showHintArrows });
+            }}
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+              prefs.showHintArrows
+                ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400]'
+                : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
+            }`}
+          >
+            {prefs.showHintArrows ? 'On' : 'Off'}
           </button>
         </div>
       </section>
@@ -260,123 +303,53 @@ export function SettingsPage() {
           autoTriggerSeq={demoSeq}
         />
 
-        <div className="pt-3 border-t border-[#ECECE8] dark:border-[#242424] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+        {/* Compact Active Loadout Summary (Zero Shop Prices / Zero Clutter) */}
+        <div
+          data-testid="settings-active-loadout"
+          className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-2 flex-1 min-w-0">
             <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
-              Cosmetic Packs (Piece Style, Sound Pack &amp; Checkmate Reel)
+              Active Loadout
             </div>
-            <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-              Equip unlocked styles directly or visit Shop to unlock new sets.
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="rounded-lg bg-[#F5F5F3] dark:bg-[#111111] px-2.5 py-2">
+                <div className="text-[10px] uppercase tracking-wider text-[#717580]">Board</div>
+                <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate mt-0.5">
+                  {BOARD_THEMES[prefs.boardTheme]?.name ?? prefs.boardTheme}
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#F5F5F3] dark:bg-[#111111] px-2.5 py-2">
+                <div className="text-[10px] uppercase tracking-wider text-[#717580]">Pieces</div>
+                <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate mt-0.5">
+                  {SHOP_ITEMS.find((i) => i.category === 'pieces' && i.itemKey === prefs.pieceStyle)?.name ?? prefs.pieceStyle}
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#F5F5F3] dark:bg-[#111111] px-2.5 py-2">
+                <div className="text-[10px] uppercase tracking-wider text-[#717580]">Sound Pack</div>
+                <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate mt-0.5">
+                  {SHOP_ITEMS.find((i) => i.category === 'sound' && i.itemKey === prefs.soundPack)?.name ?? prefs.soundPack}
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#F5F5F3] dark:bg-[#111111] px-2.5 py-2">
+                <div className="text-[10px] uppercase tracking-wider text-[#717580]">Impact FX</div>
+                <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate mt-0.5">
+                  {SHOP_ITEMS.find((i) => i.category === 'animation' && i.itemKey === prefs.animationPack)?.name ?? prefs.animationPack}
+                </div>
+              </div>
             </div>
           </div>
           <button
             type="button"
+            data-testid="settings-customize-in-shop"
             onClick={() => {
               chessSound.playUiClick();
               setPage('Shop');
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 self-start"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 self-start sm:self-center whitespace-nowrap"
           >
-            <ShoppingBag size={14} /> Open Shop
+            <ShoppingBag size={14} /> Customize in Shop
           </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Piece Styles */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">Piece Style</div>
-            {SHOP_ITEMS.filter((i) => i.category === 'pieces').map((item) => {
-              const owned = ownedShopItems.includes(item.id);
-              const equipped = prefs.pieceStyle === item.itemKey;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (owned) equipShopItem(item.id);
-                    else setPage('Shop');
-                  }}
-                  className={`w-full px-3 py-2 rounded-lg border text-left text-xs flex items-center justify-between gap-2 ${
-                    equipped
-                      ? 'border-[#E8B400] bg-[#E8B400]/10 font-bold text-[#141518] dark:text-white'
-                      : 'border-[#E5E5E2] dark:border-[#2A2A2A] text-[#52555E] dark:text-[#9CA3AF]'
-                  }`}
-                >
-                  <span className="truncate">{item.name}</span>
-                  <span className="font-mono-num text-[11px] shrink-0">
-                    {equipped ? 'Equipped' : owned ? 'Equip' : `${item.price}C`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Sound Packs */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">Sound Pack</div>
-            {SHOP_ITEMS.filter((i) => i.category === 'sound').map((item) => {
-              const owned = ownedShopItems.includes(item.id);
-              const equipped = prefs.soundPack === item.itemKey;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (owned) {
-                      equipShopItem(item.id);
-                      chessSound.previewSoundPack(item.itemKey as SoundPackId);
-                    } else {
-                      setPage('Shop');
-                    }
-                  }}
-                  className={`w-full px-3 py-2 rounded-lg border text-left text-xs flex items-center justify-between gap-2 ${
-                    equipped
-                      ? 'border-[#E8B400] bg-[#E8B400]/10 font-bold text-[#141518] dark:text-white'
-                      : 'border-[#E5E5E2] dark:border-[#2A2A2A] text-[#52555E] dark:text-[#9CA3AF]'
-                  }`}
-                >
-                  <span className="truncate">{item.name}</span>
-                  <span className="font-mono-num text-[11px] shrink-0">
-                    {equipped ? 'Equipped' : owned ? 'Equip' : `${item.price}G`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Impact Reel Packs */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">Impact Pack</div>
-            {SHOP_ITEMS.filter((i) => i.category === 'animation').map((item) => {
-              const owned = ownedShopItems.includes(item.id);
-              const equipped = prefs.animationPack === item.itemKey;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (owned) {
-                      equipShopItem(item.id);
-                      setDemoPreset('checkmate');
-                      setDemoSeq((s) => s + 1);
-                    } else {
-                      setPage('Shop');
-                    }
-                  }}
-                  className={`w-full px-3 py-2 rounded-lg border text-left text-xs flex items-center justify-between gap-2 ${
-                    equipped
-                      ? 'border-[#E8B400] bg-[#E8B400]/10 font-bold text-[#141518] dark:text-white'
-                      : 'border-[#E5E5E2] dark:border-[#2A2A2A] text-[#52555E] dark:text-[#9CA3AF]'
-                  }`}
-                >
-                  <span className="truncate">{item.name}</span>
-                  <span className="font-mono-num text-[11px] shrink-0">
-                    {equipped ? 'Equipped' : owned ? 'Equip' : `${item.price}G`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </div>
       </section>
 

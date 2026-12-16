@@ -86,3 +86,113 @@ export function getUtcDateKey(nowMs: number = Date.now()): string {
 export function canClaimDailyReward(lastClaimDate: string, nowMs: number = Date.now()): boolean {
   return lastClaimDate !== getUtcDateKey(nowMs);
 }
+
+export interface DailyPuzzleBonus {
+  coins: number;
+  gems: number;
+  exp: number;
+  tierLabel: string;
+}
+
+export interface DailyPuzzleStreakStatus {
+  effectiveStreak: number;
+  bestStreak: number;
+  completedToday: boolean;
+  atRisk: boolean;
+  nextStreakIfSolvedToday: number;
+  nextBonus: DailyPuzzleBonus;
+}
+
+export function getDailyPuzzleBonusForStreak(streak: number): DailyPuzzleBonus {
+  const safe = Number.isFinite(streak) ? Math.max(1, Math.floor(streak)) : 1;
+  const coins = 20 + Math.min(safe - 1, 7) * 5;
+  const gems = 4 + Math.floor(Math.min(safe - 1, 8) / 2);
+  const exp = 25 + Math.min(safe - 1, 6) * 5;
+  const tierLabel =
+    safe >= 14
+      ? 'Grandmaster Streak'
+      : safe >= 7
+        ? 'Master Streak'
+        : safe >= 3
+          ? 'Hot Streak'
+          : 'Daily Spark';
+  return { coins, gems, exp, tierLabel };
+}
+
+export function getDailyPuzzleStreakStatus(options: {
+  currentStreak: number;
+  bestStreak: number;
+  lastSolvedUtcDate: string;
+  nowMs?: number;
+}): DailyPuzzleStreakStatus {
+  const nowMs = options.nowMs ?? Date.now();
+  const today = getUtcDateKey(nowMs);
+  const yesterday = getUtcDateKey(nowMs - 86_400_000);
+  const rawCurrent = Number.isFinite(options.currentStreak)
+    ? Math.max(0, Math.floor(options.currentStreak))
+    : 0;
+  const rawBest = Number.isFinite(options.bestStreak)
+    ? Math.max(0, Math.floor(options.bestStreak))
+    : 0;
+
+  const completedToday = options.lastSolvedUtcDate === today;
+  const effectiveStreak = completedToday
+    ? Math.max(1, rawCurrent)
+    : options.lastSolvedUtcDate === yesterday
+      ? rawCurrent
+      : 0;
+
+  const atRisk = effectiveStreak > 0 && !completedToday;
+  const nextStreakIfSolvedToday = completedToday ? effectiveStreak : effectiveStreak + 1;
+  return {
+    effectiveStreak,
+    bestStreak: Math.max(rawBest, effectiveStreak),
+    completedToday,
+    atRisk,
+    nextStreakIfSolvedToday,
+    nextBonus: getDailyPuzzleBonusForStreak(nextStreakIfSolvedToday),
+  };
+}
+
+export function computeDailyPuzzleStreakUpdate(options: {
+  currentStreak: number;
+  bestStreak: number;
+  lastSolvedUtcDate: string;
+  nowMs?: number;
+}): {
+  nextStreak: number;
+  nextBestStreak: number;
+  lastSolvedUtcDate: string;
+  awardedToday: boolean;
+  bonus: DailyPuzzleBonus | null;
+} {
+  const nowMs = options.nowMs ?? Date.now();
+  const today = getUtcDateKey(nowMs);
+  const status = getDailyPuzzleStreakStatus({
+    currentStreak: options.currentStreak,
+    bestStreak: options.bestStreak,
+    lastSolvedUtcDate: options.lastSolvedUtcDate,
+    nowMs,
+  });
+
+  if (status.completedToday) {
+    return {
+      nextStreak: status.effectiveStreak,
+      nextBestStreak: status.bestStreak,
+      lastSolvedUtcDate: today,
+      awardedToday: false,
+      bonus: null,
+    };
+  }
+
+  const nextStreak = status.nextStreakIfSolvedToday;
+  const nextBestStreak = Math.max(status.bestStreak, nextStreak);
+  return {
+    nextStreak,
+    nextBestStreak,
+    lastSolvedUtcDate: today,
+    awardedToday: true,
+    bonus: getDailyPuzzleBonusForStreak(nextStreak),
+  };
+}
+

@@ -1,9 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { CheckCircle2, ChevronRight, Flame, Lightbulb, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import {
+  CalendarCheck2,
+  CheckCircle2,
+  ChevronRight,
+  Flame,
+  Lightbulb,
+  Navigation,
+  RotateCcw,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
 import { getDailyPuzzle } from '../chess/puzzles';
+import { computeDailyPuzzleStreakUpdate } from '../chess/progression';
 import { loadCachedPuzzles } from '../lib/localStore';
 import { chessSound } from '../chess/sound';
 import { recordPuzzleAttemptToCloud } from '../lib/socialService';
@@ -17,7 +28,17 @@ const DIFFICULTY_RANK: Record<ChessPuzzle['difficulty'], number> = {
 };
 
 export function PuzzlesPage() {
-  const { profile, prefs, puzzleProgress, updateLocalPuzzles, grantReward, notify, refreshProfile } = useApp();
+  const {
+    profile,
+    prefs,
+    puzzleProgress,
+    dailyPuzzleStatus,
+    updatePreferences,
+    updateLocalPuzzles,
+    grantReward,
+    notify,
+    refreshProfile,
+  } = useApp();
 
   const sortedPuzzles = useMemo(
     () =>
@@ -39,6 +60,7 @@ export function PuzzlesPage() {
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintMove, setHintMove] = useState<{ from: string; to: string } | null>(null);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
+  const replyTimerRef = useRef<number | null>(null);
 
   const categories = ['All', 'Mate in 1', 'Back Rank', 'Fork', 'Pin', 'Skewer', 'Discovered Attack', 'Mate in 2', 'Endgame'];
   const difficulties = ['All', 'Beginner', 'Intermediate', 'Advanced', 'Master'];
@@ -53,7 +75,15 @@ export function PuzzlesPage() {
     [sortedPuzzles, categoryFilter, difficultyFilter],
   );
 
+  function clearPendingReply() {
+    if (replyTimerRef.current) {
+      window.clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
+  }
+
   function loadPuzzle(p: ChessPuzzle) {
+    clearPendingReply();
     setActivePuzzle(p);
     setChess(new Chess(p.fen));
     setStepIndex(0);
@@ -64,6 +94,13 @@ export function PuzzlesPage() {
   }
 
   useEffect(() => {
+    return () => {
+      clearPendingReply();
+    };
+  }, []);
+
+  useEffect(() => {
+    clearPendingReply();
     setChess(new Chess(activePuzzle.fen));
     setStepIndex(0);
     setStatus('solving');
@@ -74,18 +111,36 @@ export function PuzzlesPage() {
 
   function recordResult(solved: boolean) {
     const alreadySolved = puzzleProgress.solvedIds.includes(activePuzzle.id);
-    const delta = solved ? (hintsUsed > 0 ? 6 : 14) : -8;
+    const delta = solved ? (alreadySolved ? 0 : hintsUsed > 0 ? 6 : 14) : -8;
     const nextSolved = solved
       ? Array.from(new Set([...puzzleProgress.solvedIds, activePuzzle.id]))
       : puzzleProgress.solvedIds;
     const nextStreak = solved ? puzzleProgress.streak + 1 : 0;
-    const nextRating = Math.min(3500, Math.max(400, puzzleProgress.rating + (alreadySolved && solved ? 0 : delta)));
+    const nextRating = Math.min(3500, Math.max(400, puzzleProgress.rating + delta));
+
+    const isDailyPuzzle = activePuzzle.id === dailyPuzzle.id;
+    const cloudDate = profile?.lastDailyPuzzleDate ?? '';
+    const localDate = puzzleProgress.lastDailyDate ?? '';
+    const effectiveLastDailyDate =
+      profile && cloudDate && cloudDate >= localDate ? cloudDate : localDate;
+
+    const dailyUpdate =
+      solved && isDailyPuzzle
+        ? computeDailyPuzzleStreakUpdate({
+            currentStreak: dailyPuzzleStatus.effectiveStreak,
+            bestStreak: dailyPuzzleStatus.bestStreak,
+            lastSolvedUtcDate: effectiveLastDailyDate,
+          })
+        : null;
 
     updateLocalPuzzles({
       solvedIds: nextSolved,
       rating: nextRating,
       streak: nextStreak,
       bestStreak: Math.max(puzzleProgress.bestStreak, nextStreak),
+      dailyStreak: dailyUpdate ? dailyUpdate.nextStreak : puzzleProgress.dailyStreak,
+      bestDailyStreak: dailyUpdate ? dailyUpdate.nextBestStreak : puzzleProgress.bestDailyStreak,
+      lastDailyDate: dailyUpdate ? dailyUpdate.lastSolvedUtcDate : puzzleProgress.lastDailyDate,
       attempts: [
         {
           puzzleId: activePuzzle.id,
@@ -99,14 +154,26 @@ export function PuzzlesPage() {
     });
 
     if (solved) {
-      grantReward(
-        alreadySolved
-          ? { coins: 5, exp: 5 }
-          : { coins: 15, gems: 3, exp: 20 },
-      );
+      const baseCoins = alreadySolved ? 5 : 15;
+      const baseGems = alreadySolved ? 0 : 3;
+      const baseExp = alreadySolved ? 5 : 20;
+      const bonus = dailyUpdate?.awardedToday ? dailyUpdate.bonus : null;
+
+      grantReward({
+        coins: baseCoins + (bonus?.coins ?? 0),
+        gems: baseGems + (bonus?.gems ?? 0),
+        exp: baseExp + (bonus?.exp ?? 0),
+      });
+
+      if (dailyUpdate?.awardedToday && bonus) {
+        notify(
+          `Daily Puzzle Streak ${dailyUpdate.nextStreak}d! Bonus: +${bonus.coins} Coins, +${bonus.gems} Gems, +${bonus.exp} EXP.`,
+          'success',
+        );
+      }
     }
 
-    if (profile && (!alreadySolved || !solved)) {
+    if (profile && (!alreadySolved || !solved || Boolean(dailyUpdate?.awardedToday))) {
       void recordPuzzleAttemptToCloud(profile, {
         puzzleId: activePuzzle.id,
         category: activePuzzle.category,
@@ -114,6 +181,13 @@ export function PuzzlesPage() {
         solved,
         hintsUsed,
         ratingDelta: delta,
+        dailyStreak: dailyUpdate
+          ? {
+              dailyPuzzleStreak: dailyUpdate.nextStreak,
+              bestDailyPuzzleStreak: dailyUpdate.nextBestStreak,
+              lastDailyPuzzleDate: dailyUpdate.lastSolvedUtcDate,
+            }
+          : undefined,
       })
         .then(() => refreshProfile())
         .catch(() => {});
@@ -148,7 +222,9 @@ export function PuzzlesPage() {
       setStatus('solved');
       chessSound.playCheckmate(true);
       recordResult(true);
-      notify(`Solved "${activePuzzle.title}"!`, 'success');
+      if (activePuzzle.id !== dailyPuzzle.id || dailyPuzzleStatus.completedToday) {
+        notify(`Solved "${activePuzzle.title}"!`, 'success');
+      }
       return;
     }
 
@@ -158,7 +234,9 @@ export function PuzzlesPage() {
     else chessSound.playMove();
 
     const replyUci = activePuzzle.solution[nextStep];
-    window.setTimeout(() => {
+    clearPendingReply();
+    replyTimerRef.current = window.setTimeout(() => {
+      replyTimerRef.current = null;
       const afterReply = new Chess(next.fen());
       const replyMove = afterReply.move({
         from: replyUci.slice(0, 2),
@@ -178,6 +256,7 @@ export function PuzzlesPage() {
     if (status === 'solved') return;
     const expected = activePuzzle.solution[stepIndex];
     if (!expected) return;
+    chessSound.playUiClick();
     setHintsUsed((h) => h + 1);
     setHintMove({ from: expected.slice(0, 2), to: expected.slice(2, 4) });
     notify(activePuzzle.hint, 'info');
@@ -192,9 +271,10 @@ export function PuzzlesPage() {
 
   const displayRating = profile ? profile.puzzleRating : puzzleProgress.rating;
   const displayStreak = profile ? profile.puzzleStreak : puzzleProgress.streak;
+  const isViewingDaily = activePuzzle.id === dailyPuzzle.id;
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#1E2128] pb-5">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
@@ -205,15 +285,24 @@ export function PuzzlesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-6 text-xs">
+        <div className="flex flex-wrap items-center gap-6 text-xs">
           <div>
             <span className="text-[#52555E] dark:text-[#8E93A0] block">Rating</span>
             <span className="font-mono-num text-lg font-bold">{displayRating}</span>
           </div>
           <div>
-            <span className="text-[#52555E] dark:text-[#8E93A0] block">Streak</span>
+            <span className="text-[#52555E] dark:text-[#8E93A0] block">Solve Streak</span>
             <span className="font-mono-num text-lg font-bold inline-flex items-center gap-1">
               <Flame size={15} className="text-amber-500" /> {displayStreak}
+            </span>
+          </div>
+          <div>
+            <span className="text-[#52555E] dark:text-[#8E93A0] block">Daily Streak</span>
+            <span
+              data-testid="daily-puzzle-streak"
+              className="font-mono-num text-lg font-bold inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]"
+            >
+              <CalendarCheck2 size={15} /> {dailyPuzzleStatus.effectiveStreak}d
             </span>
           </div>
           <div>
@@ -225,12 +314,75 @@ export function PuzzlesPage() {
         </div>
       </div>
 
+      {/* Daily Puzzle Streak & Escalating Reward Bonus Banner */}
+      <section
+        data-testid="daily-puzzle-streak-card"
+        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      >
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <Sparkles size={16} className="text-[#E8B400] shrink-0" />
+            <h2 className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
+              Daily Puzzle Streak · {dailyPuzzleStatus.nextBonus.tierLabel}
+            </h2>
+            <span className="text-xs font-mono-num text-[#52555E] dark:text-[#8E93A0]">
+              Best {dailyPuzzleStatus.bestStreak}d
+            </span>
+          </div>
+          <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+            {dailyPuzzleStatus.completedToday
+              ? `Today's Daily Puzzle (${dailyPuzzle.title}) is complete. Come back tomorrow UTC to extend your streak.`
+              : dailyPuzzleStatus.atRisk
+                ? `Streak at risk! Solve today's Daily Puzzle (${dailyPuzzle.title}) before UTC midnight to reach ${dailyPuzzleStatus.nextStreakIfSolvedToday} days.`
+                : `Solve today's Daily Puzzle (${dailyPuzzle.title}) to earn a streak bonus and build daily momentum.`}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="md:text-right">
+            <div className="text-[11px] font-medium text-[#52555E] dark:text-[#8E93A0]">
+              {dailyPuzzleStatus.completedToday ? 'Earned Today' : `Day ${dailyPuzzleStatus.nextStreakIfSolvedToday} Bonus`}
+            </div>
+            <div className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+              +{dailyPuzzleStatus.nextBonus.coins} Coins · +{dailyPuzzleStatus.nextBonus.gems} Gems · +{dailyPuzzleStatus.nextBonus.exp} EXP
+            </div>
+          </div>
+
+          {dailyPuzzleStatus.completedToday ? (
+            <span
+              data-testid="daily-puzzle-completed-badge"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold whitespace-nowrap"
+            >
+              <CheckCircle2 size={14} />
+              Solved Today
+            </span>
+          ) : isViewingDaily ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-xs font-bold whitespace-nowrap">
+              Active on Board
+            </span>
+          ) : (
+            <button
+              type="button"
+              data-testid="load-daily-puzzle-btn"
+              onClick={() => {
+                chessSound.playUiClick();
+                loadPuzzle(dailyPuzzle);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] whitespace-nowrap"
+            >
+              <Sparkles size={13} />
+              Play Daily Puzzle
+            </button>
+          )}
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Interactive Puzzle Board */}
         <div className="lg:col-span-7 max-w-[580px] w-full mx-auto lg:mx-0 space-y-3">
           <div className="flex items-center justify-between gap-2 text-xs text-[#52555E] dark:text-[#9CA3AF] px-0.5">
             <span className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate">
-              {activePuzzle.id === dailyPuzzle.id ? 'Daily Puzzle · ' : ''}
+              {isViewingDaily ? 'Daily Puzzle · ' : ''}
               {activePuzzle.title}
             </span>
             <span className="font-mono-num shrink-0">
@@ -250,6 +402,7 @@ export function PuzzlesPage() {
             allowedColor={chess.turn()}
             lastMove={lastMove}
             hintMove={hintMove}
+            showHintArrow={prefs.showHintArrows}
             onMove={handleMove}
           />
 
@@ -275,21 +428,42 @@ export function PuzzlesPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {status !== 'solved' && (
-                <button
-                  type="button"
-                  onClick={handleShowHint}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold"
-                >
-                  <Lightbulb size={14} />
-                  Hint
-                </button>
+                <>
+                  <button
+                    type="button"
+                    data-testid="puzzle-hint-btn"
+                    onClick={handleShowHint}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap"
+                  >
+                    <Lightbulb size={14} />
+                    Hint
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="puzzle-hint-arrow-toggle"
+                    aria-pressed={prefs.showHintArrows}
+                    onClick={() => {
+                      chessSound.playUiClick();
+                      updatePreferences({ showHintArrows: !prefs.showHintArrows });
+                    }}
+                    title="Toggle directional highlight arrow when showing hints"
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      prefs.showHintArrows
+                        ? 'border-[#E8B400] bg-[#E8B400]/12 text-[#B58900] dark:text-[#E8B400]'
+                        : 'border-transparent bg-[#EAEAE6] dark:bg-[#22252E] text-[#52555E] dark:text-[#9CA3AF]'
+                    }`}
+                  >
+                    <Navigation size={13} />
+                    {prefs.showHintArrows ? 'Arrows: On' : 'Arrows: Off'}
+                  </button>
+                </>
               )}
               <button
                 type="button"
                 onClick={() => loadPuzzle(activePuzzle)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap"
               >
                 <RotateCcw size={14} />
                 Retry
@@ -297,7 +471,7 @@ export function PuzzlesPage() {
               <button
                 type="button"
                 onClick={goToNextPuzzle}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] whitespace-nowrap"
               >
                 Next puzzle
                 <ChevronRight size={14} />

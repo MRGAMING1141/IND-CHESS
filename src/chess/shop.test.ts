@@ -71,3 +71,22 @@ test('applyEventMultipliers doubles coins, gems, and EXP independently when acti
     { coins: 60, gems: 10, exp: 80 },
   );
 });
+
+test('all 5 new free-to-earn shop items can be unlocked with Coins or Gems without any paid gate', () => {
+  const richWallet = { ...INITIAL_PLAYER_WALLET, coins: 1000, gems: 200 };
+  const newIds = [
+    'board:royal_crimson',
+    'board:midnight_indigo',
+    'pieces:jade_emperor',
+    'sound:crystal_chime',
+    'animation:emerald_surge',
+  ];
+  let wallet = richWallet;
+  let owned = [...DEFAULT_OWNED_SHOP_ITEMS];
+  for (const id of newIds) {
+    const res = purchaseShopItem(wallet, owned, id);
+    assert.equal(res.purchased, true, `Expected ${id} to be purchasable with Coins/Gems`);
+    wallet = res.nextWallet;
+    owned = res.nextOwnedIds;
+  }
+});

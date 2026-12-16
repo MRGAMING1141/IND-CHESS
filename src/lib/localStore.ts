@@ -54,6 +54,7 @@ export interface LocalPreferences {
   soundVolume: number;
   pieceAnimation: PieceAnimationStyle;
   showCoordinates: boolean;
+  showHintArrows: boolean;
 }
 
 export interface LocalPuzzleProgress {
@@ -61,6 +62,9 @@ export interface LocalPuzzleProgress {
   rating: number;
   streak: number;
   bestStreak: number;
+  dailyStreak: number;
+  bestDailyStreak: number;
+  lastDailyDate: string;
   attempts: {
     puzzleId: string;
     title: string;
@@ -70,18 +74,34 @@ export interface LocalPuzzleProgress {
   }[];
 }
 
-const VALID_BOARDS = new Set<BoardThemeId>([
+export const VALID_BOARDS = new Set<BoardThemeId>([
   'forest',
   'walnut',
   'slate',
   'marble',
   'obsidian_gold',
   'sandstone',
+  'royal_crimson',
+  'midnight_indigo',
 ]);
-const VALID_PIECE_STYLES = new Set<PieceStyleId>(['classic', 'royal_gold', 'neo_minimal']);
-const VALID_SOUND_PACKS = new Set<SoundPackId>(['classic_wood', 'marble_click', 'studio_bass']);
-const VALID_ANIMATION_PACKS = new Set<AnimationPackId>(['standard', 'cinema_reel']);
-const VALID_ANIMATIONS = new Set<PieceAnimationStyle>(['slide', 'jump', 'off']);
+export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
+  'classic',
+  'royal_gold',
+  'neo_minimal',
+  'jade_emperor',
+]);
+export const VALID_SOUND_PACKS = new Set<SoundPackId>([
+  'classic_wood',
+  'marble_click',
+  'studio_bass',
+  'crystal_chime',
+]);
+export const VALID_ANIMATION_PACKS = new Set<AnimationPackId>([
+  'standard',
+  'cinema_reel',
+  'emerald_surge',
+]);
+export const VALID_ANIMATIONS = new Set<PieceAnimationStyle>(['slide', 'jump', 'off']);
 
 export const DEFAULT_PREFS: LocalPreferences = {
   theme: 'dark',
@@ -93,6 +113,7 @@ export const DEFAULT_PREFS: LocalPreferences = {
   soundVolume: 0.8,
   pieceAnimation: 'slide',
   showCoordinates: true,
+  showHintArrows: true,
 };
 
 const DEFAULT_PUZZLES: LocalPuzzleProgress = {
@@ -100,6 +121,9 @@ const DEFAULT_PUZZLES: LocalPuzzleProgress = {
   rating: DEFAULT_STARTING_ELO,
   streak: 0,
   bestStreak: 0,
+  dailyStreak: 0,
+  bestDailyStreak: 0,
+  lastDailyDate: '',
   attempts: [],
 };
 
@@ -134,6 +158,7 @@ export function loadLocalPrefs(): LocalPreferences {
           ? parsed.pieceAnimation
           : 'slide',
       showCoordinates: typeof parsed.showCoordinates === 'boolean' ? parsed.showCoordinates : true,
+      showHintArrows: typeof parsed.showHintArrows === 'boolean' ? parsed.showHintArrows : true,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -262,6 +287,18 @@ export function loadLocalPuzzleProgress(): LocalPuzzleProgress {
       rating: typeof parsed.rating === 'number' ? parsed.rating : DEFAULT_STARTING_ELO,
       streak: typeof parsed.streak === 'number' ? parsed.streak : 0,
       bestStreak: typeof parsed.bestStreak === 'number' ? parsed.bestStreak : 0,
+      dailyStreak:
+        typeof parsed.dailyStreak === 'number' && parsed.dailyStreak >= 0
+          ? Math.floor(parsed.dailyStreak)
+          : 0,
+      bestDailyStreak:
+        typeof parsed.bestDailyStreak === 'number' && parsed.bestDailyStreak >= 0
+          ? Math.floor(parsed.bestDailyStreak)
+          : 0,
+      lastDailyDate:
+        typeof parsed.lastDailyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastDailyDate)
+          ? parsed.lastDailyDate
+          : '',
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts.slice(0, 50) : [],
     };
   } catch {

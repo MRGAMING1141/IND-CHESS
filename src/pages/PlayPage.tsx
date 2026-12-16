@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Loader2,
   MessageSquare,
+  Navigation,
   Pause,
   Play,
   RotateCcw,
@@ -146,6 +147,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     setActiveOnlineGameId,
     refreshProfile,
     grantReward,
+    isNetworkOnline,
   } = useApp();
 
   // Lobby vs Active Game
@@ -368,41 +370,74 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
     setView('playing');
     void getClientFingerprint();
-    const unsubGame = subscribeToGame(activeOnlineGameId, (docData) => {
-      setOnlineGame(docData);
-      if (docData) {
-        setMode(docData.mode);
-        const nowServer = getEstimatedServerNowMs();
-        const computed = computeServerClockRemaining({
-          whiteTimeMs: docData.whiteTimeMs,
-          blackTimeMs: docData.blackTimeMs,
-          turn: docData.turn,
-          turnStartedAtMs: timestampToMs(docData.turnStartedAt || docData.updatedAt),
-          nowMs: nowServer,
-          isActive: docData.status === 'active',
-          moveCount: docData.moveCount,
-          isUnlimited: docData.initialSeconds === 0,
-        });
-        setWhiteTimeMs(computed.whiteMs);
-        setBlackTimeMs(computed.blackMs);
-        setClockNowMs(nowServer);
-        if (profile && docData.blackUid === profile.uid) {
-          setOrientation('black');
-        } else if (profile && docData.whiteUid === profile.uid) {
-          setOrientation('white');
+    const unsubGame = subscribeToGame(
+      activeOnlineGameId,
+      (docData) => {
+        setOnlineGame(docData);
+        if (docData) {
+          setMode(docData.mode);
+          const nowServer = getEstimatedServerNowMs();
+          const computed = computeServerClockRemaining({
+            whiteTimeMs: docData.whiteTimeMs,
+            blackTimeMs: docData.blackTimeMs,
+            turn: docData.turn,
+            turnStartedAtMs: timestampToMs(docData.turnStartedAt || docData.updatedAt),
+            nowMs: nowServer,
+            isActive: docData.status === 'active',
+            moveCount: docData.moveCount,
+            isUnlimited: docData.initialSeconds === 0,
+          });
+          setWhiteTimeMs(computed.whiteMs);
+          setBlackTimeMs(computed.blackMs);
+          setClockNowMs(nowServer);
+          if (profile && docData.blackUid === profile.uid) {
+            setOrientation('black');
+          } else if (profile && docData.whiteUid === profile.uid) {
+            setOrientation('white');
+          }
         }
-      }
-    });
-    const unsubMsg = subscribeToGameMessages(activeOnlineGameId, setChatMessages);
+      },
+      (err) => {
+        notify(
+          err instanceof Error ? err.message : 'Unable to sync live room state.',
+          'error',
+        );
+      },
+    );
     return () => {
       unsubGame();
+    };
+  }, [activeOnlineGameId, profile, notify]);
+
+  // Subscribe to match chat ONLY after game doc confirms caller is participant or room is public
+  const canReadOnlineChat = Boolean(
+    onlineGame &&
+      (onlineGame.visibility === 'public' ||
+        (profile?.uid && onlineGame.participantUids.includes(profile.uid))),
+  );
+  useEffect(() => {
+    if (!onlineGame?.id || !canReadOnlineChat) {
+      setChatMessages([]);
+      return;
+    }
+    const unsubMsg = subscribeToGameMessages(
+      onlineGame.id,
+      setChatMessages,
+      (err) => {
+        notify(
+          err instanceof Error ? err.message : 'Unable to sync match chat.',
+          'error',
+        );
+      },
+    );
+    return () => {
       unsubMsg();
     };
-  }, [activeOnlineGameId, profile]);
+  }, [onlineGame?.id, canReadOnlineChat, notify]);
 
-  // 5-second serverTimestamp heartbeat while participating in an active online game
+  // 5-second serverTimestamp heartbeat while participating in an active online game (paused while offline)
   useEffect(() => {
-    if (!onlineGame || !profile || onlineGame.status !== 'active') return;
+    if (!onlineGame || !profile || onlineGame.status !== 'active' || !isNetworkOnline) return;
     const mySide: PieceColor | null =
       onlineGame.whiteUid === profile.uid
         ? 'w'
@@ -413,10 +448,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
     void sendOnlineHeartbeat(onlineGame.id, mySide);
     const beat = window.setInterval(() => {
-      void sendOnlineHeartbeat(onlineGame.id, mySide);
+      if (navigator.onLine) {
+        void sendOnlineHeartbeat(onlineGame.id, mySide);
+      }
     }, 5000);
     return () => window.clearInterval(beat);
-  }, [onlineGame?.id, onlineGame?.status, onlineGame?.whiteUid, onlineGame?.blackUid, profile?.uid]);
+  }, [
+    onlineGame?.id,
+    onlineGame?.status,
+    onlineGame?.whiteUid,
+    onlineGame?.blackUid,
+    profile?.uid,
+    isNetworkOnline,
+  ]);
 
   // Apply ELO update strictly ONCE via Firestore transaction when an online game finishes
   useEffect(() => {
@@ -817,7 +861,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setWhiteTimeMs(computed.whiteMs);
       setBlackTimeMs(computed.blackMs);
 
-      if (!profile) return;
+      if (!profile || !isNetworkOnline) return;
       const mySide: PieceColor | null =
         onlineGame.whiteUid === profile.uid
           ? 'w'
@@ -874,7 +918,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [view, onlineGame, profile, notify]);
+  }, [view, onlineGame, profile, notify, isNetworkOnline]);
 
   // Offline Chess Clocks Ticker (skipped in Infinity / Unlimited time mode and online games)
   useEffect(() => {
@@ -2192,6 +2236,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 allowedColor={allowedColor}
                 lastMove={lastMove}
                 hintMove={hintMove}
+                showHintArrow={prefs.showHintArrows}
                 isCheck={boardIsCheck}
                 gameOverBanner={boardResultBanner}
                 onPlayAgain={() => {
@@ -2242,6 +2287,17 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
         {/* Full-Height Match Control & Notation Sheet */}
         <aside className="lg:col-span-5 flex flex-col gap-4 min-h-0">
+          {/* Network Offline Warning */}
+          {onlineGame && !isNetworkOnline && (
+            <div
+              role="status"
+              data-testid="online-connection-lost-banner"
+              className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
+            >
+              Connection offline — waiting to reconnect. Clocks &amp; chat will resume automatically.
+            </div>
+          )}
+
           {/* Opponent Disconnect Warning / 20s Abandonment Banner */}
           {onlineGame &&
             onlineGame.status === 'active' &&
@@ -2519,15 +2575,36 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       {mode === 'ai' ? 'Takeback (You + AI)' : 'Takeback'}
                     </button>
                     {mode === 'ai' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleHint()}
-                        disabled={isGameOver || thinking}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
-                      >
-                        <Lightbulb size={13} />
-                        Hint
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          data-testid="ai-hint-btn"
+                          onClick={() => void handleHint()}
+                          disabled={isGameOver || thinking}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
+                        >
+                          <Lightbulb size={13} />
+                          Hint
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="ai-hint-arrow-toggle"
+                          aria-pressed={prefs.showHintArrows}
+                          onClick={() => {
+                            chessSound.playUiClick();
+                            updatePreferences({ showHintArrows: !prefs.showHintArrows });
+                          }}
+                          title="Toggle directional highlight arrow when using hints"
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                            prefs.showHintArrows
+                              ? 'border-[#E8B400] bg-[#E8B400]/12 text-[#B58900] dark:text-[#E8B400]'
+                              : 'border-transparent bg-[#EAEAE6] dark:bg-[#202020] text-[#52555E] dark:text-[#9CA3AF]'
+                          }`}
+                        >
+                          <Navigation size={13} />
+                          {prefs.showHintArrows ? 'Arrows: On' : 'Arrows: Off'}
+                        </button>
+                      </>
                     )}
                   </>
                 )}

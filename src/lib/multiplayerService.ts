@@ -12,8 +12,11 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
+  writeBatch,
+  type DocumentSnapshot,
   type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -164,13 +167,15 @@ export async function createOnlineRoom(
   };
 
   try {
-    await setDoc(doc(db, 'games', gameId), gameData);
-    await setDoc(doc(db, 'roomCodes', roomCode), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'games', gameId), gameData);
+    batch.set(doc(db, 'roomCodes', roomCode), {
       gameId,
       creatorUid: profile.uid,
       status: 'open',
       createdAt: now,
     });
+    await batch.commit();
     return { gameId, roomCode };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `games/${gameId}`);
@@ -203,9 +208,17 @@ export async function joinRoomByCode(
       throw new Error('Room code not found or already expired.');
     }
     const lookup = codeSnap.data() as { gameId: string; status: string };
+    if (lookup.status === 'closed') {
+      throw new Error('This room was closed by the host.');
+    }
     gameId = lookup.gameId;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Room code not found')) throw error;
+    if (
+      error instanceof Error &&
+      (error.message.includes('Room code not found') || error.message.includes('closed'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.GET, `roomCodes/${code}`);
   }
 
@@ -326,11 +339,22 @@ export async function enterMatchmaking(
     where('status', '==', 'searching'),
     where('timeControl', '==', tc.label),
     where('rated', '==', rated),
+    orderBy('createdAt', 'asc'),
     limit(10),
   );
 
   try {
-    const snap = await getDocs(q);
+    const snap = await getDocs(q).catch(() =>
+      getDocs(
+        query(
+          collection(db, 'matchmaking'),
+          where('status', '==', 'searching'),
+          where('timeControl', '==', tc.label),
+          where('rated', '==', rated),
+          limit(10),
+        ),
+      ),
+    );
     const eligibleCandidates = snap.docs
       .filter((d) => {
         const opp = d.data() as { uid: string; deviceId?: string; ipHash?: string };
@@ -511,6 +535,7 @@ export async function cancelMatchmakingTicket(ticketId: string): Promise<void> {
 export function subscribeToGame(
   gameId: string,
   onUpdate: (game: ChessGameDoc | null) => void,
+  onError?: (error: unknown) => void,
 ): Unsubscribe {
   return onSnapshot(
     doc(db, 'games', gameId),
@@ -521,7 +546,13 @@ export function subscribeToGame(
       }
       onUpdate({ id: snap.id, ...(snap.data() as Omit<ChessGameDoc, 'id'>) });
     },
-    (error) => handleFirestoreError(error, OperationType.GET, `games/${gameId}`),
+    (error) => {
+      if (onError) {
+        onError(error);
+        return;
+      }
+      handleFirestoreError(error, OperationType.GET, `games/${gameId}`);
+    },
   );
 }
 
@@ -1083,6 +1114,7 @@ export async function archiveFinishedSoloGame(
 export function subscribeToGameMessages(
   gameId: string,
   onMessages: (messages: GameChatMessage[]) => void,
+  onError?: (error: unknown) => void,
 ): Unsubscribe {
   const q = query(
     collection(db, 'games', gameId, 'messages'),
@@ -1096,7 +1128,13 @@ export function subscribeToGameMessages(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GameChatMessage, 'id'>) })),
       );
     },
-    (error) => handleFirestoreError(error, OperationType.LIST, `games/${gameId}/messages`),
+    (error) => {
+      if (onError) {
+        onError(error);
+        return;
+      }
+      handleFirestoreError(error, OperationType.LIST, `games/${gameId}/messages`);
+    },
   );
 }
 
@@ -1127,9 +1165,19 @@ export async function fetchLivePublicGames(): Promise<ChessGameDoc[]> {
       collection(db, 'games'),
       where('visibility', '==', 'public'),
       where('status', '==', 'active'),
+      orderBy('updatedAt', 'desc'),
       limit(12),
     );
-    const snap = await getDocs(q);
+    const snap = await getDocs(q).catch(() =>
+      getDocs(
+        query(
+          collection(db, 'games'),
+          where('visibility', '==', 'public'),
+          where('status', '==', 'active'),
+          limit(12),
+        ),
+      ),
+    );
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }));
   } catch {
     return [];
@@ -1143,9 +1191,19 @@ export async function fetchOpenWaitingRooms(excludeUid?: string): Promise<ChessG
       collection(db, 'games'),
       where('visibility', '==', 'public'),
       where('status', '==', 'waiting'),
-      limit(10),
+      orderBy('updatedAt', 'desc'),
+      limit(15),
     );
-    const snap = await getDocs(q);
+    const snap = await getDocs(q).catch(() =>
+      getDocs(
+        query(
+          collection(db, 'games'),
+          where('visibility', '==', 'public'),
+          where('status', '==', 'waiting'),
+          limit(15),
+        ),
+      ),
+    );
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
       .filter((g) => !excludeUid || g.creatorUid !== excludeUid)
@@ -1190,42 +1248,72 @@ export async function abortWaitingGame(
   uid: string,
 ): Promise<void> {
   const gameRef = doc(db, 'games', gameId);
+  const codeRef = roomCode ? doc(db, 'roomCodes', roomCode) : null;
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(gameRef);
       if (!snap.exists()) return;
       const fresh = snap.data() as ChessGameDoc;
       if (fresh.status !== 'waiting' || fresh.creatorUid !== uid) return;
+      const codeSnap = codeRef ? await tx.get(codeRef) : null;
       tx.update(gameRef, {
         status: 'aborted',
         resultReason: 'aborted',
         updatedAt: serverTimestamp(),
       });
-    });
-    if (roomCode) {
-      try {
-        await updateDoc(doc(db, 'roomCodes', roomCode), { status: 'closed' });
-      } catch {
-        // Non-fatal room code close
+      if (codeRef && codeSnap?.exists()) {
+        const lookup = codeSnap.data() as { creatorUid?: string; status?: string };
+        if (lookup.creatorUid === uid && lookup.status !== 'closed') {
+          tx.update(codeRef, { status: 'closed' });
+        }
       }
-    }
+    });
   } catch {
     // Non-fatal cancel
   }
 }
 
-export async function fetchUserGameHistory(uid: string): Promise<ChessGameDoc[]> {
+export interface GameHistoryPageResult {
+  games: ChessGameDoc[];
+  lastCursor: DocumentSnapshot | null;
+  hasMore: boolean;
+}
+
+export async function fetchUserGameHistory(
+  uid: string,
+  options?: { cursor?: DocumentSnapshot | null; pageSize?: number },
+): Promise<GameHistoryPageResult> {
+  const pageSize = options?.pageSize ?? 20;
+  const cursor = options?.cursor ?? null;
   try {
-    const q = query(
-      collection(db, 'games'),
+    const constraints = [
       where('participantUids', 'array-contains', uid),
-      limit(20),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
-      .sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'games');
+      orderBy('updatedAt', 'desc'),
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(pageSize + 1),
+    ];
+    const snap = await getDocs(query(collection(db, 'games'), ...constraints));
+    const hasMore = snap.docs.length > pageSize;
+    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    return {
+      games: pageDocs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) })),
+      lastCursor: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+      hasMore,
+    };
+  } catch {
+    try {
+      const q = query(
+        collection(db, 'games'),
+        where('participantUids', 'array-contains', uid),
+        limit(pageSize),
+      );
+      const snap = await getDocs(q);
+      const games = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
+        .sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
+      return { games, lastCursor: null, hasMore: false };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'games');
+    }
   }
 }
