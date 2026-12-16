@@ -177,6 +177,10 @@ export function AdminPage() {
     options: { timeControl: string; rated: boolean },
   ) {
     if (!profile) return;
+    if (target.allowChallenges === false) {
+      notify(`@${target.username} has disabled direct match challenges.`, 'info');
+      return;
+    }
     try {
       const { gameId, roomCode } = await createOnlineRoom(profile, {
         mode: 'friend',

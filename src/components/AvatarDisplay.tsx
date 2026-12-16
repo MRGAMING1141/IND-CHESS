@@ -28,7 +28,7 @@ export function AvatarDisplay({
   const isImg = isImageAvatar(avatar);
   return (
     <div
-      className={`${sizeClass} ${roundedClass} bg-[#EFF6FF] dark:bg-[#1E222D] border border-[#E5E5E2] dark:border-[#2E3E35] flex items-center justify-center ${textClass} text-[#1D4ED8] dark:text-[#38BDF8] shrink-0 overflow-hidden select-none`}
+      className={`${sizeClass} ${roundedClass} bg-[#F5F5F0] dark:bg-[#1C1C1C] border border-[#E5E5E2] dark:border-[#2C2C2C] flex items-center justify-center ${textClass} text-[#B58900] dark:text-[#E8B400] shrink-0 overflow-hidden select-none`}
     >
       {isImg && avatar ? (
         <img src={avatar} alt={alt} className="w-full h-full object-cover" />

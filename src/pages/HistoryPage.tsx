@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { fetchUserGameHistory } from '../lib/multiplayerService';
+import { resolveLocalHistoryOutcome } from '../chess/hardening';
 import type { ChessGameDoc, GameMode } from '../chess/types';
 
 interface UnifiedGameRow {
@@ -118,10 +119,7 @@ export function HistoryPage() {
       });
 
     const mappedLocal: UnifiedGameRow[] = localGames.map((g) => {
-      let outcomeForMe: UnifiedGameRow['outcomeForMe'] = 'other';
-      if (g.result === '1/2-1/2') outcomeForMe = 'draw';
-      else if (g.result === '1-0') outcomeForMe = 'win';
-      else if (g.result === '0-1') outcomeForMe = 'loss';
+      const outcomeForMe = resolveLocalHistoryOutcome(g, profile?.username);
       return {
         id: `local_${g.id}`,
         source: 'local',
@@ -142,7 +140,7 @@ export function HistoryPage() {
     const combined = [...mappedCloud, ...mappedLocal];
     combined.sort((a, b) => b.dateMs - a.dateMs);
     return combined;
-  }, [cloudGames, localGames, profile?.uid]);
+  }, [cloudGames, localGames, profile?.uid, profile?.username]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

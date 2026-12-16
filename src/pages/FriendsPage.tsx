@@ -311,10 +311,16 @@ export function FriendsPage() {
 
               <button
                 type="button"
-                onClick={() => void handleChallengePlayer(u)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                disabled={u.allowChallenges === false}
+                onClick={() => setSelectedPlayer(u)}
+                title={
+                  u.allowChallenges === false
+                    ? 'Player disabled direct match challenges'
+                    : `Configure and send challenge to @${u.username}`
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
               >
-                <Swords size={13} /> Challenge
+                <Swords size={13} /> {u.allowChallenges === false ? 'Challenges off' : 'Challenge'}
               </button>
             </>
           )}

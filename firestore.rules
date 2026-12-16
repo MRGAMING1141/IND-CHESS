@@ -521,7 +521,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/games/$(incoming().gameId))
         && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.status == 'completed'
         && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.rated == true
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.mode in ['online', 'friend']
+        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.mode in ['online', 'friend', 'custom']
         && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid != ''
         && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid != ''
         && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid != get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid
@@ -581,7 +581,7 @@ service cloud.firestore {
         && (
           !incoming().rated
           || (
-            incoming().mode in ['online', 'friend']
+            incoming().mode in ['online', 'friend', 'custom']
             && (incoming().whiteUid == '' || incoming().blackUid == '' || incoming().whiteUid != incoming().blackUid)
             && (
               !('whiteDeviceId' in incoming())
@@ -900,6 +900,12 @@ service cloud.firestore {
             && existing().toUid == request.auth.uid
             && incoming().status in ['accepted', 'rejected']
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          || (
+            existing().status == 'rejected'
+            && existing().fromUid == request.auth.uid
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fromUsername', 'toUsername', 'status', 'updatedAt'])
           )
         );
       allow delete: if isVerifiedUser() && isValidId(requestId) && (

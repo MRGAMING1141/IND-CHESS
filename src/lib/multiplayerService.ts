@@ -20,12 +20,13 @@ import {
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type { ChessGameDoc, GameChatMessage, GameMode, UserPublicProfile } from '../chess/types';
 import { generateRoomCode, parseTimeControl, sanitizeChatMessage } from '../chess/validation';
-import { calculateEloDelta } from '../chess/elo';
 import {
   canOfferDrawNow,
   checkRatedSelfFarming,
+  computeMatchEloDeltas,
   computeServerClockRemaining,
   DISCONNECT_TIMEOUT_MS,
+  DRAW_OFFER_CLOCK_BUFFER_MS,
   getOpponentDisconnectState,
 } from '../chess/hardening';
 import { pickBestMatchmakingCandidate } from '../chess/matchHelpers';
@@ -621,13 +622,15 @@ export async function submitOnlineMove(
         }
 
         if (fresh.rated) {
-          const elo = calculateEloDelta(
-            fresh.whiteRating,
-            fresh.blackRating,
-            myProfile.gamesPlayed,
-            15,
+          const elo = computeMatchEloDeltas({
+            whiteRating: fresh.whiteRating,
+            blackRating: fresh.blackRating,
+            myGamesPlayed: myProfile.gamesPlayed,
+            myUid: myProfile.uid,
+            whiteUid: fresh.whiteUid,
+            blackUid: fresh.blackUid,
             result,
-          );
+          });
           ratingDeltaWhite = elo.whiteDelta;
           ratingDeltaBlack = elo.blackDelta;
         }
@@ -682,13 +685,15 @@ export async function resignOnlineGame(
       let ratingDeltaBlack = 0;
 
       if (fresh.rated) {
-        const elo = calculateEloDelta(
-          fresh.whiteRating,
-          fresh.blackRating,
-          myProfile.gamesPlayed,
-          15,
+        const elo = computeMatchEloDeltas({
+          whiteRating: fresh.whiteRating,
+          blackRating: fresh.blackRating,
+          myGamesPlayed: myProfile.gamesPlayed,
+          myUid: myProfile.uid,
+          whiteUid: fresh.whiteUid,
+          blackUid: fresh.blackUid,
           result,
-        );
+        });
         ratingDeltaWhite = elo.whiteDelta;
         ratingDeltaBlack = elo.blackDelta;
       }
@@ -723,7 +728,7 @@ export async function offerOnlineDraw(gameId: string, uid: string): Promise<void
         fresh.drawOfferBy,
         timestampToMs(fresh.drawOfferAt),
         timestampToMs(fresh.createdAt),
-        getEstimatedServerNowMs(),
+        getEstimatedServerNowMs() - DRAW_OFFER_CLOCK_BUFFER_MS,
       );
       if (!check.allowed) {
         throw new Error(check.reason || 'Draw offer is on cooldown.');
@@ -761,13 +766,15 @@ export async function acceptOnlineDraw(
       let ratingDeltaWhite = 0;
       let ratingDeltaBlack = 0;
       if (fresh.rated) {
-        const elo = calculateEloDelta(
-          fresh.whiteRating,
-          fresh.blackRating,
-          myProfile.gamesPlayed,
-          15,
-          '1/2-1/2',
-        );
+        const elo = computeMatchEloDeltas({
+          whiteRating: fresh.whiteRating,
+          blackRating: fresh.blackRating,
+          myGamesPlayed: myProfile.gamesPlayed,
+          myUid: myProfile.uid,
+          whiteUid: fresh.whiteUid,
+          blackUid: fresh.blackUid,
+          result: '1/2-1/2',
+        });
         ratingDeltaWhite = elo.whiteDelta;
         ratingDeltaBlack = elo.blackDelta;
       }
@@ -839,13 +846,15 @@ export async function claimOnlineTimeout(
       let ratingDeltaWhite = 0;
       let ratingDeltaBlack = 0;
       if (fresh.rated) {
-        const elo = calculateEloDelta(
-          fresh.whiteRating,
-          fresh.blackRating,
-          myProfile.gamesPlayed,
-          15,
+        const elo = computeMatchEloDeltas({
+          whiteRating: fresh.whiteRating,
+          blackRating: fresh.blackRating,
+          myGamesPlayed: myProfile.gamesPlayed,
+          myUid: myProfile.uid,
+          whiteUid: fresh.whiteUid,
+          blackUid: fresh.blackUid,
           result,
-        );
+        });
         ratingDeltaWhite = elo.whiteDelta;
         ratingDeltaBlack = elo.blackDelta;
       }
@@ -897,13 +906,15 @@ export async function claimOnlineAbandonment(
       let ratingDeltaWhite = 0;
       let ratingDeltaBlack = 0;
       if (fresh.rated) {
-        const elo = calculateEloDelta(
-          fresh.whiteRating,
-          fresh.blackRating,
-          myProfile.gamesPlayed,
-          15,
+        const elo = computeMatchEloDeltas({
+          whiteRating: fresh.whiteRating,
+          blackRating: fresh.blackRating,
+          myGamesPlayed: myProfile.gamesPlayed,
+          myUid: myProfile.uid,
+          whiteUid: fresh.whiteUid,
+          blackUid: fresh.blackUid,
           result,
-        );
+        });
         ratingDeltaWhite = elo.whiteDelta;
         ratingDeltaBlack = elo.blackDelta;
       }
@@ -936,7 +947,7 @@ export async function applyOwnCompletedGameStats(
   if (!gameDoc.rated || gameDoc.status !== 'completed' || gameDoc.result === '*') {
     return { applied: false, delta: 0 };
   }
-  if (gameDoc.mode !== 'online' && gameDoc.mode !== 'friend') {
+  if (gameDoc.mode !== 'online' && gameDoc.mode !== 'friend' && gameDoc.mode !== 'custom') {
     return { applied: false, delta: 0 };
   }
   if (!gameDoc.whiteUid || !gameDoc.blackUid || gameDoc.whiteUid === gameDoc.blackUid) {
@@ -1171,6 +1182,36 @@ export async function createRematchRoom(
     ).catch(() => {});
   }
   return created;
+}
+
+export async function abortWaitingGame(
+  gameId: string,
+  roomCode: string | undefined,
+  uid: string,
+): Promise<void> {
+  const gameRef = doc(db, 'games', gameId);
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(gameRef);
+      if (!snap.exists()) return;
+      const fresh = snap.data() as ChessGameDoc;
+      if (fresh.status !== 'waiting' || fresh.creatorUid !== uid) return;
+      tx.update(gameRef, {
+        status: 'aborted',
+        resultReason: 'aborted',
+        updatedAt: serverTimestamp(),
+      });
+    });
+    if (roomCode) {
+      try {
+        await updateDoc(doc(db, 'roomCodes', roomCode), { status: 'closed' });
+      } catch {
+        // Non-fatal room code close
+      }
+    }
+  } catch {
+    // Non-fatal cancel
+  }
 }
 
 export async function fetchUserGameHistory(uid: string): Promise<ChessGameDoc[]> {

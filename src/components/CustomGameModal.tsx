@@ -136,7 +136,7 @@ export function CustomGameModal({
               <button
                 type="button"
                 onClick={() => onChangeBlackArmy({ ...whiteArmy })}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E5E2] dark:border-[#262A34] text-[11px] font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E5E2] dark:border-[#262A34] text-[11px] font-semibold hover:border-[#E8B400]"
               >
                 <Copy size={12} />
                 Mirror White → Black
@@ -147,7 +147,7 @@ export function CustomGameModal({
                   onChangeWhiteArmy({ ...STANDARD_ARMY });
                   onChangeBlackArmy({ ...STANDARD_ARMY });
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E5E2] dark:border-[#262A34] text-[11px] font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E5E2] dark:border-[#262A34] text-[11px] font-semibold hover:border-[#E8B400]"
               >
                 <RotateCcw size={12} />
                 Reset
@@ -163,7 +163,7 @@ export function CustomGameModal({
                   onChangeWhiteArmy({ ...preset.white });
                   onChangeBlackArmy({ ...preset.black });
                 }}
-                className="px-3 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] text-xs font-semibold"
+                className="px-3 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1F27] hover:border-[#E8B400] text-xs font-semibold"
               >
                 {preset.label}
               </button>
@@ -196,7 +196,7 @@ export function CustomGameModal({
                       aria-label={`Decrease White ${row.label}`}
                       onClick={() => adjustCount('white', row.key, -1)}
                       disabled={whiteArmy[row.key] <= row.min}
-                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#E8B400]"
                     >
                       <Minus size={12} />
                     </button>
@@ -208,7 +208,7 @@ export function CustomGameModal({
                       aria-label={`Increase White ${row.label}`}
                       onClick={() => adjustCount('white', row.key, 1)}
                       disabled={whiteArmy[row.key] >= row.max || whiteTotal >= 32}
-                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#E8B400]"
                     >
                       <Plus size={12} />
                     </button>
@@ -241,7 +241,7 @@ export function CustomGameModal({
                       aria-label={`Decrease Black ${row.label}`}
                       onClick={() => adjustCount('black', row.key, -1)}
                       disabled={blackArmy[row.key] <= row.min}
-                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#E8B400]"
                     >
                       <Minus size={12} />
                     </button>
@@ -253,7 +253,7 @@ export function CustomGameModal({
                       aria-label={`Increase Black ${row.label}`}
                       onClick={() => adjustCount('black', row.key, 1)}
                       disabled={blackArmy[row.key] >= row.max || blackTotal >= 32}
-                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+                      className="w-7 h-7 rounded-md border border-[#E5E5E2] dark:border-[#262A34] bg-white dark:bg-[#17191F] flex items-center justify-center disabled:opacity-35 hover:border-[#E8B400]"
                     >
                       <Plus size={12} />
                     </button>
@@ -285,7 +285,7 @@ export function CustomGameModal({
               )}
             </div>
             {isMultiKing && (
-              <p className="text-[11px] text-[#1D4ED8] dark:text-[#38BDF8] text-center font-medium">
+              <p className="text-[11px] text-[#B58900] dark:text-[#E8B400] text-center font-medium">
                 Multi-King mode: capture all enemy kings to win!
               </p>
             )}
@@ -306,7 +306,7 @@ export function CustomGameModal({
                   onClick={() => onChangeTimeControl(tc.id)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono-num font-semibold ${
                     timeControl === tc.id
-                      ? 'border-[#1D4ED8] dark:border-[#38BDF8] bg-[#EFF6FF] dark:bg-[#1E222D] text-[#1D4ED8] dark:text-[#60A5FA]'
+                      ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
                       : 'border-[#E5E5E2] dark:border-[#262A34]'
                   }`}
                 >
@@ -336,7 +336,7 @@ export function CustomGameModal({
                     onClick={() => onChangeColorChoice(c)}
                     className={`py-1.5 rounded-lg border text-xs font-semibold capitalize ${
                       colorChoice === c
-                        ? 'border-[#1D4ED8] dark:border-[#38BDF8] bg-[#EFF6FF] dark:bg-[#1E222D] text-[#1D4ED8] dark:text-[#60A5FA]'
+                        ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
                         : 'border-[#E5E5E2] dark:border-[#262A34]'
                     }`}
                   >
@@ -375,7 +375,7 @@ export function CustomGameModal({
                         onClick={() => onChangeRoomVisibility(vis)}
                         className={`py-1.5 rounded-lg border text-[11px] font-semibold capitalize ${
                           roomVisibility === vis
-                            ? 'border-[#1D4ED8] dark:border-[#38BDF8] bg-[#EFF6FF] dark:bg-[#1E222D] text-[#1D4ED8] dark:text-[#60A5FA]'
+                            ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
                             : 'border-[#E5E5E2] dark:border-[#262A34]'
                         }`}
                       >
@@ -393,7 +393,7 @@ export function CustomGameModal({
                   type="checkbox"
                   checked={rated}
                   onChange={(e) => onChangeRated(e.target.checked)}
-                  className="accent-[#1D4ED8]"
+                  className="accent-[#E8B400]"
                 />
                 <span>Rated online room</span>
               </label>
@@ -406,21 +406,21 @@ export function CustomGameModal({
           <button
             type="button"
             onClick={() => onStartOffline('ai')}
-            className="py-2.5 px-3 rounded-lg bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1E40AF] dark:hover:bg-[#3B82F6]"
+            className="py-2.5 px-3 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
           >
             Play vs Computer
           </button>
           <button
             type="button"
             onClick={() => onStartOffline('local')}
-            className="py-2.5 px-3 rounded-lg border border-[#1D4ED8] dark:border-[#38BDF8] text-[#1D4ED8] dark:text-[#38BDF8] text-xs font-semibold hover:bg-[#EFF6FF] dark:hover:bg-[#1E222D]"
+            className="py-2.5 px-3 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/10"
           >
             2 Players (Local)
           </button>
           <button
             type="button"
             onClick={() => onStartOffline('ai_vs_ai')}
-            className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
+            className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400]"
           >
             Watch AI vs AI
           </button>
@@ -429,7 +429,7 @@ export function CustomGameModal({
             disabled={!isStandard}
             onClick={onCreateOnlineRoom}
             title={isStandard ? 'Create an online room with these clock settings' : 'Online rooms use standard pieces'}
-            className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] disabled:opacity-40"
+            className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-40"
           >
             {isStandard ? 'Online Room' : 'Offline Only'}
           </button>

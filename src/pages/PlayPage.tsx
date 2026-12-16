@@ -56,6 +56,7 @@ import { chessSound } from '../chess/sound';
 import { formatClock, isUnlimitedTimeControl, parseTimeControl } from '../chess/validation';
 import { clearActiveOnlineGameSession } from '../lib/localStore';
 import {
+  abortWaitingGame,
   acceptOnlineDraw,
   applyOwnCompletedGameStats,
   archiveFinishedSoloGame,
@@ -63,8 +64,10 @@ import {
   claimOnlineAbandonment,
   claimOnlineTimeout,
   createOnlineRoom,
+  createRematchRoom,
   declineOnlineDraw,
   enterMatchmaking,
+  fetchOpenWaitingRooms,
   getClientFingerprint,
   getEstimatedServerNowMs,
   joinRoomByCode,
@@ -194,6 +197,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const [actionBusy, setActionBusy] = useState(false);
+  const [openPublicRooms, setOpenPublicRooms] = useState<ChessGameDoc[]>([]);
+  const [loadingPublicRooms, setLoadingPublicRooms] = useState(false);
 
   const savedGameIdsRef = useRef<Set<string>>(new Set());
   const onlineStatsAppliedRef = useRef<Set<string>>(new Set());
@@ -202,6 +207,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const actionBusyRef = useRef(false);
   const matchPollUnsubRef = useRef<(() => void) | null>(null);
   const currentSessionIdRef = useRef(`local_${Date.now()}`);
+  const prevOnlineMoveRef = useRef<{ gameId: string | null; moveCount: number }>({
+    gameId: null,
+    moveCount: 0,
+  });
 
   const isOnlineSession = Boolean(onlineGame);
   const isUnlimitedTime = onlineGame
@@ -301,7 +310,25 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     if (launchConfig.timeControl) {
       setTimeControl(launchConfig.timeControl);
     }
-    if (launchConfig.spectateGameId) {
+    if (launchConfig.joinCode) {
+      const code = launchConfig.joinCode.trim().toUpperCase();
+      setMode('friend');
+      setView('lobby');
+      setJoinCodeInput(code);
+      if (profile) {
+        void joinRoomByCode(code, profile)
+          .then((gid) => {
+            setJoinCodeInput('');
+            setActiveOnlineGameId(gid);
+            notify(`Joined room ${code}!`, 'success');
+          })
+          .catch((err) => {
+            notify(err instanceof Error ? err.message : 'Unable to join room.', 'error');
+          });
+      } else {
+        notify(`Room code ${code} ready — sign in with Google to join.`, 'info');
+      }
+    } else if (launchConfig.spectateGameId) {
       setActiveOnlineGameId(launchConfig.spectateGameId);
       setMode('online');
       setView('playing');
@@ -321,7 +348,16 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setView('lobby');
     }
     onClearLaunch();
-  }, [launchConfig, onClearLaunch, startOfflineMatch, timeControl, colorChoice, setActiveOnlineGameId]);
+  }, [
+    launchConfig,
+    onClearLaunch,
+    startOfflineMatch,
+    timeControl,
+    colorChoice,
+    setActiveOnlineGameId,
+    profile,
+    notify,
+  ]);
 
   // Subscribe to active online Firestore game (only active game room uses realtime onSnapshot)
   useEffect(() => {
@@ -450,6 +486,48 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     g.load(onlineGame.fen);
     return g;
   }, [onlineGame, chess]);
+
+  // Play crisp move/capture/castle/check sound when online moveCount advances
+  useEffect(() => {
+    if (!onlineGame) {
+      prevOnlineMoveRef.current = { gameId: null, moveCount: 0 };
+      return;
+    }
+    const prev = prevOnlineMoveRef.current;
+    if (prev.gameId !== onlineGame.id) {
+      prevOnlineMoveRef.current = { gameId: onlineGame.id, moveCount: onlineGame.moveCount };
+      return;
+    }
+    if (onlineGame.moveCount > prev.moveCount) {
+      prevOnlineMoveRef.current = { gameId: onlineGame.id, moveCount: onlineGame.moveCount };
+      const lastMv = displayChess.history({ verbose: true }).at(-1);
+      if (onlineGame.status !== 'completed') {
+        if (displayChess.inCheck()) chessSound.playCheck();
+        else if (lastMv?.captured) chessSound.playCapture();
+        else if (lastMv?.san.startsWith('O-O')) chessSound.playCastle();
+        else chessSound.playMove();
+      } else if (lastMv?.captured) {
+        chessSound.playCapture();
+      }
+    }
+  }, [onlineGame?.id, onlineGame?.moveCount, onlineGame?.status, displayChess]);
+
+  // Load open public waiting rooms when visiting Play a Friend lobby
+  const loadPublicWaitingRooms = useCallback(async () => {
+    setLoadingPublicRooms(true);
+    try {
+      const rooms = await fetchOpenWaitingRooms(profile?.uid);
+      setOpenPublicRooms(rooms);
+    } finally {
+      setLoadingPublicRooms(false);
+    }
+  }, [profile?.uid]);
+
+  useEffect(() => {
+    if (view === 'lobby' && mode === 'friend') {
+      void loadPublicWaitingRooms();
+    }
+  }, [view, mode, loadPublicWaitingRooms]);
 
   const activeTurn: PieceColor = customGame ? customGame.turn : displayChess.turn();
 
@@ -969,16 +1047,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       if (!myColor || onlineGame.turn !== myColor) return;
 
       try {
-        const ok = await submitOnlineMove(
+        await submitOnlineMove(
           onlineGame.id,
           from,
           to,
           promotion,
           profile,
         );
-        if (ok) {
-          chessSound.playMove();
-        }
       } catch (err) {
         notify(err instanceof Error ? err.message : 'Move could not be saved.', 'error');
       }
@@ -1174,7 +1249,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
     try {
       const { gameId, roomCode } = await createOnlineRoom(profile, {
-        mode: customVisibility ? 'custom' : 'friend',
+        mode: 'friend',
         colorChoice,
         timeControl,
         rated,
@@ -1689,40 +1764,89 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             {mode === 'friend' && (
               <>
                 <div>
-                  <h2 className="font-display text-xl font-bold">Play a Friend</h2>
+                  <h2 className="font-display text-xl font-bold">Play a Friend or Open Room</h2>
                   <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
-                    Create a private room with a shareable 6-character code, or enter a friend’s code.
+                    Create a private invite code, open a public lobby table, or join an open challenge below.
                   </p>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
-                    Play As
-                  </label>
-                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
-                    {(['white', 'random', 'black'] as const).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setColorChoice(c)}
-                        className={`py-2 rounded-md text-xs font-semibold capitalize ${
-                          colorChoice === c
-                            ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
-                            : 'text-[#52555E] dark:text-[#9CA3AF]'
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ))}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
+                      Play As
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                      {(['white', 'random', 'black'] as const).map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setColorChoice(c)}
+                          className={`py-2 rounded-md text-xs font-semibold capitalize ${
+                            colorChoice === c
+                              ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                              : 'text-[#52555E] dark:text-[#9CA3AF]'
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
+                      Room Visibility &amp; Type
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                      {(['private', 'public'] as const).map((vis) => (
+                        <button
+                          key={vis}
+                          type="button"
+                          onClick={() => setRoomVisibility(vis)}
+                          className={`py-2 rounded-md text-xs font-semibold capitalize ${
+                            roomVisibility === vis
+                              ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                              : 'text-[#52555E] dark:text-[#9CA3AF]'
+                          }`}
+                        >
+                          {vis}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                  <button
+                    type="button"
+                    onClick={() => setRated(true)}
+                    className={`py-2 rounded-md text-xs font-semibold transition-colors ${
+                      rated
+                        ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                        : 'text-[#52555E] dark:text-[#9CA3AF]'
+                    }`}
+                  >
+                    Rated (Updates ELO)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRated(false)}
+                    className={`py-2 rounded-md text-xs font-semibold transition-colors ${
+                      !rated
+                        ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                        : 'text-[#52555E] dark:text-[#9CA3AF]'
+                    }`}
+                  >
+                    Casual (Unrated)
+                  </button>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => void handleCreateFriendRoom('private')}
+                  onClick={() => void handleCreateFriendRoom(roomVisibility)}
                   className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                 >
-                  Create private room ({timeControl})
+                  Create {roomVisibility} {rated ? 'rated' : 'casual'} room ({timeControl})
                 </button>
 
                 <form onSubmit={handleJoinRoomCode} className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] space-y-2">
@@ -1747,6 +1871,78 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     </button>
                   </div>
                 </form>
+
+                {/* Open Public Rooms */}
+                <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
+                      Open Public Rooms
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void loadPublicWaitingRooms()}
+                      disabled={loadingPublicRooms}
+                      className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline disabled:opacity-50"
+                    >
+                      {loadingPublicRooms ? 'Refreshing...' : 'Refresh'}
+                    </button>
+                  </div>
+                  {openPublicRooms.length === 0 ? (
+                    <p className="text-xs text-[#52555E] dark:text-[#8E93A0]">
+                      No open public rooms right now. Create a public room above for anyone to join.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424] rounded-xl border border-[#ECECE8] dark:border-[#242424] overflow-hidden">
+                      {openPublicRooms.slice(0, 5).map((r) => {
+                        const hostName = r.whiteUid ? r.whiteName : r.blackName;
+                        const hostRating = r.whiteUid ? r.whiteRating : r.blackRating;
+                        return (
+                          <li
+                            key={r.id}
+                            className="px-3 py-2.5 flex items-center justify-between gap-2 bg-[#FAFAF8] dark:bg-[#121212]"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">
+                                @{hostName}{' '}
+                                <span className="font-mono-num text-[#B58900] dark:text-[#E8B400]">
+                                  ({hostRating} ELO)
+                                </span>
+                              </div>
+                              <div className="text-[11px] font-mono-num text-[#52555E] dark:text-[#8E93A0]">
+                                {r.timeControl} · {r.rated ? 'Rated' : 'Casual'} · Code {r.roomCode}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!profile) {
+                                  notify('Sign in with Google to join an open room.', 'info');
+                                  void handleGoogleLogin();
+                                  return;
+                                }
+                                void joinRoomByCode(r.roomCode, profile)
+                                  .then((gid) => {
+                                    setActiveOnlineGameId(gid);
+                                    notify(`Joined @${hostName}'s room!`, 'success');
+                                  })
+                                  .catch((err) => {
+                                    notify(
+                                      err instanceof Error ? err.message : 'Unable to join room.',
+                                      'error',
+                                    );
+                                    void loadPublicWaitingRooms();
+                                  });
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0"
+                            >
+                              Join
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
               </>
             )}
 
@@ -1906,6 +2102,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           type="button"
           onClick={() => {
             setAiVsAiRunning(false);
+            if (onlineGame?.status === 'waiting' && profile && onlineGame.creatorUid === profile.uid) {
+              void abortWaitingGame(onlineGame.id, onlineGame.roomCode, profile.uid);
+            }
             setActiveOnlineGameId(null);
             setView('lobby');
           }}
@@ -2003,8 +2202,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       colorChoice,
                       customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
                     );
-                  } else {
-                    void handleCreateFriendRoom('private');
+                  } else if (profile && onlineGame) {
+                    void runGuardedOnlineAction(async () => {
+                      const created = await createRematchRoom(profile, onlineGame);
+                      setActiveOnlineGameId(created.gameId);
+                      notify(`Rematch room ${created.roomCode} created & opponent invited!`, 'success');
+                    });
                   }
                 }}
                 onAnalyzeGame={
@@ -2131,8 +2334,16 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => void handleCreateFriendRoom('private')}
-                    className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+                    disabled={actionBusy}
+                    onClick={() => {
+                      if (!profile || !onlineGame) return;
+                      void runGuardedOnlineAction(async () => {
+                        const created = await createRematchRoom(profile, onlineGame);
+                        setActiveOnlineGameId(created.gameId);
+                        notify(`Rematch room ${created.roomCode} created & opponent invited!`, 'success');
+                      });
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
                   >
                     Rematch room
                   </button>
@@ -2370,69 +2581,90 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 ) : (
                   onlineGame &&
                   profile &&
-                  myOnlineColor &&
-                  onlineGame.status === 'active' && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={actionBusy || !drawOfferState.allowed}
-                        onClick={() =>
-                          void runGuardedOnlineAction(async () => {
-                            await offerOnlineDraw(onlineGame.id, profile.uid);
-                            notify('Draw offer sent.', 'info');
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold disabled:opacity-50"
-                      >
-                        <Handshake size={14} />
-                        {onlineGame.drawOfferBy
-                          ? onlineGame.drawOfferBy === profile.uid
-                            ? 'Draw offered'
-                            : 'Offer pending'
-                          : drawOfferState.cooldownRemainingSec > 0
-                            ? `Wait ${drawOfferState.cooldownRemainingSec}s`
-                            : 'Offer draw'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionBusy}
-                        onClick={() =>
-                          void runGuardedOnlineAction(async () => {
-                            await resignOnlineGame(onlineGame.id, profile.uid, profile);
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold disabled:opacity-50"
-                      >
-                        <Flag size={14} />
-                        Resign
-                      </button>
-                      {!isUnlimitedTime &&
-                        onlineGame.moveCount > 0 &&
-                        ((myOnlineColor === 'w' && blackTimeMs <= 0) ||
-                          (myOnlineColor === 'b' && whiteTimeMs <= 0)) && (
-                          <button
-                            type="button"
-                            disabled={actionBusy}
-                            onClick={() =>
-                              void runGuardedOnlineAction(async () => {
-                                await claimOnlineTimeout(onlineGame.id, profile);
-                              })
-                            }
-                            className="px-3 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
-                          >
-                            Claim timeout
-                          </button>
-                        )}
-                      <button
-                        type="button"
-                        onClick={() => setReportOpen(true)}
-                        aria-label="Report player"
-                        title="Report player"
-                        className="ml-auto p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF] hover:text-rose-500"
-                      >
-                        <ShieldAlert size={15} />
-                      </button>
-                    </>
+                  onlineGame.status === 'waiting' &&
+                  onlineGame.creatorUid === profile.uid ? (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() =>
+                        void runGuardedOnlineAction(async () => {
+                          await abortWaitingGame(onlineGame.id, onlineGame.roomCode, profile.uid);
+                          setActiveOnlineGameId(null);
+                          setView('lobby');
+                          notify('Waiting room cancelled.', 'info');
+                        })
+                      }
+                      className="w-full py-2.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      Cancel waiting room
+                    </button>
+                  ) : (
+                    onlineGame &&
+                    profile &&
+                    myOnlineColor &&
+                    onlineGame.status === 'active' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={actionBusy || !drawOfferState.allowed}
+                          onClick={() =>
+                            void runGuardedOnlineAction(async () => {
+                              await offerOnlineDraw(onlineGame.id, profile.uid);
+                              notify('Draw offer sent.', 'info');
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold disabled:opacity-50"
+                        >
+                          <Handshake size={14} />
+                          {onlineGame.drawOfferBy
+                            ? onlineGame.drawOfferBy === profile.uid
+                              ? 'Draw offered'
+                              : 'Offer pending'
+                            : drawOfferState.cooldownRemainingSec > 0
+                              ? `Wait ${drawOfferState.cooldownRemainingSec}s`
+                              : 'Offer draw'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() =>
+                            void runGuardedOnlineAction(async () => {
+                              await resignOnlineGame(onlineGame.id, profile.uid, profile);
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold disabled:opacity-50"
+                        >
+                          <Flag size={14} />
+                          Resign
+                        </button>
+                        {!isUnlimitedTime &&
+                          onlineGame.moveCount > 0 &&
+                          ((myOnlineColor === 'w' && blackTimeMs <= 0) ||
+                            (myOnlineColor === 'b' && whiteTimeMs <= 0)) && (
+                            <button
+                              type="button"
+                              disabled={actionBusy}
+                              onClick={() =>
+                                void runGuardedOnlineAction(async () => {
+                                  await claimOnlineTimeout(onlineGame.id, profile);
+                                })
+                              }
+                              className="px-3 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
+                            >
+                              Claim timeout
+                            </button>
+                          )}
+                        <button
+                          type="button"
+                          onClick={() => setReportOpen(true)}
+                          aria-label="Report player"
+                          title="Report player"
+                          className="ml-auto p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF] hover:text-rose-500"
+                        >
+                          <ShieldAlert size={15} />
+                        </button>
+                      </>
+                    )
                   )
                 )}
               </div>

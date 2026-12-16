@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   Sun,
   Swords,
+  Trash2,
   Trophy,
   UserRound,
   Users,
@@ -35,8 +36,12 @@ import { AdminPage } from './pages/AdminPage';
 import { BrandLogo } from './components/BrandLogo';
 import { TopBar } from './components/TopBar';
 import { chessSound } from './chess/sound';
-import { markNotificationRead } from './lib/socialService';
-import { joinWaitingGame } from './lib/multiplayerService';
+import {
+  deleteNotification,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from './lib/socialService';
+import { fetchGameById, joinWaitingGame } from './lib/multiplayerService';
 import type { GameMode, PageId } from './chess/types';
 
 interface NavItem {
@@ -237,16 +242,31 @@ export default function App() {
               className="fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] shadow-2xl p-3.5 z-50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#222222]">
+              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#222222]">
                 <span className="text-xs font-semibold">Notifications</span>
-                <button
-                  type="button"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-[#52555E] dark:text-[#9CA3AF]"
-                  aria-label="Close notifications"
-                >
-                  <X size={14} />
-                </button>
+                <div className="flex items-center gap-2">
+                  {notifications.some((n) => !n.read) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+                        await markAllNotificationsRead(unreadIds);
+                        await refreshNotifications();
+                      }}
+                      className="text-[11px] font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-[#52555E] dark:text-[#9CA3AF]"
+                    aria-label="Close notifications"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               </div>
               {notifications.length === 0 ? (
                 <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-5 text-center">
@@ -258,39 +278,63 @@ export default function App() {
                     <li key={n.id} className="py-2.5 space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-semibold">{n.title}</span>
-                        {!n.read && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          {!n.read && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await markNotificationRead(n.id);
+                                await refreshNotifications();
+                              }}
+                              className="text-[11px] font-semibold text-[#141518] dark:text-[#E5E7EB] underline whitespace-nowrap"
+                            >
+                              Mark read
+                            </button>
+                          )}
                           <button
                             type="button"
+                            aria-label={`Dismiss notification ${n.title}`}
                             onClick={async () => {
-                              await markNotificationRead(n.id);
+                              await deleteNotification(n.id);
                               await refreshNotifications();
                             }}
-                            className="text-[11px] font-semibold text-[#141518] dark:text-[#E5E7EB] underline whitespace-nowrap shrink-0"
+                            className="text-[#8E93A0] hover:text-rose-500 transition-colors"
                           >
-                            Mark read
+                            <Trash2 size={12} />
                           </button>
-                        )}
+                        </div>
                       </div>
                       <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{n.body}</p>
                       {n.linkGameId && (
                         <button
                           type="button"
                           onClick={async () => {
+                            if (!profile) return;
                             await markNotificationRead(n.id);
                             void refreshNotifications();
-                            if (profile) {
-                              try {
-                                await joinWaitingGame(n.linkGameId, profile);
-                              } catch (err) {
-                                notify(
-                                  err instanceof Error ? err.message : 'Joining match room...',
-                                  'info',
-                                );
+                            try {
+                              const room = await fetchGameById(n.linkGameId);
+                              if (!room) {
+                                notify('This match invite has expired or been removed.', 'info');
+                                return;
                               }
+                              const alreadyInRoom = room.participantUids.includes(profile.uid);
+                              if (room.status !== 'waiting' && !(alreadyInRoom && room.status === 'active')) {
+                                notify('This match invite is no longer active.', 'info');
+                                return;
+                              }
+                              if (!alreadyInRoom) {
+                                await joinWaitingGame(n.linkGameId, profile);
+                              }
+                              setActiveOnlineGameId(n.linkGameId);
+                              setPage('Play');
+                              setNotifOpen(false);
+                            } catch (err) {
+                              notify(
+                                err instanceof Error ? err.message : 'Unable to join match.',
+                                'error',
+                              );
                             }
-                            setActiveOnlineGameId(n.linkGameId);
-                            setPage('Play');
-                            setNotifOpen(false);
                           }}
                           className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
                         >

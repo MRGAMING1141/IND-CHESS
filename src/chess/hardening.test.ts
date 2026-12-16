@@ -4,11 +4,14 @@ import {
   canOfferDrawNow,
   capEngineBudgetForDevice,
   checkRatedSelfFarming,
+  computeMatchEloDeltas,
   computeServerClockRemaining,
   DISCONNECT_TIMEOUT_MS,
   DRAW_OFFER_COOLDOWN_MS,
+  formatReadableError,
   getLeaderboardWindowStartMs,
   getOpponentDisconnectState,
+  resolveLocalHistoryOutcome,
 } from './hardening';
 import { canChangeUsername } from './validation';
 
@@ -125,4 +128,57 @@ test('low-end mobile engine budget caps time and search depth', () => {
   assert.equal(desktop.capped, false);
   assert.equal(desktop.timeLimitMs, 1500);
   assert.equal(desktop.maxDepth, 4);
+});
+
+test('formatReadableError strips raw Firestore auth JSON blobs into user-friendly text', () => {
+  const rawBlob = JSON.stringify({
+    error: 'Missing or insufficient permissions.',
+    operationType: 'update',
+    path: 'games/abc',
+    authInfo: { userId: 'u1', email: 'test@example.com' },
+  });
+  const msg = formatReadableError(new Error(rawBlob));
+  assert.equal(msg.includes('authInfo'), false);
+  assert.equal(msg.includes('userId'), false);
+  assert.match(msg, /permissions/i);
+  assert.equal(formatReadableError('Room code not found.'), 'Room code not found.');
+});
+
+test('computeMatchEloDeltas applies gamesPlayed K-factor to caller actual color', () => {
+  const asBlack = computeMatchEloDeltas({
+    whiteRating: 1200,
+    blackRating: 1200,
+    myGamesPlayed: 50,
+    myUid: 'black_uid',
+    whiteUid: 'white_uid',
+    blackUid: 'black_uid',
+    result: '0-1',
+  });
+  // White has default K=40 (15 games), Black has K=24 (50 games)
+  assert.equal(asBlack.blackDelta, 12);
+  assert.equal(asBlack.whiteDelta, -20);
+});
+
+test('resolveLocalHistoryOutcome determines win/loss accurately when human plays Black', () => {
+  assert.equal(
+    resolveLocalHistoryOutcome(
+      { mode: 'ai', whiteName: 'IND Bot (400 ELO)', blackName: 'TMVH', result: '0-1' },
+      'TMVH',
+    ),
+    'win',
+  );
+  assert.equal(
+    resolveLocalHistoryOutcome(
+      { mode: 'ai', whiteName: 'IND Bot (400 ELO)', blackName: 'You', result: '1-0' },
+      undefined,
+    ),
+    'loss',
+  );
+  assert.equal(
+    resolveLocalHistoryOutcome(
+      { mode: 'local', whiteName: 'White', blackName: 'Black', result: '1-0' },
+      'TMVH',
+    ),
+    'other',
+  );
 });

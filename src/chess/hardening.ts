@@ -1,8 +1,10 @@
-import type { PieceColor } from './types';
+import { calculateEloDelta, type EloCalculationResult } from './elo';
+import type { LocalGameRecord, PieceColor } from './types';
 
 export const DISCONNECT_TIMEOUT_MS = 20_000;
 export const RECONNECT_WINDOW_MS = 30_000;
 export const DRAW_OFFER_COOLDOWN_MS = 30_000;
+export const DRAW_OFFER_CLOCK_BUFFER_MS = 1_500;
 export const SELF_FARM_IP_WINDOW_MS = 10 * 60 * 1000;
 
 export interface ServerClockInput {
@@ -194,4 +196,98 @@ export function capEngineBudgetForDevice(
     maxDepth: cappedDepth,
     capped: cappedTime < safeTime || cappedDepth !== requestedMaxDepth,
   };
+}
+
+/**
+ * Extracts a clean, user-friendly error message without exposing raw Firestore authInfo JSON blobs in the UI.
+ */
+export function formatReadableError(
+  errorOrText: unknown,
+  fallback: string = 'Something went wrong. Please try again.',
+): string {
+  const raw =
+    typeof errorOrText === 'string'
+      ? errorOrText
+      : errorOrText instanceof Error
+        ? errorOrText.message
+        : '';
+
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  let extracted = trimmed;
+  if (trimmed.startsWith('{') && trimmed.includes('"error"')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { error?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        extracted = parsed.error.trim();
+      }
+    } catch {
+      // Fallback to raw text check below
+    }
+  }
+
+  if (
+    extracted.includes('Missing or insufficient permissions') ||
+    extracted.includes('permission-denied')
+  ) {
+    return 'Action unavailable due to match or account permissions. Try refreshing or check room status.';
+  }
+
+  return extracted;
+}
+
+/**
+ * Computes ELO deltas while assigning the caller's gamesPlayed count to their actual color (White vs Black).
+ */
+export function computeMatchEloDeltas(input: {
+  whiteRating: number;
+  blackRating: number;
+  myGamesPlayed: number;
+  myUid: string;
+  whiteUid: string;
+  blackUid: string;
+  result: '1-0' | '0-1' | '1/2-1/2';
+}): EloCalculationResult {
+  const amWhite = input.myUid === input.whiteUid;
+  const amBlack = input.myUid === input.blackUid;
+  const whiteGames = amWhite ? input.myGamesPlayed : 15;
+  const blackGames = amBlack ? input.myGamesPlayed : 15;
+  return calculateEloDelta(
+    input.whiteRating,
+    input.blackRating,
+    whiteGames,
+    blackGames,
+    input.result,
+  );
+}
+
+/**
+ * Resolves win / loss / draw / other accurately for local games, including when the user played Black against a bot.
+ */
+export function resolveLocalHistoryOutcome(
+  rec: Pick<LocalGameRecord, 'mode' | 'whiteName' | 'blackName' | 'result'>,
+  myUsername?: string,
+): 'win' | 'loss' | 'draw' | 'other' {
+  if (rec.result === '1/2-1/2') return 'draw';
+  if (rec.result === '*') return 'other';
+  if (rec.mode === 'ai_vs_ai' || rec.mode === 'local') return 'other';
+
+  const isBotName = (name: string) =>
+    name.startsWith('IND Bot') || name.startsWith('IND Engine') || name.startsWith('Engine (');
+  const meLower = myUsername?.trim().toLowerCase();
+  const wLower = rec.whiteName.trim().toLowerCase();
+  const bLower = rec.blackName.trim().toLowerCase();
+
+  let userIsWhite: boolean | null = null;
+  if (meLower && wLower === meLower && bLower !== meLower) userIsWhite = true;
+  else if (meLower && bLower === meLower && wLower !== meLower) userIsWhite = false;
+  else if (rec.whiteName === 'You' && rec.blackName !== 'You') userIsWhite = true;
+  else if (rec.blackName === 'You' && rec.whiteName !== 'You') userIsWhite = false;
+  else if (isBotName(rec.blackName) && !isBotName(rec.whiteName)) userIsWhite = true;
+  else if (isBotName(rec.whiteName) && !isBotName(rec.blackName)) userIsWhite = false;
+
+  if (userIsWhite === null) return 'other';
+  if (userIsWhite) return rec.result === '1-0' ? 'win' : 'loss';
+  return rec.result === '0-1' ? 'win' : 'loss';
 }

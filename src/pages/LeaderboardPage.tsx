@@ -107,6 +107,10 @@ export function LeaderboardPage() {
       notify('Sign in with Google to challenge players.', 'info');
       return;
     }
+    if (target.allowChallenges === false) {
+      notify(`@${target.username} has disabled direct match challenges.`, 'info');
+      return;
+    }
     try {
       const { gameId, roomCode } = await createOnlineRoom(profile, {
         mode: 'friend',
@@ -283,10 +287,14 @@ export function LeaderboardPage() {
                             {!isMe && profile && (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  void handleChallenge(p, { timeControl: '5+0', rated: true })
+                                disabled={p.allowChallenges === false}
+                                onClick={() => setSelectedPlayer(p)}
+                                title={
+                                  p.allowChallenges === false
+                                    ? 'Player disabled direct challenges'
+                                    : `Challenge @${p.username}`
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-[11px] font-bold"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-[11px] font-bold disabled:opacity-40"
                               >
                                 <Swords size={11} /> Play
                               </button>

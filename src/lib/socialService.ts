@@ -187,8 +187,33 @@ export async function sendFriendRequest(
     throw new Error('You cannot add yourself as a friend.');
   }
   const reqId = `${me.uid}_${target.uid}`;
-  const now = serverTimestamp();
+  const reverseReqId = `${target.uid}_${me.uid}`;
+  const [uidA, uidB] = [me.uid, target.uid].sort();
+  const friendshipId = `${uidA}_${uidB}`;
+
   try {
+    const [friendSnap, existingSnap, reverseSnap] = await Promise.all([
+      getDoc(doc(db, 'friendships', friendshipId)),
+      getDoc(doc(db, 'friendRequests', reqId)),
+      getDoc(doc(db, 'friendRequests', reverseReqId)),
+    ]);
+
+    if (friendSnap.exists()) {
+      throw new Error(`You are already friends with @${target.username}.`);
+    }
+    if (reverseSnap.exists() && (reverseSnap.data() as { status?: string }).status === 'pending') {
+      throw new Error(`@${target.username} already sent you a friend request — check incoming requests!`);
+    }
+    if (existingSnap.exists()) {
+      const status = (existingSnap.data() as { status?: string }).status;
+      if (status === 'pending') {
+        throw new Error(`Friend request already sent to @${target.username}.`);
+      }
+      // Cleanly remove prior rejected/stale request doc before re-creating
+      await deleteDoc(doc(db, 'friendRequests', reqId));
+    }
+
+    const now = serverTimestamp();
     await setDoc(doc(db, 'friendRequests', reqId), {
       fromUid: me.uid,
       fromUsername: me.username,
@@ -209,6 +234,12 @@ export async function sendFriendRequest(
       createdAt: now,
     });
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('already') || error.message.includes('cannot add'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.CREATE, `friendRequests/${reqId}`);
   }
 }
@@ -307,6 +338,9 @@ export async function sendMatchInviteNotification(
   roomCode: string,
   timeControl: string,
 ): Promise<void> {
+  if (!targetUid || me.uid === targetUid) {
+    throw new Error('Cannot send a match challenge to yourself.');
+  }
   try {
     await addDoc(collection(db, 'notifications'), {
       toUid: targetUid,
@@ -352,6 +386,27 @@ export async function markNotificationRead(id: string): Promise<void> {
     await updateDoc(doc(db, 'notifications', id), { read: true });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `notifications/${id}`);
+  }
+}
+
+export async function markAllNotificationsRead(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    for (const id of ids.slice(0, 25)) {
+      batch.update(doc(db, 'notifications', id), { read: true });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'notifications');
+  }
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'notifications', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `notifications/${id}`);
   }
 }
 

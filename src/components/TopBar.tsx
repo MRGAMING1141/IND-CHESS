@@ -82,10 +82,10 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
   return (
     <header
       data-testid="app-top-bar"
-      className="sticky top-0 z-30 h-14 border-b border-[#E5E5E2] dark:border-[#222222] bg-white/95 dark:bg-[#121212]/95 backdrop-blur-sm px-2.5 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
+      className="sticky top-0 z-30 h-14 border-b border-[#E5E5E2] dark:border-[#222222] bg-white/95 dark:bg-[#121212]/95 backdrop-blur-sm px-2 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
     >
       {/* Left: Mobile Brand Logo (Home) / Back Button (Sub-pages) */}
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-2 min-w-0 shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -107,14 +107,15 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           <button
             type="button"
             data-testid="top-bar-back"
+            aria-label="Back to home"
             onClick={() => {
               chessSound.playUiClick();
               onNavigate('Home');
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F0F0EC] lg:bg-transparent dark:bg-[#1E1E1E] lg:dark:bg-transparent text-xs font-semibold text-[#141518] lg:text-[#52555E] dark:text-[#F4F5F7] lg:dark:text-[#9CA3AF] hover:bg-[#EAEAE6] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 rounded-lg bg-[#F0F0EC] lg:bg-transparent dark:bg-[#1E1E1E] lg:dark:bg-transparent text-xs font-semibold text-[#141518] lg:text-[#52555E] dark:text-[#F4F5F7] lg:dark:text-[#9CA3AF] hover:bg-[#EAEAE6] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowLeft size={14} />
-            <span>Back</span>
+            <span className="hidden sm:inline">Back</span>
           </button>
         )}
 
@@ -133,7 +134,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
       </div>
 
       {/* Right Cluster: Evenly-Spaced Rounded Currency Pills + Utility + Profile Header */}
-      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
         {/* Currency Bar: Gems & Coins */}
         <div
           data-testid="currency-bar"
@@ -143,7 +144,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           <div
             title={`${wallet.gems.toLocaleString()} Gems`}
             data-testid="currency-gems"
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#F2F2EE] dark:bg-[#191919] border border-[#E2E2DC] dark:border-[#292929] min-h-[30px] sm:min-h-[34px]"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#F2F2EE] dark:bg-[#191919] border border-[#E2E2DC] dark:border-[#292929] min-h-[28px] sm:min-h-[34px]"
           >
             <GemIcon />
             <span className="font-mono-num text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-[#F4F5F7] leading-none">
@@ -154,7 +155,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           <div
             title={`${wallet.coins.toLocaleString()} Coins`}
             data-testid="currency-coins"
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#F2F2EE] dark:bg-[#191919] border border-[#E2E2DC] dark:border-[#292929] min-h-[30px] sm:min-h-[34px]"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#F2F2EE] dark:bg-[#191919] border border-[#E2E2DC] dark:border-[#292929] min-h-[28px] sm:min-h-[34px]"
           >
             <CoinIcon />
             <span className="font-mono-num text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-[#F4F5F7] leading-none">
@@ -173,13 +174,13 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
             chessSound.playUiClick();
             onNavigate('Leaderboard');
           }}
-          className={`inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full border transition-colors shrink-0 ${
+          className={`inline-flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 rounded-full border transition-colors shrink-0 ${
             page === 'Leaderboard'
               ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
               : 'border-[#E2E2DC] dark:border-[#292929] bg-[#F2F2EE] dark:bg-[#191919] text-[#B58900] dark:text-[#E8B400] hover:border-[#E8B400]'
           }`}
         >
-          <Trophy size={15} />
+          <Trophy size={14} />
         </button>
 
         {/* Utility Icons (Theme on sm+, Notifications when signed in) */}
@@ -204,11 +205,11 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
               chessSound.playUiClick();
               onToggleNotif();
             }}
-            className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors"
+            className="relative inline-flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 rounded-lg text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors shrink-0"
           >
-            <Bell size={16} />
+            <Bell size={15} />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#E8B400] text-[#0F0F0F] font-mono-num text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#E8B400] text-[#0F0F0F] font-mono-num text-[9px] font-bold flex items-center justify-center">
                 {unreadCount}
               </span>
             )}
@@ -228,28 +229,28 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
               ? `${profile.displayName}, Level ${levelInfo.level}, ${elo} ELO`
               : `Guest player, Level ${levelInfo.level}, ${elo} ELO`
           }
-          className="inline-flex items-center gap-1.5 sm:gap-2 pl-1 pr-2 sm:pr-3 py-1 rounded-full bg-[#F2F2EE] dark:bg-[#1A1A1A] hover:bg-[#E7E7E1] dark:hover:bg-[#232323] border border-[#E2E2DC] dark:border-[#2C2C2C] transition-colors min-h-[34px] sm:min-h-[38px] shrink-0"
+          className="inline-flex items-center gap-1 sm:gap-2 pl-0.5 pr-1.5 sm:pl-1 sm:pr-3 py-0.5 sm:py-1 rounded-full bg-[#F2F2EE] dark:bg-[#1A1A1A] hover:bg-[#E7E7E1] dark:hover:bg-[#232323] border border-[#E2E2DC] dark:border-[#2C2C2C] transition-colors min-h-[30px] sm:min-h-[38px] shrink-0"
         >
           {profile ? (
             <AvatarDisplay
               avatar={profile.avatar}
               alt={profile.displayName}
-              sizeClass="w-6 h-6 sm:w-7 sm:h-7"
-              textClass="text-xs sm:text-sm"
+              sizeClass="w-5 h-5 sm:w-7 sm:h-7"
+              textClass="text-[11px] sm:text-sm"
               roundedClass="rounded-full"
             />
           ) : (
             <AvatarDisplay
               avatar="preset:knight"
               alt="Guest player"
-              sizeClass="w-6 h-6 sm:w-7 sm:h-7"
-              textClass="text-xs sm:text-sm"
+              sizeClass="w-5 h-5 sm:w-7 sm:h-7"
+              textClass="text-[11px] sm:text-sm"
               roundedClass="rounded-full"
             />
           )}
 
-          <div className="flex items-center gap-1 sm:gap-1.5 font-mono-num text-[11px] sm:text-xs font-semibold whitespace-nowrap leading-none">
-            <span className="text-[#141518] dark:text-[#F4F5F7]">Lv. {levelInfo.level}</span>
+          <div className="flex items-center gap-0.5 sm:gap-1.5 font-mono-num text-[10px] sm:text-xs font-semibold whitespace-nowrap leading-none">
+            <span className="text-[#141518] dark:text-[#F4F5F7]">Lv.{levelInfo.level}</span>
             <span className="text-[#8E93A0]" aria-hidden="true">
               ·
             </span>

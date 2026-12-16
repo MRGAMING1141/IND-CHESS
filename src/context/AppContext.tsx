@@ -56,7 +56,7 @@ import {
 } from '../chess/shop';
 import { fetchActiveEvents, fetchNotifications } from '../lib/socialService';
 import { fetchGameById } from '../lib/multiplayerService';
-import { RECONNECT_WINDOW_MS } from '../chess/hardening';
+import { formatReadableError, RECONNECT_WINDOW_MS } from '../chess/hardening';
 import { chessSound } from '../chess/sound';
 import type {
   ActiveEventsConfig,
@@ -177,7 +177,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     const id = Date.now();
-    setToast({ id, text, tone });
+    const cleanText = formatReadableError(text, 'Something went wrong.');
+    setToast({ id, text: cleanText, tone });
     setTimeout(() => {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 4200);

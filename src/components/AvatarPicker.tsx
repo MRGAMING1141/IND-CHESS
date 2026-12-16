@@ -82,7 +82,7 @@ export function AvatarPicker({
             type="button"
             disabled={checking}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#1D4ED8] dark:border-[#38BDF8] text-[#1D4ED8] dark:text-[#38BDF8] text-xs font-semibold hover:bg-[#EFF6FF] dark:hover:bg-[#1D212B] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/10 disabled:opacity-50"
           >
             {checking ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
             {checking ? 'Checking photo safety...' : 'Upload photo'}
