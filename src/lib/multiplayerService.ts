@@ -87,7 +87,14 @@ export async function getClientFingerprint(): Promise<ClientFingerprint> {
   }
   try {
     const t0 = Date.now();
-    const res = await fetch('/api/client-fingerprint');
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    let res: Response;
+    try {
+      res = await fetch('/api/client-fingerprint', { signal: controller.signal });
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
     if (res.ok) {
       const data = (await res.json()) as { ipHash?: string; serverTimeMs?: number };
       const t1 = Date.now();
@@ -254,9 +261,13 @@ export async function createOnlineRoom(
   profile: UserPublicProfile,
   options: CreateRoomOptions,
 ): Promise<{ gameId: string; roomCode: string }> {
-  // Auto-mark any old waiting rooms (>10 mins) or prior waiting rooms from this host as abandoned
+  // Expire only genuinely stale rooms. Never abort a fresh waiting room just
+  // because the host pressed Create again.
   await cleanupOwnWaitingRooms(profile.uid, { onlyOlderThanMs: HOST_STALE_WAITING_TTL_MS });
-  await cleanupOwnWaitingRooms(profile.uid);
+  const existingRoom = await findUserOpenWaitingRoom(profile.uid);
+  if (existingRoom) {
+    return { gameId: existingRoom.id, roomCode: existingRoom.roomCode };
+  }
 
   const gameId = makeId('game');
   const roomCode = normalizeRoomCode(generateRoomCode());
@@ -454,7 +465,7 @@ export async function joinWaitingGame(
 ): Promise<void> {
   const gameRef = doc(db, 'games', gameId);
   const myDeviceId = getOrCreateDeviceId();
-  const { ipHash: myIpHash } = await getClientFingerprint();
+  let myIpHash = '';
   const recentPeers = loadRecentRatedPeers();
 
   let diagSnapshot: RoomJoinDiagnosticSnapshot = {
@@ -465,6 +476,54 @@ export async function joinWaitingGame(
   };
 
   try {
+    // Check ownership before any join-side work or transaction. A host must
+    // never be submitted as Player 2 in their own waiting room.
+    const initialSnap = await getDoc(gameRef);
+    if (!initialSnap.exists()) {
+      throw new RoomJoinError('ROOM_NOT_FOUND', 'Room not found. Check the code and try again.', {
+        gameId,
+        roomCode: context?.codeNormalized,
+      });
+    }
+    const initialData = initialSnap.data() as ChessGameDoc;
+    const initialEvaluation = evaluateRoomJoinState({
+      status: initialData.status,
+      creatorUid: initialData.creatorUid,
+      whiteUid: initialData.whiteUid,
+      blackUid: initialData.blackUid,
+      participantUids: Array.isArray(initialData.participantUids) ? initialData.participantUids : [],
+      myUid: profile.uid,
+      createdAtMs: timestampToMs(initialData.createdAt),
+      updatedAtMs: timestampToMs(initialData.updatedAt),
+      nowMs: getEstimatedServerNowMs(),
+    });
+    diagSnapshot = {
+      roomFound: true,
+      roomStatus: initialData.status,
+      hostId: initialData.creatorUid,
+      isAlreadyInRoom: initialEvaluation.isAlreadyInRoom,
+    };
+    if (!initialEvaluation.canJoin) {
+      logRoomJoinDiagnostic({
+        codeEntered: context?.codeEntered ?? context?.codeNormalized ?? gameId,
+        codeNormalized: context?.codeNormalized ?? normalizeRoomCode(initialData.roomCode || ''),
+        roomFound: true,
+        roomStatus: initialData.status,
+        hostId: initialData.creatorUid,
+        myUid: profile.uid,
+        isAlreadyInRoom: initialEvaluation.isAlreadyInRoom,
+        firestoreErrorCode: initialEvaluation.errorCode ?? 'ROOM_UNAVAILABLE',
+        firestoreErrorMessage: initialEvaluation.message ?? 'This room is unavailable.',
+      });
+      throw new RoomJoinError(
+        initialEvaluation.errorCode ?? 'ROOM_PLAYING',
+        initialEvaluation.message ?? 'This room is unavailable.',
+        { gameId, roomCode: initialData.roomCode, roomStatus: initialData.status },
+      );
+    }
+
+    const fingerprint = await getClientFingerprint();
+    myIpHash = fingerprint.ipHash;
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(gameRef);
       if (!snap.exists()) {
