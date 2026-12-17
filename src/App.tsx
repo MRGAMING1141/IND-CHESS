@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { PieceSymbol, Square } from 'chess.js';
 import {
   BookOpen,
@@ -24,19 +24,21 @@ import {
 } from 'lucide-react';
 import { useApp } from './context/AppContext';
 import { OnboardingModal } from './components/OnboardingModal';
-import { HomePage } from './pages/HomePage';
-import { PlayPage, type PlayLaunchConfig } from './pages/PlayPage';
-import { ShopPage } from './pages/ShopPage';
-import { LearnPage } from './pages/LearnPage';
-import { PuzzlesPage } from './pages/PuzzlesPage';
-import { AnalysisPage } from './pages/AnalysisPage';
-import { LeaderboardPage } from './pages/LeaderboardPage';
-import { FriendsPage } from './pages/FriendsPage';
-import { HistoryPage } from './pages/HistoryPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { SettingsPage } from './pages/SettingsPage';
-import { AdminPage } from './pages/AdminPage';
-import { TicketsPage } from './pages/Tickets';
+import type { PlayLaunchConfig } from './pages/PlayPage';
+
+const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
+const PlayPage = lazy(() => import('./pages/PlayPage').then((module) => ({ default: module.PlayPage })));
+const ShopPage = lazy(() => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage })));
+const LearnPage = lazy(() => import('./pages/LearnPage').then((module) => ({ default: module.LearnPage })));
+const PuzzlesPage = lazy(() => import('./pages/PuzzlesPage').then((module) => ({ default: module.PuzzlesPage })));
+const AnalysisPage = lazy(() => import('./pages/AnalysisPage').then((module) => ({ default: module.AnalysisPage })));
+const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage').then((module) => ({ default: module.LeaderboardPage })));
+const FriendsPage = lazy(() => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage })));
+const HistoryPage = lazy(() => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })));
+const TicketsPage = lazy(() => import('./pages/Tickets').then((module) => ({ default: module.TicketsPage })));
 import { BrandLogo } from './components/BrandLogo';
 import { TopBar } from './components/TopBar';
 import { chessSound } from './chess/sound';
@@ -489,26 +491,39 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <>
-              {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
-              {page === 'Play' && (
-                <PlayPage
-                  launchConfig={launchConfig}
-                  onClearLaunch={() => setLaunchConfig(null)}
-                />
-              )}
-              {page === 'Shop' && <ShopPage />}
-              {page === 'Learn' && <LearnPage />}
-              {page === 'Puzzles' && <PuzzlesPage />}
-              {page === 'Analysis' && <AnalysisPage />}
-              {page === 'Leaderboard' && <LeaderboardPage />}
-              {page === 'Friends' && <FriendsPage />}
-              {page === 'History' && <HistoryPage />}
-              {page === 'Profile' && <ProfilePage />}
-              {page === 'Settings' && <SettingsPage />}
-              {page === 'Tickets' && <TicketsPage />}
-              {page === 'Admin' && <AdminPage />}
-            </>
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="min-h-[40vh] flex items-center justify-center gap-3 text-sm font-semibold text-[#717580] dark:text-[#9CA3AF]"
+                >
+                  <span className="h-5 w-5 rounded-full border-2 border-[#E8B400] border-t-transparent animate-spin" />
+                  Loading IND Chess...
+                </div>
+              }
+            >
+              <>
+                {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
+                {page === 'Play' && (
+                  <PlayPage
+                    launchConfig={launchConfig}
+                    onClearLaunch={() => setLaunchConfig(null)}
+                  />
+                )}
+                {page === 'Shop' && <ShopPage />}
+                {page === 'Learn' && <LearnPage />}
+                {page === 'Puzzles' && <PuzzlesPage />}
+                {page === 'Analysis' && <AnalysisPage />}
+                {page === 'Leaderboard' && <LeaderboardPage />}
+                {page === 'Friends' && <FriendsPage />}
+                {page === 'History' && <HistoryPage />}
+                {page === 'Profile' && <ProfilePage />}
+                {page === 'Settings' && <SettingsPage />}
+                {page === 'Tickets' && <TicketsPage />}
+                {page === 'Admin' && <AdminPage />}
+              </>
+            </Suspense>
           )}
         </main>
       </div>
