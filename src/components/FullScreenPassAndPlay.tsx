@@ -243,6 +243,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   return (
     <div
       data-testid="fullscreen-pass-and-play"
+      data-sidebar-open={isSidebarOpen ? 'true' : 'false'}
       className="game-page fixed inset-0 z-50 md:flex-row bg-[#0F0F0F] text-[#F4F5F7] select-none font-sans"
     >
       {/* Left/Main Stage Column */}
@@ -341,7 +342,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
         </header>
 
         {/* Center Safe Board Stage — Board MUST stay strictly inside board-wrap */}
-        <main className="flex-1 min-h-0 flex items-center justify-center px-2 py-1 overflow-hidden">
+        <main className="game-board-stage flex-1 min-h-0 flex items-center justify-center px-2 py-1 overflow-hidden">
           <div className="board-wrap rounded-lg ring-1 ring-white/10">
             <ChessBoard
               fen={fen}
@@ -369,7 +370,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
         </main>
 
         {/* Mobile Normal-Flow Footer (Never overlaps board, no duplicate Back Move bar) */}
-        <footer className="shrink-0 md:hidden bg-[#0F0F0F] border-t border-[#1E1E1E] z-20 px-3 py-2 space-y-2">
+        <footer className="game-mobile-sheet shrink-0 md:hidden bg-[#0F0F0F] border-t border-[#1E1E1E] z-20 px-3 py-2 space-y-2">
           {isSidebarOpen ? (
             <>
               {/* Match Sheet Header + Compact Utility Icons */}
