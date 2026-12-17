@@ -260,13 +260,13 @@ export async function cleanupOwnWaitingRooms(
 export async function createOnlineRoom(
   profile: UserPublicProfile,
   options: CreateRoomOptions,
-): Promise<{ gameId: string; roomCode: string }> {
+): Promise<{ gameId: string; roomCode: string; reused?: boolean }> {
   // Expire only genuinely stale rooms. Never abort a fresh waiting room just
   // because the host pressed Create again.
   await cleanupOwnWaitingRooms(profile.uid, { onlyOlderThanMs: HOST_STALE_WAITING_TTL_MS });
   const existingRoom = await findUserOpenWaitingRoom(profile.uid);
   if (existingRoom) {
-    return { gameId: existingRoom.id, roomCode: existingRoom.roomCode };
+    return { gameId: existingRoom.id, roomCode: existingRoom.roomCode, reused: true };
   }
 
   const gameId = makeId('game');
