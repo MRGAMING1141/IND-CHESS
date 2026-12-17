@@ -446,6 +446,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setJoinCodeInput(code);
       if (profile) {
         setRoomActionBusy(true);
+        setJoiningByCode(true);
+        setJoiningRoomCode(code);
         void joinRoomByCode(code, profile)
           .then((gid) => {
             setJoinCodeInput('');
@@ -471,6 +473,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             }
           })
           .finally(() => {
+            setJoiningByCode(false);
+            setJoiningRoomCode(null);
             setRoomActionBusy(false);
           });
       } else {
@@ -514,6 +518,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const code = normalizeRoomCode(pendingAutoJoinCode);
     setPendingAutoJoinCode(null);
     setRoomActionBusy(true);
+    setJoiningByCode(true);
+    setJoiningRoomCode(code);
     void joinRoomByCode(code, profile)
       .then((gid) => {
         setJoinCodeInput('');
@@ -539,6 +545,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         }
       })
       .finally(() => {
+        setJoiningByCode(false);
+        setJoiningRoomCode(null);
         setRoomActionBusy(false);
       });
   }, [profile, pendingAutoJoinCode, setActiveOnlineGameId, notify]);
@@ -2397,7 +2405,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   onClick={() => void handleCreateFriendRoom(roomVisibility)}
                   className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all disabled:opacity-50"
                 >
-                  {roomActionBusy
+                  {creatingRoom
                     ? 'Creating room...'
                     : `Create ${roomVisibility} ${rated ? 'rated' : 'casual'} room (${timeControl})`}
                 </button>
