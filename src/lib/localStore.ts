@@ -41,6 +41,7 @@ const KEYS = {
   recentRatedPeers: 'indchess_recent_rated_peers_v1',
   puzzlesCatalogCache: 'indchess_puzzles_catalog_v1',
   lessonsCatalogCache: 'indchess_lessons_catalog_v1',
+  dailyHintsPrefix: 'indchess_daily_hints_v1_',
 };
 
 export const PUZZLES_CACHE_VERSION = '2026-12-puzzles-18';
@@ -246,6 +247,38 @@ export function savePlayerWallet(wallet: PlayerWallet, uid?: string | null): voi
   const key = `${KEYS.walletPrefix}${uid || 'guest'}`;
   try {
     localStorage.setItem(key, JSON.stringify(wallet));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export interface StoredDailyHints {
+  dateUtc: string;
+  usedToday: number;
+}
+
+export function loadDailyHints(uid?: string | null): StoredDailyHints {
+  const key = `${KEYS.dailyHintsPrefix}${uid || 'guest'}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { dateUtc: '', usedToday: 0 };
+    const parsed = JSON.parse(raw) as Partial<StoredDailyHints>;
+    return {
+      dateUtc: typeof parsed.dateUtc === 'string' ? parsed.dateUtc : '',
+      usedToday:
+        typeof parsed.usedToday === 'number' && parsed.usedToday >= 0
+          ? Math.floor(parsed.usedToday)
+          : 0,
+    };
+  } catch {
+    return { dateUtc: '', usedToday: 0 };
+  }
+}
+
+export function saveDailyHints(hints: StoredDailyHints, uid?: string | null): void {
+  const key = `${KEYS.dailyHintsPrefix}${uid || 'guest'}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(hints));
   } catch {
     // Ignore storage quota errors
   }

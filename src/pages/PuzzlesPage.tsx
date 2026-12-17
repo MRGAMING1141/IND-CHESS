@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Flame,
   Lightbulb,
-  Navigation,
   RotateCcw,
   Sparkles,
   XCircle,
@@ -33,11 +32,12 @@ export function PuzzlesPage() {
     prefs,
     puzzleProgress,
     dailyPuzzleStatus,
-    updatePreferences,
     updateLocalPuzzles,
     grantReward,
     notify,
     refreshProfile,
+    dailyHintsStatus,
+    requestPaidHint,
   } = useApp();
 
   const sortedPuzzles = useMemo(
@@ -331,12 +331,14 @@ export function PuzzlesPage() {
 
   function handleShowHint() {
     if (status === 'solved') return;
+    const hintRes = requestPaidHint();
+    if (!hintRes.ok) return;
+
     const expected = activePuzzle.solution[stepIndex];
     if (!expected) return;
-    chessSound.playUiClick();
     setHintsUsed((h) => h + 1);
     setHintMove({ from: expected.slice(0, 2), to: expected.slice(2, 4) });
-    notify(activePuzzle.hint, 'info');
+    notify(`${activePuzzle.hint} (${dailyHintsStatus.hintsRemainingToday} hints left today)`, 'info');
   }
 
   function goToNextPuzzle() {
@@ -501,13 +503,11 @@ export function PuzzlesPage() {
             reelSpeed={prefs.reelSpeed}
             reelMoveBadge={reelMoveBadge}
             reelTextPop={reelTextPop}
-            expectedMoveUci={activePuzzle.solution[stepIndex] ?? null}
             showCoordinates={prefs.showCoordinates}
             interactive={status !== 'solved'}
             allowedColor={chess.turn()}
             lastMove={lastMove}
             hintMove={hintMove}
-            showHintArrow={prefs.showHintArrows}
             onMove={handleMove}
           />
 
@@ -549,35 +549,15 @@ export function PuzzlesPage() {
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {status !== 'solved' && (
-                  <>
-                    <button
-                      type="button"
-                      data-testid="puzzle-hint-btn"
-                      onClick={handleShowHint}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap"
-                    >
-                      <Lightbulb size={14} />
-                      Hint
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="puzzle-hint-arrow-toggle"
-                      aria-pressed={prefs.showHintArrows}
-                      onClick={() => {
-                        chessSound.playUiClick();
-                        updatePreferences({ showHintArrows: !prefs.showHintArrows });
-                      }}
-                      title="Toggle directional highlight arrow when showing hints"
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
-                        prefs.showHintArrows
-                          ? 'border-[#E8B400] bg-[#E8B400]/12 text-[#B58900] dark:text-[#E8B400]'
-                          : 'border-transparent bg-[#EAEAE6] dark:bg-[#22252E] text-[#52555E] dark:text-[#9CA3AF]'
-                      }`}
-                    >
-                      <Navigation size={13} />
-                      {prefs.showHintArrows ? 'Arrows: On' : 'Arrows: Off'}
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    data-testid="puzzle-hint-btn"
+                    onClick={handleShowHint}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap"
+                  >
+                    <Lightbulb size={14} />
+                    Hint
+                  </button>
                 )}
                 <button
                   type="button"

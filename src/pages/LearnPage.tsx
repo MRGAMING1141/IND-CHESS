@@ -114,7 +114,6 @@ export function LearnPage() {
               reelSpeed={prefs.reelSpeed}
               reelMoveBadge={reelMoveBadge}
               reelTextPop={reelTextPop}
-              expectedMoveUci={selectedLesson.acceptedMoves[0] ?? null}
               showCoordinates={prefs.showCoordinates}
               interactive={feedback.tone !== 'success'}
               allowedColor={chess.turn()}

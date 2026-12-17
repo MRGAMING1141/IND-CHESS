@@ -15,7 +15,6 @@ import {
   Loader2,
   Maximize,
   MessageSquare,
-  Navigation,
   Pause,
   Play,
   RotateCcw,
@@ -157,6 +156,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     grantReward,
     isNetworkOnline,
     navigateTicket,
+    dailyHintsStatus,
+    requestPaidHint,
   } = useApp();
 
   // Lobby vs Active Game
@@ -1405,6 +1406,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   async function handleHint() {
     if (isOnlineSession || isGameOver || thinking) return;
+    const hintRes = requestPaidHint();
+    if (!hintRes.ok) return;
+
     setThinking(true);
     try {
       if (customGame) {
@@ -1413,7 +1417,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           setHintMove({ from: pick.move.from, to: pick.move.to });
           setEvalCp(pick.evalCpWhite);
           setMateIn(null);
-          notify(`Engine suggestion: ${pick.move.san}`, 'info');
+          notify(`Engine suggestion: ${pick.move.san} (${dailyHintsStatus.hintsRemainingToday} hints left today)`, 'info');
         }
         return;
       }
@@ -1422,7 +1426,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         setHintMove({ from: res.bestMoveUci.slice(0, 2), to: res.bestMoveUci.slice(2, 4) });
         setEvalCp(res.evalCpWhite);
         setMateIn(res.mateIn);
-        notify(`Engine suggestion: ${res.bestMoveSan}`, 'info');
+        notify(`Engine suggestion: ${res.bestMoveSan} (${dailyHintsStatus.hintsRemainingToday} hints left today)`, 'info');
       }
     } finally {
       setThinking(false);
@@ -2597,7 +2601,6 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 allowedColor={allowedColor}
                 lastMove={lastMove}
                 hintMove={hintMove}
-                showHintArrow={prefs.showHintArrows}
                 isCheck={boardIsCheck}
                 reelContext={
                   onlineGame?.rated
@@ -2973,36 +2976,16 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       </button>
                     )}
                     {mode === 'ai' && (
-                      <>
-                        <button
-                          type="button"
-                          data-testid="ai-hint-btn"
-                          onClick={() => void handleHint()}
-                          disabled={isGameOver || thinking}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
-                        >
-                          <Lightbulb size={13} />
-                          Hint
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="ai-hint-arrow-toggle"
-                          aria-pressed={prefs.showHintArrows}
-                          onClick={() => {
-                            chessSound.playUiClick();
-                            updatePreferences({ showHintArrows: !prefs.showHintArrows });
-                          }}
-                          title="Toggle directional highlight arrow when using hints"
-                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
-                            prefs.showHintArrows
-                              ? 'border-[#E8B400] bg-[#E8B400]/12 text-[#B58900] dark:text-[#E8B400]'
-                              : 'border-transparent bg-[#EAEAE6] dark:bg-[#202020] text-[#52555E] dark:text-[#9CA3AF]'
-                          }`}
-                        >
-                          <Navigation size={13} />
-                          {prefs.showHintArrows ? 'Arrows: On' : 'Arrows: Off'}
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        data-testid="ai-hint-btn"
+                        onClick={() => void handleHint()}
+                        disabled={isGameOver || thinking}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
+                      >
+                        <Lightbulb size={13} />
+                        Hint
+                      </button>
                     )}
                   </>
                 )}

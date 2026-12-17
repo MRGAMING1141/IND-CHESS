@@ -5,7 +5,6 @@ import {
   Loader2,
   LogOut,
   Moon,
-  Navigation,
   ShoppingBag,
   Sparkles,
   Sun,
@@ -215,36 +214,6 @@ export function SettingsPage() {
             }`}
           >
             {prefs.showCoordinates ? 'Visible' : 'Hidden'}
-          </button>
-        </div>
-
-        <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <Navigation size={16} className="text-[#E8B400] shrink-0" />
-            <div>
-              <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
-                Hint highlight arrows
-              </div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                Show directional board arrows when requesting hints in Puzzles or vs AI.
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            data-testid="settings-hint-arrows-toggle"
-            aria-pressed={prefs.showHintArrows}
-            onClick={() => {
-              chessSound.playUiClick();
-              updatePreferences({ showHintArrows: !prefs.showHintArrows });
-            }}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-              prefs.showHintArrows
-                ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400]'
-                : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
-            }`}
-          >
-            {prefs.showHintArrows ? 'On' : 'Off'}
           </button>
         </div>
       </section>

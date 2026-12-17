@@ -17,7 +17,6 @@ import {
 import {
   buildDustBurstParticles,
   buildPieceFlightKeyframes,
-  computeHintArrowGeometry,
   computeMoveDeltaSquares,
   detectCapturedPieceForMove,
   getCastlingRookCompanionMove,
@@ -30,14 +29,12 @@ import type {
   ReelSpeedMode,
 } from '../chess/types';
 import {
-  findBestAttackArrowForSelectedSquare,
   getReelSpeedTiming,
   shouldDisableReelAnimations,
   type ReelGameContext,
 } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import {
-  ReelAttackArrow,
   ReelBoardFrame,
   ReelCapturePop,
   ReelCheckmateKingSkull,
@@ -87,7 +84,6 @@ interface ChessBoardProps {
   allowedColor?: PieceColor | 'both';
   lastMove?: { from: string; to: string } | null;
   hintMove?: { from: string; to: string } | null;
-  showHintArrow?: boolean;
   isCheck?: boolean;
   gameOverBanner?: BoardGameOverBanner | null;
   reelContext?: ReelGameContext;
@@ -95,7 +91,6 @@ interface ChessBoardProps {
   reelSpeed?: ReelSpeedMode;
   reelMoveBadge?: { square: string; badge: '!!' | '??'; key: string } | null;
   reelTextPop?: { text: string; key: string | number } | null;
-  expectedMoveUci?: string | null;
   onPlayAgain?: () => void;
   onAnalyzeGame?: () => void;
   onMove: (from: Square, to: Square, promotion?: PieceSymbol) => void;
@@ -114,7 +109,6 @@ export function ChessBoard({
   allowedColor = 'both',
   lastMove = null,
   hintMove = null,
-  showHintArrow = true,
   isCheck = false,
   gameOverBanner = null,
   reelContext = 'local',
@@ -122,7 +116,6 @@ export function ChessBoard({
   reelSpeed = 'fast',
   reelMoveBadge = null,
   reelTextPop = null,
-  expectedMoveUci = null,
   onPlayAgain,
   onAnalyzeGame,
   onMove,
@@ -142,7 +135,6 @@ export function ChessBoard({
   const [reelShowcaseTick, setReelShowcaseTick] = useState<number>(0);
   const [reelCheckShakeKey, setReelCheckShakeKey] = useState<number>(0);
   const [reelIntroActive, setReelIntroActive] = useState<boolean>(false);
-  const [attackArrow, setAttackArrow] = useState<{ from: string; to: string; key: number } | null>(null);
   const pointerDragFromRef = useRef<Square | null>(null);
 
   const reelEnabled = useMemo(() => {
@@ -177,22 +169,6 @@ export function ChessBoard({
     const t = window.setTimeout(() => setReelIntroActive(false), 420);
     return () => window.clearTimeout(t);
   }, [reelEnabled, reelContext]);
-
-  // AttackArrow on selected piece in Puzzle / Lesson (fades after 800ms)
-  useEffect(() => {
-    if (!reelEnabled || (reelContext !== 'puzzles' && reelContext !== 'lessons') || !selected || customState) {
-      setAttackArrow(null);
-      return;
-    }
-    const target = findBestAttackArrowForSelectedSquare(fen, selected, expectedMoveUci);
-    if (!target) {
-      setAttackArrow(null);
-      return;
-    }
-    setAttackArrow({ from: target.from, to: target.to, key: Date.now() });
-    const t = window.setTimeout(() => setAttackArrow(null), reelTiming.arrowFadeMs);
-    return () => window.clearTimeout(t);
-  }, [reelEnabled, reelContext, selected, fen, customState, expectedMoveUci, reelTiming.arrowFadeMs]);
 
   const bannerKey = gameOverBanner
     ? `${gameOverBanner.result}:${gameOverBanner.badge}:${gameOverBanner.title}`
@@ -446,11 +422,6 @@ export function ChessBoard({
       }),
     );
   }, [chess, customState, orientation]);
-
-  const hintArrow = useMemo(() => {
-    if (!showHintArrow || !hintMove) return null;
-    return computeHintArrowGeometry(hintMove.from, hintMove.to, orientation);
-  }, [showHintArrow, hintMove, orientation]);
 
   function attemptMove(from: Square, to: Square) {
     const piece = getPieceAt(from);
@@ -746,14 +717,14 @@ export function ChessBoard({
                 </div>
               )}
 
-              {isTarget && !piece && !(reelEnabled && Boolean(attackArrow)) && (
+              {isTarget && !piece && (
                 <span
                   aria-hidden="true"
                   className="w-[26%] h-[26%] rounded-full bg-black/22 z-[2] pointer-events-none"
                 />
               )}
 
-              {isTarget && piece && !(reelEnabled && Boolean(attackArrow)) && (
+              {isTarget && piece && (
                 <span
                   aria-hidden="true"
                   className="absolute inset-[5%] rounded-full border-[4px] sm:border-[5px] border-black/25 z-[2] pointer-events-none"
@@ -784,61 +755,12 @@ export function ChessBoard({
         })}
       </div>
 
-      {/* Reel Mode: AttackArrow (Puzzle/Lesson on piece select), Meme TextPop, Checkmate Red Vignette & Confetti */}
-      {reelEnabled && attackArrow && (
-        <ReelAttackArrow
-          from={attackArrow.from}
-          to={attackArrow.to}
-          orientation={orientation}
-        />
-      )}
-
       {reelEnabled && reelTextPop && (
         <ReelTextPop text={reelTextPop.text} popKey={reelTextPop.key} />
       )}
 
       {reelEnabled && isCheckmateShowcase && (
         <ReelCheckmateVignette winnerConfetti={true} />
-      )}
-
-      {/* Optional Hint Highlight Arrow Overlay */}
-      {hintArrow && hintMove && (
-        <svg
-          key={`hint-arrow-${hintMove.from}-${hintMove.to}-${orientation}`}
-          data-testid="board-hint-arrow"
-          viewBox="0 0 800 800"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 w-full h-full z-[25] animate-hint-arrow"
-        >
-          <line
-            x1={hintArrow.x1}
-            y1={hintArrow.y1}
-            x2={hintArrow.x2}
-            y2={hintArrow.y2}
-            stroke="rgba(15, 15, 15, 0.45)"
-            strokeWidth="22"
-            strokeLinecap="round"
-          />
-          <polygon
-            points="0,-24 38,0 0,24"
-            fill="rgba(15, 15, 15, 0.45)"
-            transform={`translate(${hintArrow.tipX} ${hintArrow.tipY}) rotate(${hintArrow.angleDeg}) translate(-34 0)`}
-          />
-          <line
-            x1={hintArrow.x1}
-            y1={hintArrow.y1}
-            x2={hintArrow.x2}
-            y2={hintArrow.y2}
-            stroke="#E8B400"
-            strokeWidth="14"
-            strokeLinecap="round"
-          />
-          <polygon
-            points="0,-20 34,0 0,20"
-            fill="#E8B400"
-            transform={`translate(${hintArrow.tipX} ${hintArrow.tipY}) rotate(${hintArrow.angleDeg}) translate(-32 0)`}
-          />
-        </svg>
       )}
 
       {/* Pawn Promotion Picker Modal */}

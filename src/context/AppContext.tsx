@@ -18,6 +18,7 @@ import {
   loadActiveOnlineGameSession,
   loadBotStreakStats,
   loadCompletedLessons,
+  loadDailyHints,
   loadLocalGames,
   loadLocalPrefs,
   loadLocalPuzzleProgress,
@@ -26,6 +27,7 @@ import {
   markLessonCompleted,
   saveActiveOnlineGameSession,
   saveBotStreakStats,
+  saveDailyHints,
   saveLocalPrefs,
   saveLocalPuzzleProgress,
   saveOwnedShopItems,
@@ -38,6 +40,13 @@ import {
   type LocalPreferences,
   type LocalPuzzleProgress,
 } from '../lib/localStore';
+import {
+  attemptUseHint,
+  computeDailyHintsStatus,
+  getTodayUtcDate,
+  HINT_COST_GEMS,
+  type DailyHintsStatus,
+} from '../chess/hints';
 import {
   computeAdaptiveBotProfile,
   DEFAULT_BOT_STREAK_STATS,
@@ -207,6 +216,8 @@ interface AppContextValue {
   recordBotResult: (outcome: BotMatchOutcome, botElo: number) => void;
   resetBotStreak: () => void;
   openGameInAnalysis: (pgn: string) => void;
+  dailyHintsStatus: DailyHintsStatus;
+  requestPaidHint: () => { ok: boolean; reason?: string };
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -326,6 +337,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   walletRef.current = wallet;
   const lastFocusSyncRef = useRef(0);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const [dailyHintsState, setDailyHintsState] = useState(() => loadDailyHints(null));
+  const dailyHintsStatus = useMemo(
+    () => computeDailyHintsStatus(dailyHintsState.dateUtc, dailyHintsState.usedToday),
+    [dailyHintsState],
+  );
+
+  useEffect(() => {
+    setDailyHintsState(loadDailyHints(profile?.uid ?? null));
+  }, [profile?.uid]);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     const id = Date.now();
@@ -917,6 +938,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [firebaseUser, profile, notify, activeEvents]);
 
+  const requestPaidHint = useCallback((): { ok: boolean; reason?: string } => {
+    const userUid = profile?.uid ?? null;
+    const stored = loadDailyHints(userUid);
+    const result = attemptUseHint(walletRef.current.gems, stored.dateUtc, stored.usedToday);
+
+    if (!result.success) {
+      const msg = result.errorMessage || 'Cannot use hint.';
+      notify(msg, 'error');
+      return { ok: false, reason: msg };
+    }
+
+    const nextGems = result.nextGems ?? Math.max(0, walletRef.current.gems - HINT_COST_GEMS);
+    const nextWallet: PlayerWallet = {
+      ...walletRef.current,
+      gems: nextGems,
+    };
+    walletRef.current = nextWallet;
+    setWallet(nextWallet);
+    savePlayerWallet(nextWallet, userUid);
+
+    const nextHintsState = {
+      dateUtc: result.nextDateUtc || getTodayUtcDate(),
+      usedToday: result.nextUsedToday || stored.usedToday + 1,
+    };
+    saveDailyHints(nextHintsState, userUid);
+    setDailyHintsState(nextHintsState);
+
+    if (firebaseUser && profile) {
+      setPrivateSettings((ps) => (ps ? { ...ps, walletGems: nextGems } : ps));
+      void updateUserPrivateSettings(firebaseUser.uid, { walletGems: nextGems }).catch(() => {});
+    }
+
+    chessSound.playUiClick();
+    notify(`Hint unlocked (-10 Gems · ${result.hintsRemaining} left today)`, 'info');
+    return { ok: true };
+  }, [profile, firebaseUser, notify]);
+
   const saveLocalGame = useCallback((rec: LocalGameRecord) => {
     setLocalGames(appendLocalGame(rec));
   }, []);
@@ -1036,6 +1094,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         recordBotResult,
         resetBotStreak,
         openGameInAnalysis,
+        dailyHintsStatus,
+        requestPaidHint,
       }}
     >
       {children}
