@@ -457,7 +457,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           })
           .catch((err) => {
             const msg = err instanceof Error ? err.message : 'Unable to join room.';
-            notify(msg, 'error');
+            const isOwnRoom = err instanceof RoomJoinError && err.code === 'OWN_ROOM';
+            notify(msg, isOwnRoom ? 'info' : 'error');
             if (
               err instanceof RoomJoinError &&
               err.gameId &&
@@ -529,7 +530,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       })
       .catch((err) => {
         const msg = err instanceof Error ? err.message : 'Unable to join room.';
-        notify(msg, 'error');
+        const isOwnRoom = err instanceof RoomJoinError && err.code === 'OWN_ROOM';
+        notify(msg, isOwnRoom ? 'info' : 'error');
         if (
           err instanceof RoomJoinError &&
           err.gameId &&
