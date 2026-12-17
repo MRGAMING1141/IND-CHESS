@@ -215,6 +215,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const [actionBusy, setActionBusy] = useState(false);
   const [roomActionBusy, setRoomActionBusy] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
+  const [joiningByCode, setJoiningByCode] = useState(false);
+  const [joiningRoomCode, setJoiningRoomCode] = useState<string | null>(null);
   const [joinPromptState, setJoinPromptState] = useState<{
     type: 'open_other_room' | 'already_in_room' | 'own_room';
     message: string;
@@ -1673,8 +1676,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
     if (roomActionBusy) return;
     setRoomActionBusy(true);
+    setCreatingRoom(true);
     try {
-      const { gameId, roomCode } = await createOnlineRoom(profile, {
+      const { gameId, roomCode, reused } = await createOnlineRoom(profile, {
         mode: 'friend',
         colorChoice,
         timeControl,
@@ -1683,15 +1687,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       });
       setCustomModalOpen(false);
       setActiveOnlineGameId(gameId);
-      notify(`Room ${roomCode} created! Share the code with your friend.`, 'success');
+      notify(
+        reused
+          ? `You already have a waiting room: ${roomCode}. Share this code with your friend.`
+          : `Room ${roomCode} created! Share the code with your friend.`,
+        'success',
+      );
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not create room.', 'error');
     } finally {
+      setCreatingRoom(false);
       setRoomActionBusy(false);
     }
   }
 
-  async function attemptJoinRoom(rawCode: string, options?: { skipOpenRoomCheck?: boolean }) {
+  async function attemptJoinRoom(
+    rawCode: string,
+    options?: { skipOpenRoomCheck?: boolean; source?: 'code' | 'public' },
+  ) {
     if (!profile) {
       notify('Sign in with Google to join a room.', 'info');
       await handleGoogleLogin();
@@ -1701,13 +1714,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const normalized = normalizeRoomCode(rawCode);
     setJoinPromptState(null);
     setRoomActionBusy(true);
+    setJoiningByCode(options?.source !== 'public');
+    setJoiningRoomCode(normalized);
     try {
       if (isValidNormalizedRoomCode(normalized) && !options?.skipOpenRoomCheck) {
         const openRoom = await findUserOpenWaitingRoom(profile.uid);
-        if (openRoom && normalizeRoomCode(openRoom.roomCode) !== normalized) {
-          const msg = `You have an open room ${openRoom.roomCode}.`;
+        if (openRoom) {
+          const sameRoom = normalizeRoomCode(openRoom.roomCode) === normalized;
+          const msg = sameRoom
+            ? `This is your room (${openRoom.roomCode}). Wait for an opponent to join.`
+            : `You already have a waiting room: ${openRoom.roomCode}.`;
           setJoinPromptState({
-            type: 'open_other_room',
+            type: sameRoom ? 'own_room' : 'open_other_room',
             message: msg,
             targetCode: normalized,
             existingGameId: openRoom.id,
@@ -1725,21 +1743,35 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       notify(`Joined room ${normalized}!`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to join room.';
-      notify(msg, 'error');
-      if (
-        err instanceof RoomJoinError &&
-        err.gameId &&
-        (err.code === 'ALREADY_IN_ROOM' || err.code === 'OWN_ROOM')
-      ) {
+      const isOwnRoom = err instanceof RoomJoinError && err.code === 'OWN_ROOM';
+      if (isOwnRoom) {
         setJoinPromptState({
-          type: err.code === 'OWN_ROOM' ? 'own_room' : 'already_in_room',
+          type: 'own_room',
           message: msg,
           targetCode: normalized,
-          existingGameId: err.gameId,
+          existingGameId: err.gameId || '',
           existingRoomCode: err.roomCode || normalized,
         });
+        notify(msg, 'info');
+      } else {
+        notify(msg, 'error');
+        if (
+          err instanceof RoomJoinError &&
+          err.gameId &&
+          err.code === 'ALREADY_IN_ROOM'
+        ) {
+          setJoinPromptState({
+            type: 'already_in_room',
+            message: msg,
+            targetCode: normalized,
+            existingGameId: err.gameId,
+            existingRoomCode: err.roomCode || normalized,
+          });
+        }
       }
     } finally {
+      setJoiningByCode(false);
+      setJoiningRoomCode(null);
       setRoomActionBusy(false);
     }
   }
@@ -2395,8 +2427,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       disabled={roomActionBusy}
                       className="w-full sm:w-auto min-h-[48px] px-4 py-2.5 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#D5D5CE] dark:hover:bg-[#303030] border border-[#D8D8D2] dark:border-[#333333] text-[#141518] dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
-                      {roomActionBusy && <Loader2 size={14} className="animate-spin" />}
-                      {roomActionBusy ? 'Joining...' : 'Join room'}
+                      {joiningByCode && <Loader2 size={14} className="animate-spin" />}
+                      {joiningByCode ? 'Joining...' : 'Join room'}
                     </button>
                   </div>
 
@@ -2476,10 +2508,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             <button
                               type="button"
                               disabled={roomActionBusy}
-                              onClick={() => void attemptJoinRoom(r.roomCode)}
+                              onClick={() => void attemptJoinRoom(r.roomCode, { source: 'public' })}
                               className="px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 disabled:opacity-50"
                             >
-                              {roomActionBusy ? 'Joining...' : 'Join'}
+                              {joiningRoomCode === normalizeRoomCode(r.roomCode) ? 'Joining...' : 'Join'}
                             </button>
                           </li>
                         );
