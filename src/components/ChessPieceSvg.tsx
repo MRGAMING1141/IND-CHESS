@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import React, { useId } from 'react';
 import type { PieceSymbol } from 'chess.js';
 import type { PieceColor, PieceStyleId } from '../chess/types';
 
@@ -12,9 +12,10 @@ interface Props {
 
 /**
  * Sculpted tournament SVG chess pieces supporting Classic Staunton,
- * Imperial Gold-Trim (`royal_gold`), and high-contrast `neo_minimal`.
+ * Imperial Gold-Trim (`royal_gold`), Jade Emperor (`jade_emperor`), and `neo_minimal`.
+ * Memoized and filter-free for smooth 60fps compositor transforms on mobile.
  */
-export function ChessPieceSvg({
+export const ChessPieceSvg = React.memo(function ChessPieceSvg({
   type,
   color,
   pieceStyle = 'classic',
@@ -69,8 +70,10 @@ export function ChessPieceSvg({
   return (
     <svg
       viewBox="0 0 45 45"
+      width="45"
+      height="45"
       data-piece-style={pieceStyle}
-      className={`${className} select-none pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.34)]`}
+      className={`${className} select-none pointer-events-none`}
       aria-hidden="true"
     >
       <defs>
@@ -214,4 +217,4 @@ export function ChessPieceSvg({
       )}
     </svg>
   );
-}
+});

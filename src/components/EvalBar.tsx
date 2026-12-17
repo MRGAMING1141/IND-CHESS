@@ -1,25 +1,64 @@
+import React, { useEffect, useRef, useState } from 'react';
+
 interface EvalBarProps {
   evalCpWhite: number;
   mateIn?: number | null;
   orientation?: 'white' | 'black';
 }
 
-export function EvalBar({ evalCpWhite, mateIn = null, orientation = 'white' }: EvalBarProps) {
+/**
+ * Throttled (max 2 updates/sec) GPU-transform EvalBar using scaleY
+ * so engine evaluation updates never trigger layout/height reflows or board re-renders.
+ */
+export const EvalBar = React.memo(function EvalBar({
+  evalCpWhite,
+  mateIn = null,
+  orientation = 'white',
+}: EvalBarProps) {
+  const [throttled, setThrottled] = useState({ evalCpWhite, mateIn });
+  const lastUpdateRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  const fillRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const now = Date.now();
+    const elapsed = now - lastUpdateRef.current;
+    if (elapsed >= 500) {
+      lastUpdateRef.current = now;
+      setThrottled({ evalCpWhite, mateIn });
+      return;
+    }
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      lastUpdateRef.current = Date.now();
+      setThrottled({ evalCpWhite, mateIn });
+    }, 500 - elapsed);
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, [evalCpWhite, mateIn]);
+
   let whitePercent = 50;
   let label = '0.0';
 
-  if (mateIn !== null && mateIn !== 0) {
-    whitePercent = mateIn > 0 ? 100 : 0;
-    label = `M${Math.abs(mateIn)}`;
+  if (throttled.mateIn !== null && throttled.mateIn !== 0) {
+    whitePercent = throttled.mateIn > 0 ? 100 : 0;
+    label = `M${Math.abs(throttled.mateIn)}`;
   } else {
-    const pawns = evalCpWhite / 100;
-    // Smooth logistic clamp into 5%..95%
+    const pawns = throttled.evalCpWhite / 100;
     const clamped = Math.max(-10, Math.min(10, pawns));
     whitePercent = Math.round(50 + 50 * (2 / (1 + Math.exp(-0.45 * clamped)) - 1));
     label = pawns > 0 ? `+${pawns.toFixed(1)}` : pawns.toFixed(1);
   }
 
   const topIsWhite = orientation === 'black';
+  const scaleY = Math.max(0, Math.min(1, whitePercent / 100));
+
+  useEffect(() => {
+    if (fillRef.current) {
+      fillRef.current.style.transform = `scaleY(${scaleY})`;
+    }
+  }, [scaleY]);
 
   return (
     <div
@@ -27,15 +66,14 @@ export function EvalBar({ evalCpWhite, mateIn = null, orientation = 'white' }: E
       aria-label={`Engine evaluation ${label}`}
       title={`Engine evaluation: ${label}`}
     >
-      {/* White advantage fill anchored cleanly via absolute positioning so it stretches to 100% of sibling board height */}
       <div
-        className={`absolute inset-x-0 bg-[#F2F4EE] transition-all duration-300 ${
-          topIsWhite ? 'top-0' : 'bottom-0'
+        ref={fillRef}
+        className={`absolute inset-0 bg-[#F2F4EE] eval-fill-gpu ${
+          topIsWhite ? 'origin-top' : 'origin-bottom'
         }`}
-        style={{ height: `${whitePercent}%` }}
+        style={{ transform: `scaleY(${scaleY})` }}
       />
 
-      {/* Midpoint marker */}
       <div
         aria-hidden="true"
         className="absolute inset-x-0 top-1/2 h-px bg-[#8A978E]/60 pointer-events-none z-[1]"
@@ -56,4 +94,4 @@ export function EvalBar({ evalCpWhite, mateIn = null, orientation = 'white' }: E
       </span>
     </div>
   );
-}
+});

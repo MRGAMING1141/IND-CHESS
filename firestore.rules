@@ -204,15 +204,16 @@ service cloud.firestore {
         'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack',
         'spectatorCount', 'creatorUid', 'participantUids', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'roomCode', 'mode', 'visibility', 'rated', 'timeControl', 'initialSeconds', 'incrementSeconds',
+        'roomCode', 'roomCodeLower', 'mode', 'visibility', 'rated', 'timeControl', 'initialSeconds', 'incrementSeconds',
         'whiteUid', 'whiteName', 'whiteRating', 'blackUid', 'blackName', 'blackRating',
         'fen', 'pgn', 'moveCount', 'lastMoveUci', 'turn', 'whiteTimeMs', 'blackTimeMs',
-        'turnStartedAt', 'whiteLastSeenAt', 'blackLastSeenAt', 'drawOfferAt',
+        'startedAt', 'turnStartedAt', 'whiteLastSeenAt', 'blackLastSeenAt', 'drawOfferAt',
         'whiteDeviceId', 'blackDeviceId', 'whiteIpHash', 'blackIpHash',
         'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack',
         'spectatorCount', 'creatorUid', 'participantUids', 'createdAt', 'updatedAt'
       ])
       && data.roomCode is string && data.roomCode.size() <= 12
+      && (!('roomCodeLower' in data) || (data.roomCodeLower is string && data.roomCodeLower.size() <= 12))
       && data.mode in ['online', 'friend', 'custom', 'ai', 'local', 'ai_vs_ai']
       && data.visibility in ['public', 'private']
       && data.rated is bool
@@ -232,6 +233,7 @@ service cloud.firestore {
       && data.turn in ['w', 'b']
       && data.whiteTimeMs is number && data.whiteTimeMs >= 0 && data.whiteTimeMs <= 7200000
       && data.blackTimeMs is number && data.blackTimeMs >= 0 && data.blackTimeMs <= 7200000
+      && (!('startedAt' in data) || data.startedAt is timestamp)
       && (!('turnStartedAt' in data) || data.turnStartedAt is timestamp)
       && (!('whiteLastSeenAt' in data) || data.whiteLastSeenAt is timestamp)
       && (!('blackLastSeenAt' in data) || data.blackLastSeenAt is timestamp)
@@ -266,8 +268,9 @@ service cloud.firestore {
 
     function isValidRoomCodeLookup(data) {
       return data.keys().hasAll(['gameId', 'creatorUid', 'status', 'createdAt'])
-      && data.keys().hasOnly(['gameId', 'creatorUid', 'status', 'createdAt'])
+      && data.keys().hasOnly(['gameId', 'codeLower', 'creatorUid', 'status', 'createdAt'])
       && isValidId(data.gameId)
+      && (!('codeLower' in data) || (data.codeLower is string && data.codeLower.size() <= 12))
       && isValidId(data.creatorUid)
       && data.status in ['open', 'matched', 'closed']
       && data.createdAt is timestamp;
@@ -738,17 +741,17 @@ service cloud.firestore {
           || (isSignedIn() && (
             request.auth.uid in resource.data.participantUids
             || resource.data.creatorUid == request.auth.uid
-            || (
-              resource.data.status == 'waiting'
-              && isValidRoomCode(resource.data.roomCode)
-              && exists(/databases/$(database)/documents/roomCodes/$(resource.data.roomCode))
-            )
+            || isValidRoomCode(resource.data.roomCode)
           ))
         ))
         || isAdmin()
       );
       allow list: if resource.data.visibility == 'public'
-        || (isSignedIn() && (request.auth.uid in resource.data.participantUids || resource.data.creatorUid == request.auth.uid))
+        || (isSignedIn() && (
+          request.auth.uid in resource.data.participantUids
+          || resource.data.creatorUid == request.auth.uid
+          || isValidRoomCode(resource.data.roomCode)
+        ))
         || isAdmin();
       allow create: if isVerifiedUser()
         && isValidId(gameId)
@@ -786,17 +789,19 @@ service cloud.firestore {
           || (
             existing().status in ['waiting', 'active']
             && (
-              // Action 1: Join a waiting game into the open seat (blocks self-join on rated games)
+              // Action 1: Join a waiting game into the open seat (atomic join, blocks own-room self-join)
               (
                 existing().status == 'waiting'
                 && incoming().status == 'active'
-                && (!existing().rated || existing().creatorUid != request.auth.uid)
+                && existing().creatorUid != request.auth.uid
+                && !(request.auth.uid in existing().participantUids)
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'whiteUid', 'whiteName', 'whiteRating', 'whiteDeviceId', 'whiteIpHash', 'whiteLastSeenAt',
                   'blackUid', 'blackName', 'blackRating', 'blackDeviceId', 'blackIpHash', 'blackLastSeenAt',
-                  'status', 'participantUids', 'turnStartedAt', 'updatedAt'
+                  'status', 'participantUids', 'startedAt', 'turnStartedAt', 'updatedAt'
                 ])
                 && request.auth.uid in incoming().participantUids
+                && (!('startedAt' in incoming()) || incoming().startedAt == request.time)
                 && (
                   (existing().whiteUid == '' && incoming().whiteUid == request.auth.uid && incoming().blackUid == existing().blackUid)
                   || (existing().blackUid == '' && incoming().blackUid == request.auth.uid && incoming().whiteUid == existing().whiteUid)
@@ -820,6 +825,14 @@ service cloud.firestore {
                 existing().status == 'waiting'
                 && existing().creatorUid == request.auth.uid
                 && incoming().status == 'aborted'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultReason', 'updatedAt'])
+              )
+              // Action 2b: Anyone marks an expired waiting room (>15 mins) as aborted
+              || (
+                existing().status == 'waiting'
+                && incoming().status == 'aborted'
+                && incoming().resultReason == 'aborted'
+                && request.time >= existing().createdAt + duration.value(15, 'm')
                 && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultReason', 'updatedAt'])
               )
               // Action 3: Play a turn move (strict turn enforcement + moveCount + 1 + server turnStartedAt)
@@ -1004,10 +1017,15 @@ service cloud.firestore {
           || (existing().creatorUid == request.auth.uid && incoming().status == 'closed')
           || (
             existing().status == 'open'
+            && incoming().status == 'closed'
+            && request.time >= existing().createdAt + duration.value(15, 'm')
+          )
+          || (
+            existing().status == 'open'
             && incoming().status == 'matched'
-            && exists(/databases/$(database)/documents/games/$(existing().gameId))
-            && get(/databases/$(database)/documents/games/$(existing().gameId)).data.status == 'active'
-            && request.auth.uid in get(/databases/$(database)/documents/games/$(existing().gameId)).data.participantUids
+            && existsAfter(/databases/$(database)/documents/games/$(existing().gameId))
+            && getAfter(/databases/$(database)/documents/games/$(existing().gameId)).data.status == 'active'
+            && request.auth.uid in getAfter(/databases/$(database)/documents/games/$(existing().gameId)).data.participantUids
           )
         );
       allow delete: if isVerifiedUser() && isValidRoomCode(roomCode) && (existing().creatorUid == request.auth.uid || isAdmin());

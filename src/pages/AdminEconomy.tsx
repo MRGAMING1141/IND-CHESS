@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { DocumentSnapshot } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
-import { adminAdjustUserEconomy, fetchEconomyLogsPage } from '../lib/economyModerationService';
+import { adminAdjustUserEconomy, adminAdjustBothEconomy, fetchEconomyLogsPage } from '../lib/economyModerationService';
 import { ECONOMY_REASONS, MAX_ECONOMY_AMOUNT, validateEconomyMutation } from '../chess/ticketsLogic';
 import type { UserPublicProfile } from '../chess/types';
 import type {
@@ -43,9 +43,10 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
   const { firebaseUser, profile, notify } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUid, setSelectedUid] = useState<string>('');
-  const [currency, setCurrency] = useState<EconomyCurrencyType>('coins');
+  const [currencyMode, setCurrencyMode] = useState<EconomyCurrencyType | 'both'>('coins');
   const [action, setAction] = useState<EconomyActionType>('add');
   const [amountInput, setAmountInput] = useState('100');
+  const [gemsAmountInput, setGemsAmountInput] = useState('50');
   const [reasonCategory, setReasonCategory] = useState<EconomyReason>('Reward');
   const [reasonDetails, setReasonDetails] = useState('Event Prize');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -100,6 +101,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
   }, []);
 
   const parsedAmount = Number(amountInput);
+  const parsedGemsAmount = Number(gemsAmountInput);
   const combinedReason = useMemo(() => {
     const detail = reasonDetails.trim();
     if (!detail || detail.toLowerCase() === reasonCategory.toLowerCase()) {
@@ -108,47 +110,66 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
     return `${reasonCategory}: ${detail}`.slice(0, 200);
   }, [reasonCategory, reasonDetails]);
 
-  const currentTargetBalance = selectedUser
-    ? Math.max(0, Math.floor(currency === 'coins' ? (selectedUser.coins ?? 0) : (selectedUser.gems ?? 0)))
-    : 0;
+  const currentCoinsTarget = selectedUser ? Math.max(0, Math.floor(selectedUser.coins ?? 0)) : 0;
+  const currentGemsTarget = selectedUser ? Math.max(0, Math.floor(selectedUser.gems ?? 0)) : 0;
 
   const validation = useMemo(() => {
     if (!firebaseUser || !selectedUser) {
-      return { valid: false, newBalance: 0, error: 'Select a target player first.' };
+      return { valid: false, error: 'Select a target player first.' };
     }
-    return validateEconomyMutation({
-      adminUid: firebaseUser.uid,
-      targetUid: selectedUser.uid,
-      currentBalance: currentTargetBalance,
-      type: currency,
-      action,
-      amount: parsedAmount,
-      reason: combinedReason,
-    });
-  }, [firebaseUser, selectedUser, currentTargetBalance, currency, action, parsedAmount, combinedReason]);
+    if (currencyMode === 'both') {
+      const cAmt = Number.isInteger(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
+      const gAmt = Number.isInteger(parsedGemsAmount) && parsedGemsAmount > 0 ? parsedGemsAmount : 0;
+      if (cAmt === 0 && gAmt === 0) {
+        return { valid: false, error: 'Enter a valid amount for coins or gems.' };
+      }
+      if (cAmt > 0) {
+        const cCheck = validateEconomyMutation({
+          adminUid: firebaseUser.uid,
+          targetUid: selectedUser.uid,
+          currentBalance: currentCoinsTarget,
+          type: 'coins',
+          action,
+          amount: cAmt,
+          reason: combinedReason,
+        });
+        if (!cCheck.valid) return cCheck;
+      }
+      if (gAmt > 0) {
+        const gCheck = validateEconomyMutation({
+          adminUid: firebaseUser.uid,
+          targetUid: selectedUser.uid,
+          currentBalance: currentGemsTarget,
+          type: 'gems',
+          action,
+          amount: gAmt,
+          reason: combinedReason,
+        });
+        if (!gCheck.valid) return gCheck;
+      }
+      return { valid: true };
+    } else {
+      return validateEconomyMutation({
+        adminUid: firebaseUser.uid,
+        targetUid: selectedUser.uid,
+        currentBalance: currencyMode === 'coins' ? currentCoinsTarget : currentGemsTarget,
+        type: currencyMode,
+        action,
+        amount: parsedAmount,
+        reason: combinedReason,
+      });
+    }
+  }, [firebaseUser, selectedUser, currencyMode, parsedAmount, parsedGemsAmount, currentCoinsTarget, currentGemsTarget, action, combinedReason]);
 
-  function openActionConfirmation(nextCurrency: EconomyCurrencyType, nextAction: EconomyActionType) {
-    setCurrency(nextCurrency);
+  function openActionConfirmation(mode: EconomyCurrencyType | 'both', nextAction: EconomyActionType) {
+    setCurrencyMode(mode);
     setAction(nextAction);
     if (!firebaseUser || !selectedUser) {
       notify('Select a player first.', 'error');
       return;
     }
-    const bal = Math.max(
-      0,
-      Math.floor(nextCurrency === 'coins' ? (selectedUser.coins ?? 0) : (selectedUser.gems ?? 0)),
-    );
-    const check = validateEconomyMutation({
-      adminUid: firebaseUser.uid,
-      targetUid: selectedUser.uid,
-      currentBalance: bal,
-      type: nextCurrency,
-      action: nextAction,
-      amount: parsedAmount,
-      reason: combinedReason,
-    });
-    if (!check.valid) {
-      notify(check.error || 'Please check amount and reason.', 'error');
+    if (!validation.valid) {
+      notify(validation.error || 'Please check amounts and reason.', 'error');
       return;
     }
     setConfirmOpen(true);
@@ -158,22 +179,40 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
     if (!firebaseUser || !selectedUser) return;
     setSubmitting(true);
     try {
-      const res = await adminAdjustUserEconomy({
-        adminUid: firebaseUser.uid,
-        adminName: profile?.username || firebaseUser.email || 'Admin',
-        targetUid: selectedUser.uid,
-        type: currency,
-        action,
-        amount: parsedAmount,
-        reason: combinedReason,
-      });
-      setConfirmOpen(false);
-      const label = currency === 'gems' ? 'Gems' : 'Coins';
-      const verb = action === 'add' ? 'Granted' : 'Removed';
-      notify(
-        `${verb} ${parsedAmount.toLocaleString()} ${label} (${res.oldBalance} → ${res.newBalance}) for @${selectedUser.username}.`,
-        'success',
-      );
+      if (currencyMode === 'both') {
+        await adminAdjustBothEconomy({
+          adminUid: firebaseUser.uid,
+          adminName: profile?.username || firebaseUser.email || 'Admin',
+          targetUid: selectedUser.uid,
+          action,
+          coinsAmount: parsedAmount > 0 ? parsedAmount : 0,
+          gemsAmount: parsedGemsAmount > 0 ? parsedGemsAmount : 0,
+          reason: combinedReason,
+        });
+        setConfirmOpen(false);
+        const verb = action === 'add' ? 'Granted' : 'Removed';
+        notify(
+          `${verb} ${parsedAmount > 0 ? `${parsedAmount.toLocaleString()} Coins` : ''}${parsedAmount > 0 && parsedGemsAmount > 0 ? ' & ' : ''}${parsedGemsAmount > 0 ? `${parsedGemsAmount.toLocaleString()} Gems` : ''} for @${selectedUser.username}.`,
+          'success',
+        );
+      } else {
+        const res = await adminAdjustUserEconomy({
+          adminUid: firebaseUser.uid,
+          adminName: profile?.username || firebaseUser.email || 'Admin',
+          targetUid: selectedUser.uid,
+          type: currencyMode,
+          action,
+          amount: parsedAmount,
+          reason: combinedReason,
+        });
+        setConfirmOpen(false);
+        const label = currencyMode === 'gems' ? 'Gems' : 'Coins';
+        const verb = action === 'add' ? 'Granted' : 'Removed';
+        notify(
+          `${verb} ${parsedAmount.toLocaleString()} ${label} (${res.oldBalance} → ${res.newBalance}) for @${selectedUser.username}.`,
+          'success',
+        );
+      }
       await Promise.all([onUsersRefresh(), loadLogs(false)]);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Economy transaction failed.', 'error');
@@ -183,7 +222,9 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
   }
 
   const confirmText = selectedUser
-    ? `${action === 'add' ? 'Give' : 'Remove'} ${Number.isFinite(parsedAmount) ? parsedAmount : 0} ${currency === 'gems' ? 'Gems' : 'Coins'} ${action === 'add' ? 'to' : 'from'} @${selectedUser.username}? Reason: ${combinedReason}`
+    ? currencyMode === 'both'
+      ? `${action === 'add' ? 'Give' : 'Remove'} ${parsedAmount > 0 ? `${parsedAmount.toLocaleString()} Coins` : ''}${parsedAmount > 0 && parsedGemsAmount > 0 ? ' and ' : ''}${parsedGemsAmount > 0 ? `${parsedGemsAmount.toLocaleString()} Gems` : ''} ${action === 'add' ? 'to' : 'from'} @${selectedUser.username}? Reason: ${combinedReason}`
+      : `${action === 'add' ? 'Give' : 'Remove'} ${Number.isFinite(parsedAmount) ? parsedAmount : 0} ${currencyMode === 'gems' ? 'Gems' : 'Coins'} ${action === 'add' ? 'to' : 'from'} @${selectedUser.username}? Reason: ${combinedReason}`
     : '';
 
   return (
@@ -193,47 +234,48 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
         <section className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">Select Player</h2>
-            <span className="text-xs font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
-              {filteredUsers.length} players
+            <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              {users.length} registered
             </span>
           </div>
 
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8E93A0]" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8E93A0]" />
             <input
               type="text"
+              placeholder="Search by username or name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search username or UID..."
               aria-label="Search player for economy update"
-              className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs"
             />
           </div>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-[#ECECE8] dark:divide-[#242424] rounded-lg border border-[#ECECE8] dark:border-[#242424]">
+          <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1">
             {filteredUsers.length === 0 ? (
-              <p className="p-4 text-xs text-[#52555E] dark:text-[#9CA3AF]">No matching users found.</p>
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-4 text-center">
+                No players found.
+              </p>
             ) : (
               filteredUsers.map((u) => {
-                const isSelected = u.uid === selectedUser?.uid;
-                const isSelf = u.uid === firebaseUser?.uid;
+                const isSelected = u.uid === selectedUid;
                 return (
                   <button
                     key={u.uid}
                     type="button"
                     onClick={() => setSelectedUid(u.uid)}
-                    className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors ${
+                    className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[#E8B400]/12 border-l-2 border-[#E8B400]'
-                        : 'hover:bg-[#F8F8F6] dark:hover:bg-[#1C1C1C]'
+                        ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#141518] dark:text-[#F4F5F7]'
+                        : 'border-[#ECECE8] dark:border-[#242424] hover:bg-[#F5F5F3] dark:hover:bg-[#1B1B1B] text-[#52555E] dark:text-[#9CA3AF]'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7] truncate">
-                        @{u.username} {isSelf && <span className="text-[#8E93A0]">(You)</span>}
+                        {u.displayName}
                       </div>
-                      <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] truncate">
-                        {u.displayName} · {u.status}
+                      <div className="text-[11px] font-mono-num text-[#8E93A0] truncate">
+                        @{u.username}
                       </div>
                     </div>
                     <div className="text-right font-mono-num text-[11px] shrink-0">
@@ -281,29 +323,84 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="econ-amount" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
-                    Amount (1 - {MAX_ECONOMY_AMOUNT.toLocaleString()})
-                  </label>
-                  <input
-                    id="econ-amount"
-                    type="number"
-                    min={1}
-                    max={MAX_ECONOMY_AMOUNT}
-                    step={1}
-                    value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
-                  />
+              {/* Amount Inputs depending on mode */}
+              {currencyMode === 'both' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="coins-amt" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
+                      Coins Amount (1 - {MAX_ECONOMY_AMOUNT.toLocaleString()})
+                    </label>
+                    <input
+                      id="coins-amt"
+                      type="number"
+                      min={0}
+                      max={MAX_ECONOMY_AMOUNT}
+                      step={1}
+                      value={amountInput}
+                      onChange={(e) => setAmountInput(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="gems-amt" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
+                      Gems Amount (1 - {MAX_ECONOMY_AMOUNT.toLocaleString()})
+                    </label>
+                    <input
+                      id="gems-amt"
+                      type="number"
+                      min={0}
+                      max={MAX_ECONOMY_AMOUNT}
+                      step={1}
+                      value={gemsAmountInput}
+                      onChange={(e) => setGemsAmountInput(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                    />
+                  </div>
                 </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="econ-amount" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
+                      Amount (1 - {MAX_ECONOMY_AMOUNT.toLocaleString()})
+                    </label>
+                    <input
+                      id="econ-amount"
+                      type="number"
+                      min={1}
+                      max={MAX_ECONOMY_AMOUNT}
+                      step={1}
+                      value={amountInput}
+                      onChange={(e) => setAmountInput(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="econ-reason-cat" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
+                      Reason Category
+                    </label>
+                    <select
+                      id="econ-reason-cat"
+                      value={reasonCategory}
+                      onChange={(e) => setReasonCategory(e.target.value as EconomyReason)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                    >
+                      {ECONOMY_REASONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
+              {currencyMode === 'both' && (
                 <div>
-                  <label htmlFor="econ-reason-cat" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
+                  <label htmlFor="econ-reason-cat-both" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
                     Reason Category
                   </label>
                   <select
-                    id="econ-reason-cat"
+                    id="econ-reason-cat-both"
                     value={reasonCategory}
                     onChange={(e) => setReasonCategory(e.target.value as EconomyReason)}
                     className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
@@ -315,7 +412,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                     ))}
                   </select>
                 </div>
-              </div>
+              )}
 
               <div>
                 <label htmlFor="econ-reason-text" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
@@ -338,39 +435,60 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                 </p>
               )}
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={submitting || selectedUser.uid === firebaseUser?.uid}
-                  onClick={() => openActionConfirmation('coins', 'add')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
-                >
-                  <PlusCircle size={14} /> Give Coins
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting || selectedUser.uid === firebaseUser?.uid}
-                  onClick={() => openActionConfirmation('gems', 'add')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
-                >
-                  <PlusCircle size={14} /> Give Gems
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting || selectedUser.uid === firebaseUser?.uid}
-                  onClick={() => openActionConfirmation('coins', 'remove')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-rose-400/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold disabled:opacity-40"
-                >
-                  <MinusCircle size={14} /> Remove Coins
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting || selectedUser.uid === firebaseUser?.uid}
-                  onClick={() => openActionConfirmation('gems', 'remove')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-rose-400/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold disabled:opacity-40"
-                >
-                  <MinusCircle size={14} /> Remove Gems
-                </button>
+              {/* Action Buttons: Individual + Give/Remove Both */}
+              <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting || selectedUser.uid === firebaseUser?.uid}
+                    onClick={() => openActionConfirmation('coins', 'add')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                  >
+                    <PlusCircle size={14} /> Give Coins
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting || selectedUser.uid === firebaseUser?.uid}
+                    onClick={() => openActionConfirmation('gems', 'add')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                  >
+                    <PlusCircle size={14} /> Give Gems
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting || selectedUser.uid === firebaseUser?.uid}
+                    onClick={() => openActionConfirmation('coins', 'remove')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-rose-400/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold disabled:opacity-40"
+                  >
+                    <MinusCircle size={14} /> Remove Coins
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting || selectedUser.uid === firebaseUser?.uid}
+                    onClick={() => openActionConfirmation('gems', 'remove')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-rose-400/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold disabled:opacity-40"
+                  >
+                    <MinusCircle size={14} /> Remove Gems
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={submitting || selectedUser.uid === firebaseUser?.uid}
+                    onClick={() => openActionConfirmation('both', 'add')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-40"
+                  >
+                    <PlusCircle size={15} /> Give Both Coins &amp; Gems
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting || selectedUser.uid === firebaseUser?.uid}
+                    onClick={() => openActionConfirmation('both', 'remove')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-lg border border-rose-500 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold disabled:opacity-40"
+                  >
+                    <MinusCircle size={15} /> Remove Both Coins &amp; Gems
+                  </button>
+                </div>
               </div>
             </>
           )}
@@ -485,8 +603,18 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
             </div>
             <p className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">{confirmText}</p>
             <div className="text-xs font-mono-num text-[#52555E] dark:text-[#9CA3AF] bg-[#F8F8F6] dark:bg-[#0F0F0F] p-3 rounded-lg border border-[#ECECE8] dark:border-[#242424]">
-              New {currency === 'gems' ? 'Gems' : 'Coins'} balance: {currentTargetBalance} →{' '}
-              {validation.valid ? validation.newBalance : 'Invalid'}
+              {currencyMode === 'both' ? (
+                <>
+                  Coins: {currentCoinsTarget} → {action === 'add' ? currentCoinsTarget + parsedAmount : Math.max(0, currentCoinsTarget - parsedAmount)}
+                  <br />
+                  Gems: {currentGemsTarget} → {action === 'add' ? currentGemsTarget + parsedGemsAmount : Math.max(0, currentGemsTarget - parsedGemsAmount)}
+                </>
+              ) : (
+                <>
+                  New {currencyMode === 'gems' ? 'Gems' : 'Coins'} balance: {currencyMode === 'coins' ? currentCoinsTarget : currentGemsTarget} →{' '}
+                  {validation.valid ? (action === 'add' ? (currencyMode === 'coins' ? currentCoinsTarget : currentGemsTarget) + parsedAmount : Math.max(0, (currencyMode === 'coins' ? currentCoinsTarget : currentGemsTarget) - parsedAmount)) : 'Invalid'}
+                </>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <button

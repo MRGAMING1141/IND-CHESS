@@ -35,7 +35,6 @@ import {
   filterOpenPublicWaitingRooms,
   getOpponentDisconnectState,
   MATCHMAKING_TICKET_STALE_MS,
-  PUBLIC_ROOM_STALE_MS,
   type AbandonClaimOutcome,
 } from '../chess/hardening';
 import { pickBestMatchmakingCandidate } from '../chess/matchHelpers';
@@ -45,6 +44,16 @@ import {
   loadRecentRatedPeers,
   recordRecentRatedMatchPeer,
 } from './localStore';
+import {
+  evaluateRoomJoinState,
+  HOST_STALE_WAITING_TTL_MS,
+  isValidNormalizedRoomCode,
+  isWaitingRoomExpired,
+  logRoomJoinDiagnostic,
+  normalizeRoomCode,
+  ROOM_WAITING_TTL_MS,
+  RoomJoinError,
+} from '../utils/roomCode';
 
 function makeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -124,8 +133,74 @@ function isPermissionDeniedError(err: unknown): boolean {
   );
 }
 
-/** Marks any stale/leftover waiting rooms owned by this host as aborted so ghost rooms disappear */
-export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
+function extractFirestoreErrorMeta(err: unknown): { code: string | null; message: string } {
+  if (!err || typeof err !== 'object') {
+    return { code: null, message: typeof err === 'string' ? err : String(err) };
+  }
+  const code = typeof (err as { code?: unknown }).code === 'string' ? ((err as { code: string }).code) : null;
+  const message =
+    err instanceof Error
+      ? err.message
+      : typeof (err as { message?: unknown }).message === 'string'
+        ? (err as { message: string }).message
+        : String(err);
+  return { code, message };
+}
+
+/** Finds an active (<15m) waiting room owned by this user, auto-abandoning any expired (>15m) ones */
+export async function findUserOpenWaitingRoom(uid: string): Promise<ChessGameDoc | null> {
+  if (!uid) return null;
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'games'),
+        where('participantUids', 'array-contains', uid),
+        where('creatorUid', '==', uid),
+        where('status', '==', 'waiting'),
+        limit(10),
+      ),
+    );
+    if (snap.empty) return null;
+    const nowServer = getEstimatedServerNowMs();
+    const expiredDocs: { ref: (typeof snap.docs)[number]['ref']; roomCode: string }[] = [];
+    let freshRoom: ChessGameDoc | null = null;
+
+    for (const d of snap.docs) {
+      const data = { id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) };
+      const createdMs = timestampToMs(data.createdAt);
+      const updatedMs = timestampToMs(data.updatedAt);
+      if (isWaitingRoomExpired(createdMs, updatedMs, nowServer, ROOM_WAITING_TTL_MS)) {
+        expiredDocs.push({ ref: d.ref, roomCode: data.roomCode });
+      } else if (!freshRoom) {
+        freshRoom = data;
+      }
+    }
+
+    if (expiredDocs.length > 0) {
+      const batch = writeBatch(db);
+      const now = serverTimestamp();
+      expiredDocs.forEach(({ ref }) => {
+        batch.update(ref, { status: 'aborted', resultReason: 'aborted', updatedAt: now });
+      });
+      await batch.commit().catch(() => {});
+      await Promise.allSettled(
+        expiredDocs
+          .filter((x) => Boolean(x.roomCode))
+          .map((x) => updateDoc(doc(db, 'roomCodes', x.roomCode), { status: 'closed' })),
+      );
+    }
+
+    return freshRoom;
+  } catch {
+    return null;
+  }
+}
+
+/** Marks stale/leftover waiting rooms owned by this host as aborted so ghost rooms disappear */
+export async function cleanupOwnWaitingRooms(
+  uid: string,
+  options?: { onlyOlderThanMs?: number },
+): Promise<void> {
   if (!uid) return;
   try {
     const snap = await getDocs(
@@ -140,18 +215,30 @@ export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
     if (snap.empty) return;
     const batch = writeBatch(db);
     const now = serverTimestamp();
+    const nowMs = getEstimatedServerNowMs();
     const roomCodesToClose: string[] = [];
+    let updatesCount = 0;
+
     snap.docs.forEach((d) => {
       const data = d.data() as ChessGameDoc;
+      if (options?.onlyOlderThanMs) {
+        const refMs = timestampToMs(data.createdAt || data.updatedAt);
+        if (refMs > 0 && nowMs - refMs <= options.onlyOlderThanMs) {
+          return;
+        }
+      }
       batch.update(d.ref, {
         status: 'aborted',
         resultReason: 'aborted',
         updatedAt: now,
       });
+      updatesCount += 1;
       if (data.roomCode) {
         roomCodesToClose.push(data.roomCode);
       }
     });
+
+    if (updatesCount === 0) return;
     await batch.commit();
     if (roomCodesToClose.length > 0) {
       await Promise.allSettled(
@@ -167,9 +254,13 @@ export async function createOnlineRoom(
   profile: UserPublicProfile,
   options: CreateRoomOptions,
 ): Promise<{ gameId: string; roomCode: string }> {
+  // Auto-mark any old waiting rooms (>10 mins) or prior waiting rooms from this host as abandoned
+  await cleanupOwnWaitingRooms(profile.uid, { onlyOlderThanMs: HOST_STALE_WAITING_TTL_MS });
   await cleanupOwnWaitingRooms(profile.uid);
+
   const gameId = makeId('game');
-  const roomCode = generateRoomCode();
+  const roomCode = normalizeRoomCode(generateRoomCode());
+  const roomCodeLower = roomCode.toLowerCase();
   const tc = parseTimeControl(options.timeControl);
   const resolvedColor =
     options.colorChoice === 'random'
@@ -186,6 +277,7 @@ export async function createOnlineRoom(
 
   const gameData = {
     roomCode,
+    roomCodeLower,
     mode: options.mode,
     visibility: options.visibility,
     rated: options.rated,
@@ -231,6 +323,7 @@ export async function createOnlineRoom(
     batch.set(doc(db, 'games', gameId), gameData);
     batch.set(doc(db, 'roomCodes', roomCode), {
       gameId,
+      codeLower: roomCodeLower,
       creatorUid: profile.uid,
       status: 'open',
       createdAt: now,
@@ -252,70 +345,186 @@ export async function fetchGameById(gameId: string): Promise<ChessGameDoc | null
   }
 }
 
+async function resolveGameIdFromCode(
+  normalizedCode: string,
+): Promise<{ gameId: string | null; lookupStatus: string | null; lookupCreatorUid: string | null }> {
+  try {
+    const codeSnap = await getDoc(doc(db, 'roomCodes', normalizedCode));
+    if (codeSnap.exists()) {
+      const lookup = codeSnap.data() as { gameId?: string; status?: string; creatorUid?: string };
+      if (lookup.gameId) {
+        return {
+          gameId: lookup.gameId,
+          lookupStatus: lookup.status ?? null,
+          lookupCreatorUid: lookup.creatorUid ?? null,
+        };
+      }
+    }
+  } catch {
+    // Fall through to direct query by normalized roomCode
+  }
+
+  // Fallback query directly against games collection (supports private rooms with valid code)
+  const gamesSnap = await getDocs(
+    query(collection(db, 'games'), where('roomCode', '==', normalizedCode), limit(1)),
+  );
+  if (!gamesSnap.empty) {
+    const first = gamesSnap.docs[0];
+    const data = first.data() as ChessGameDoc;
+    return {
+      gameId: first.id,
+      lookupStatus: data.status ?? null,
+      lookupCreatorUid: data.creatorUid ?? null,
+    };
+  }
+
+  return { gameId: null, lookupStatus: null, lookupCreatorUid: null };
+}
+
 export async function joinRoomByCode(
   rawCode: string,
   profile: UserPublicProfile,
 ): Promise<string> {
-  const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length < 4 || code.length > 12) {
-    throw new Error('Enter a valid 6-character room code.');
+  const codeNormalized = normalizeRoomCode(rawCode);
+  if (!isValidNormalizedRoomCode(codeNormalized)) {
+    logRoomJoinDiagnostic({
+      codeEntered: rawCode,
+      codeNormalized,
+      roomFound: false,
+      roomStatus: null,
+      hostId: null,
+      myUid: profile.uid,
+      isAlreadyInRoom: false,
+      firestoreErrorCode: 'INVALID_CODE',
+      firestoreErrorMessage: 'Enter a valid 6-character room code.',
+    });
+    throw new RoomJoinError('INVALID_CODE', 'Enter a valid 6-character room code.', {
+      roomCode: codeNormalized,
+    });
   }
 
-  let gameId = '';
+  let resolved: { gameId: string | null; lookupStatus: string | null; lookupCreatorUid: string | null };
   try {
-    const codeSnap = await getDoc(doc(db, 'roomCodes', code));
-    if (!codeSnap.exists()) {
-      throw new Error('Room code not found or already expired.');
-    }
-    const lookup = codeSnap.data() as { gameId: string; status: string };
-    if (lookup.status === 'closed') {
-      throw new Error('This room was closed by the host.');
-    }
-    gameId = lookup.gameId;
+    resolved = await resolveGameIdFromCode(codeNormalized);
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.message.includes('Room code not found') || error.message.includes('closed'))
-    ) {
-      throw error;
-    }
-    handleFirestoreError(error, OperationType.GET, `roomCodes/${code}`);
+    const meta = extractFirestoreErrorMeta(error);
+    logRoomJoinDiagnostic({
+      codeEntered: rawCode,
+      codeNormalized,
+      roomFound: false,
+      roomStatus: null,
+      hostId: null,
+      myUid: profile.uid,
+      isAlreadyInRoom: false,
+      firestoreErrorCode: meta.code,
+      firestoreErrorMessage: meta.message,
+    });
+    handleFirestoreError(error, OperationType.GET, `roomCodes/${codeNormalized}`);
   }
 
-  await joinWaitingGame(gameId, profile);
-  try {
-    await updateDoc(doc(db, 'roomCodes', code), { status: 'matched' });
-  } catch {
-    // Best-effort status update
+  if (!resolved.gameId) {
+    logRoomJoinDiagnostic({
+      codeEntered: rawCode,
+      codeNormalized,
+      roomFound: false,
+      roomStatus: null,
+      hostId: null,
+      myUid: profile.uid,
+      isAlreadyInRoom: false,
+      firestoreErrorCode: 'ROOM_NOT_FOUND',
+      firestoreErrorMessage: 'Room not found. Check the code and try again.',
+    });
+    throw new RoomJoinError('ROOM_NOT_FOUND', 'Room not found. Check the code and try again.', {
+      roomCode: codeNormalized,
+    });
   }
-  return gameId;
+
+  await joinWaitingGame(resolved.gameId, profile, {
+    codeEntered: rawCode,
+    codeNormalized,
+  });
+
+  return resolved.gameId;
 }
 
-export async function joinWaitingGame(gameId: string, profile: UserPublicProfile): Promise<void> {
+export async function joinWaitingGame(
+  gameId: string,
+  profile: UserPublicProfile,
+  context?: { codeEntered?: string; codeNormalized?: string },
+): Promise<void> {
   const gameRef = doc(db, 'games', gameId);
   const myDeviceId = getOrCreateDeviceId();
   const { ipHash: myIpHash } = await getClientFingerprint();
   const recentPeers = loadRecentRatedPeers();
 
-  let matchedRoomCode = '';
+  let diagSnapshot: RoomJoinDiagnosticSnapshot = {
+    roomFound: false,
+    roomStatus: null,
+    hostId: null,
+    isAlreadyInRoom: false,
+  };
+
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(gameRef);
       if (!snap.exists()) {
-        throw new Error('Game room does not exist.');
+        throw new RoomJoinError('ROOM_NOT_FOUND', 'Room not found. Check the code and try again.', {
+          gameId,
+          roomCode: context?.codeNormalized,
+        });
       }
+
       const data = snap.data() as ChessGameDoc;
-      if (data.participantUids.includes(profile.uid)) {
-        return; // Reconnecting participant
+      const normalizedRoomCode = normalizeRoomCode(data.roomCode || context?.codeNormalized || '');
+      const codeRef = isValidNormalizedRoomCode(normalizedRoomCode)
+        ? doc(db, 'roomCodes', normalizedRoomCode)
+        : null;
+      const codeSnap = codeRef ? await tx.get(codeRef) : null;
+
+      const evaluation = evaluateRoomJoinState({
+        status: data.status,
+        creatorUid: data.creatorUid,
+        whiteUid: data.whiteUid,
+        blackUid: data.blackUid,
+        participantUids: Array.isArray(data.participantUids) ? data.participantUids : [],
+        myUid: profile.uid,
+        createdAtMs: timestampToMs(data.createdAt),
+        updatedAtMs: timestampToMs(data.updatedAt),
+        nowMs: getEstimatedServerNowMs(),
+      });
+
+      diagSnapshot = {
+        roomFound: true,
+        roomStatus: data.status,
+        hostId: data.creatorUid,
+        isAlreadyInRoom: evaluation.isAlreadyInRoom,
+      };
+
+      if (!evaluation.canJoin) {
+        if (evaluation.isExpired && data.status === 'waiting') {
+          try {
+            tx.update(gameRef, {
+              status: 'aborted',
+              resultReason: 'aborted',
+              updatedAt: serverTimestamp(),
+            });
+            if (codeRef && codeSnap?.exists()) {
+              tx.update(codeRef, { status: 'closed' });
+            }
+          } catch {
+            // Non-fatal expiration marker
+          }
+        }
+        throw new RoomJoinError(
+          evaluation.errorCode ?? 'ROOM_PLAYING',
+          evaluation.message ?? 'This game already started',
+          {
+            gameId,
+            roomCode: normalizedRoomCode,
+            roomStatus: data.status,
+          },
+        );
       }
-      if (data.status !== 'waiting') {
-        throw new Error('This match is already full or has ended.');
-      }
-      const roomFreshMs = timestampToMs(data.updatedAt || data.createdAt);
-      if (roomFreshMs > 0 && getEstimatedServerNowMs() - roomFreshMs > PUBLIC_ROOM_STALE_MS) {
-        throw new Error('This public room has expired.');
-      }
-      matchedRoomCode = data.roomCode || '';
 
       const oppUid = data.whiteUid || data.blackUid;
       const oppDeviceId = data.whiteUid ? data.whiteDeviceId : data.blackDeviceId;
@@ -340,13 +549,22 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
           gameId,
           uid: profile.uid,
         });
-        throw new Error(farmCheck.reason || 'Rated match blocked by fair-play anti-farming check.');
+        throw new RoomJoinError(
+          'ANTI_FARM_BLOCKED',
+          farmCheck.reason || 'Rated match blocked by fair-play anti-farming check.',
+          {
+            gameId,
+            roomCode: normalizedRoomCode,
+            roomStatus: data.status,
+          },
+        );
       }
 
       const now = serverTimestamp();
       const updates: Record<string, unknown> = {
         status: 'active',
         participantUids: [...data.participantUids, profile.uid],
+        startedAt: now,
         turnStartedAt: now,
         // Reset BOTH players' presence heartbeats when transitioning waiting -> active
         // so a host who waited >20s for a friend/public join is never immediately flagged abandoned.
@@ -368,32 +586,84 @@ export async function joinWaitingGame(gameId: string, profile: UserPublicProfile
         updates.blackDeviceId = myDeviceId;
         updates.blackIpHash = myIpHash;
       } else {
-        throw new Error('Both player seats are already taken.');
+        throw new RoomJoinError('ROOM_FULL', 'This game already started', {
+          gameId,
+          roomCode: normalizedRoomCode,
+          roomStatus: data.status,
+        });
       }
 
       tx.update(gameRef, updates);
+      if (codeRef && codeSnap?.exists()) {
+        const lookupData = codeSnap.data() as { status?: string };
+        if (lookupData.status === 'open') {
+          tx.update(codeRef, { status: 'matched' });
+        }
+      }
     });
-
-    if (matchedRoomCode) {
-      void updateDoc(doc(db, 'roomCodes', matchedRoomCode), { status: 'matched' }).catch(() => {});
-    }
 
     if (myIpHash) {
       recordRecentRatedMatchPeer(`ip:${myIpHash}`);
     }
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.message.includes('already') ||
-        error.message.includes('expired') ||
-        error.message.includes('does not exist') ||
-        error.message.includes('Rated match blocked') ||
-        error.message.includes('own account'))
-    ) {
+    const meta = extractFirestoreErrorMeta(error);
+    logRoomJoinDiagnostic({
+      codeEntered: context?.codeEntered ?? context?.codeNormalized ?? gameId,
+      codeNormalized: context?.codeNormalized ?? gameId,
+      roomFound: diagSnapshot.roomFound,
+      roomStatus: diagSnapshot.roomStatus,
+      hostId: diagSnapshot.hostId,
+      myUid: profile.uid,
+      isAlreadyInRoom: diagSnapshot.isAlreadyInRoom,
+      firestoreErrorCode: error instanceof RoomJoinError ? error.code : meta.code,
+      firestoreErrorMessage: meta.message,
+    });
+
+    if (error instanceof RoomJoinError) {
       throw error;
     }
+
+    // Handle concurrent race or permission rejection gracefully by inspecting latest room state
+    if (isPermissionDeniedError(error) || meta.code === 'aborted' || meta.code === 'failed-precondition') {
+      try {
+        const latestSnap = await getDoc(gameRef);
+        if (latestSnap.exists()) {
+          const latest = latestSnap.data() as ChessGameDoc;
+          const postEval = evaluateRoomJoinState({
+            status: latest.status,
+            creatorUid: latest.creatorUid,
+            whiteUid: latest.whiteUid,
+            blackUid: latest.blackUid,
+            participantUids: Array.isArray(latest.participantUids) ? latest.participantUids : [],
+            myUid: profile.uid,
+            createdAtMs: timestampToMs(latest.createdAt),
+            updatedAtMs: timestampToMs(latest.updatedAt),
+            nowMs: getEstimatedServerNowMs(),
+          });
+          if (!postEval.canJoin) {
+            throw new RoomJoinError(
+              postEval.errorCode ?? 'ROOM_FULL',
+              postEval.message ?? 'This game already started',
+              { gameId, roomCode: latest.roomCode, roomStatus: latest.status },
+            );
+          }
+        }
+      } catch (postErr) {
+        if (postErr instanceof RoomJoinError) {
+          throw postErr;
+        }
+      }
+    }
+
     handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);
   }
+}
+
+interface RoomJoinDiagnosticSnapshot {
+  roomFound: boolean;
+  roomStatus: string | null;
+  hostId: string | null;
+  isAlreadyInRoom: boolean;
 }
 
 async function findEligibleMatchmakingOpponent(

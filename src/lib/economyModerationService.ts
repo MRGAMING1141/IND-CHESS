@@ -139,6 +139,146 @@ export async function adminAdjustUserEconomy(input: {
   }
 }
 
+export async function adminAdjustBothEconomy(input: {
+  adminUid: string;
+  adminName: string;
+  targetUid: string;
+  action: EconomyActionType;
+  coinsAmount: number;
+  gemsAmount: number;
+  reason: string;
+}): Promise<{ oldCoins: number; newCoins: number; oldGems: number; newGems: number }> {
+  const userRef = doc(db, 'users', input.targetUid);
+  const privRef = doc(db, 'userPrivate', input.targetUid);
+  const logIdCoins = makeId('econ');
+  const logIdGems = makeId('econ');
+  const globalLogRefCoins = doc(db, 'economy_logs', logIdCoins);
+  const userSubLogRefCoins = doc(db, 'users', input.targetUid, 'economyLog', logIdCoins);
+  const globalLogRefGems = doc(db, 'economy_logs', logIdGems);
+  const userSubLogRefGems = doc(db, 'users', input.targetUid, 'economyLog', logIdGems);
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const [userSnap, privSnap] = await Promise.all([tx.get(userRef), tx.get(privRef)]);
+      if (!userSnap.exists()) {
+        throw new Error('Target user account not found.');
+      }
+      const userData = userSnap.data() as UserPublicProfile;
+      const privData = privSnap.exists()
+        ? (privSnap.data() as { walletCoins?: number; walletGems?: number })
+        : null;
+
+      const oldCoins = Math.max(
+        0,
+        Math.floor(
+          typeof userData.coins === 'number' && Number.isFinite(userData.coins)
+            ? userData.coins
+            : (privData?.walletCoins ?? 0)
+        )
+      );
+      const oldGems = Math.max(
+        0,
+        Math.floor(
+          typeof userData.gems === 'number' && Number.isFinite(userData.gems)
+            ? userData.gems
+            : (privData?.walletGems ?? 0)
+        )
+      );
+
+      if (input.coinsAmount > 0) {
+        const coinCheck = validateEconomyMutation({
+          adminUid: input.adminUid,
+          targetUid: input.targetUid,
+          currentBalance: oldCoins,
+          type: 'coins',
+          action: input.action,
+          amount: input.coinsAmount,
+          reason: input.reason,
+        });
+        if (!coinCheck.valid) throw new Error(coinCheck.error || 'Invalid coin update.');
+      }
+      if (input.gemsAmount > 0) {
+        const gemCheck = validateEconomyMutation({
+          adminUid: input.adminUid,
+          targetUid: input.targetUid,
+          currentBalance: oldGems,
+          type: 'gems',
+          action: input.action,
+          amount: input.gemsAmount,
+          reason: input.reason,
+        });
+        if (!gemCheck.valid) throw new Error(gemCheck.error || 'Invalid gem update.');
+      }
+
+      const newCoins = input.coinsAmount > 0
+        ? (input.action === 'add' ? oldCoins + input.coinsAmount : oldCoins - input.coinsAmount)
+        : oldCoins;
+      const newGems = input.gemsAmount > 0
+        ? (input.action === 'add' ? oldGems + input.gemsAmount : oldGems - input.gemsAmount)
+        : oldGems;
+
+      const now = serverTimestamp();
+      const trimmedReason = input.reason.trim().slice(0, 200);
+
+      const userUpdate: Record<string, unknown> = {
+        lastEconomyUpdate: now,
+        updatedAt: now,
+      };
+      if (input.coinsAmount > 0) userUpdate.coins = newCoins;
+      if (input.gemsAmount > 0) userUpdate.gems = newGems;
+
+      tx.update(userRef, userUpdate);
+      if (privSnap.exists()) {
+        const privUpdate: Record<string, unknown> = { updatedAt: now };
+        if (input.coinsAmount > 0) privUpdate.walletCoins = newCoins;
+        if (input.gemsAmount > 0) privUpdate.walletGems = newGems;
+        tx.update(privRef, privUpdate);
+      }
+
+      if (input.coinsAmount > 0) {
+        const coinLogPayload = {
+          adminId: input.adminUid,
+          adminName: (input.adminName || 'Admin').slice(0, 60),
+          targetUid: input.targetUid,
+          targetUsername: (userData.username || '').slice(0, 40),
+          type: 'coins' as const,
+          action: input.action,
+          amount: input.coinsAmount,
+          reason: trimmedReason,
+          oldBalance: oldCoins,
+          newBalance: newCoins,
+          createdAt: now,
+        };
+        tx.set(globalLogRefCoins, coinLogPayload);
+        tx.set(userSubLogRefCoins, coinLogPayload);
+      }
+
+      if (input.gemsAmount > 0) {
+        const gemLogPayload = {
+          adminId: input.adminUid,
+          adminName: (input.adminName || 'Admin').slice(0, 60),
+          targetUid: input.targetUid,
+          targetUsername: (userData.username || '').slice(0, 40),
+          type: 'gems' as const,
+          action: input.action,
+          amount: input.gemsAmount,
+          reason: trimmedReason,
+          oldBalance: oldGems,
+          newBalance: newGems,
+          createdAt: now,
+        };
+        tx.set(globalLogRefGems, gemLogPayload);
+        tx.set(userSubLogRefGems, gemLogPayload);
+      }
+
+      return { oldCoins, newCoins, oldGems, newGems };
+    });
+  } catch (error) {
+    if (error instanceof Error) throw error;
+    handleFirestoreError(error, OperationType.WRITE, `economy_logs/${logIdCoins}`);
+  }
+}
+
 export interface EconomyLogsPageResult {
   logs: EconomyLog[];
   lastCursor: DocumentSnapshot | null;

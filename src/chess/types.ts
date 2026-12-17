@@ -148,6 +148,7 @@ export interface UserPrivateSettings {
 export interface ChessGameDoc {
   id: string;
   roomCode: string;
+  roomCodeLower?: string;
   mode: GameMode;
   visibility: 'public' | 'private';
   rated: boolean;
@@ -167,6 +168,7 @@ export interface ChessGameDoc {
   turn: PieceColor;
   whiteTimeMs: number;
   blackTimeMs: number;
+  startedAt?: unknown;
   turnStartedAt?: unknown;
   whiteLastSeenAt?: unknown;
   blackLastSeenAt?: unknown;
