@@ -515,7 +515,7 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t border-[#E5E5E2] dark:border-[#222222] bg-white dark:bg-[#121212] grid grid-cols-5"
+        className="app-mobile-nav lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t border-[#E5E5E2] dark:border-[#222222] bg-white dark:bg-[#121212] grid grid-cols-5"
         aria-label="Mobile navigation"
       >
         {[
