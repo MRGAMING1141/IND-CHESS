@@ -79,6 +79,7 @@ import {
   getClientFingerprint,
   getEstimatedServerNowMs,
   joinRoomByCode,
+  joinWaitingGame,
   offerOnlineDraw,
   pollMatchmakingTicket,
   resignOnlineGame,
@@ -222,6 +223,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     type: 'open_other_room' | 'already_in_room' | 'own_room';
     message: string;
     targetCode: string;
+    targetGameId?: string;
     existingGameId: string;
     existingRoomCode: string;
   } | null>(null);
@@ -1713,7 +1715,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   async function attemptJoinRoom(
     rawCode: string,
-    options?: { skipOpenRoomCheck?: boolean; source?: 'code' | 'public' },
+    options?: { skipOpenRoomCheck?: boolean; source?: 'code' | 'public'; gameId?: string },
   ) {
     if (!profile) {
       notify('Sign in with Google to join a room.', 'info');
@@ -1725,19 +1727,22 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     setJoinPromptState(null);
     setRoomActionBusy(true);
     setJoiningByCode(options?.source !== 'public');
-    setJoiningRoomCode(normalized);
+    setJoiningRoomCode(normalized || options?.gameId || null);
     try {
-      if (isValidNormalizedRoomCode(normalized) && !options?.skipOpenRoomCheck) {
+      if ((options?.gameId || isValidNormalizedRoomCode(normalized)) && !options?.skipOpenRoomCheck) {
         const openRoom = await findUserOpenWaitingRoom(profile.uid);
         if (openRoom) {
-          const sameRoom = normalizeRoomCode(openRoom.roomCode) === normalized;
+          const sameRoom =
+            (options?.gameId && openRoom.id === options.gameId) ||
+            (normalized && normalizeRoomCode(openRoom.roomCode) === normalized);
           const msg = sameRoom
             ? `This is your room (${openRoom.roomCode}). Wait for an opponent to join.`
             : `You already have a waiting room: ${openRoom.roomCode}.`;
           setJoinPromptState({
             type: sameRoom ? 'own_room' : 'open_other_room',
             message: msg,
-            targetCode: normalized,
+            targetCode: normalized || openRoom.roomCode,
+            targetGameId: options?.gameId ?? (sameRoom ? openRoom.id : undefined),
             existingGameId: openRoom.id,
             existingRoomCode: openRoom.roomCode,
           });
@@ -1746,11 +1751,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         }
       }
 
-      const gid = await joinRoomByCode(rawCode, profile);
+      let gid: string;
+      if (options?.gameId) {
+        await joinWaitingGame(options.gameId, profile, {
+          codeEntered: rawCode,
+          codeNormalized: normalized,
+        });
+        gid = options.gameId;
+      } else {
+        gid = await joinRoomByCode(rawCode, profile);
+      }
       setJoinCodeInput('');
       setJoinPromptState(null);
       setActiveOnlineGameId(gid);
-      notify(`Joined room ${normalized}!`, 'success');
+      notify(`Joined room ${normalized || 'match'}!`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to join room.';
       const isOwnRoom = err instanceof RoomJoinError && err.code === 'OWN_ROOM';
@@ -1759,6 +1773,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           type: 'own_room',
           message: msg,
           targetCode: normalized,
+          targetGameId: options?.gameId,
           existingGameId: err.gameId || '',
           existingRoomCode: err.roomCode || normalized,
         });
@@ -1774,6 +1789,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             type: 'already_in_room',
             message: msg,
             targetCode: normalized,
+            targetGameId: options?.gameId,
             existingGameId: err.gameId,
             existingRoomCode: err.roomCode || normalized,
           });
@@ -1793,15 +1809,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   async function handleAbandonAndJoinNew() {
     if (!profile || !joinPromptState || roomActionBusy) return;
-    const { existingGameId, existingRoomCode, targetCode } = joinPromptState;
+    const { existingGameId, existingRoomCode, targetCode, targetGameId } = joinPromptState;
     setRoomActionBusy(true);
     try {
       await abortWaitingGame(existingGameId, existingRoomCode, profile.uid);
       setJoinPromptState(null);
-      const gid = await joinRoomByCode(targetCode, profile);
+      let gid: string;
+      if (targetGameId) {
+        await joinWaitingGame(targetGameId, profile, {
+          codeEntered: targetCode,
+          codeNormalized: targetCode,
+        });
+        gid = targetGameId;
+      } else {
+        gid = await joinRoomByCode(targetCode, profile);
+      }
       setJoinCodeInput('');
       setActiveOnlineGameId(gid);
-      notify(`Joined room ${targetCode}!`, 'success');
+      notify(`Joined room ${targetCode || 'match'}!`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to join room.';
       notify(msg, 'error');
@@ -2518,10 +2543,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             <button
                               type="button"
                               disabled={roomActionBusy}
-                              onClick={() => void attemptJoinRoom(r.roomCode, { source: 'public' })}
-                              className="px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 disabled:opacity-50"
+                              onClick={() =>
+                                void attemptJoinRoom(r.roomCode, { source: 'public', gameId: r.id })
+                              }
+                              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 disabled:opacity-50"
                             >
-                              {joiningRoomCode === normalizeRoomCode(r.roomCode) ? 'Joining...' : 'Join'}
+                              {joiningRoomCode === (normalizeRoomCode(r.roomCode) || r.id)
+                                ? 'Joining...'
+                                : 'Join'}
                             </button>
                           </li>
                         );

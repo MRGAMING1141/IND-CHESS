@@ -28,13 +28,31 @@ export type BoardThemeId =
   | 'sandstone'
   | 'royal_crimson'
   | 'midnight_indigo'
+  | 'cherry_blossom'
+  | 'cyber_carbon'
   | 'reel_pink';
 
-export type PieceStyleId = 'classic' | 'royal_gold' | 'neo_minimal' | 'jade_emperor';
+export type PieceStyleId =
+  | 'classic'
+  | 'royal_gold'
+  | 'neo_minimal'
+  | 'jade_emperor'
+  | 'ivory_walnut'
+  | 'obsidian_ruby';
 
-export type SoundPackId = 'classic_wood' | 'marble_click' | 'studio_bass' | 'crystal_chime';
+export type SoundPackId =
+  | 'classic_wood'
+  | 'marble_click'
+  | 'studio_bass'
+  | 'crystal_chime'
+  | 'blitz_percussion'
+  | 'grandmaster_felt';
 
-export type AnimationPackId = 'standard' | 'cinema_reel' | 'emerald_surge';
+export type AnimationPackId =
+  | 'standard'
+  | 'cinema_reel'
+  | 'emerald_surge'
+  | 'royal_lightning';
 
 export type PieceAnimationStyle = 'slide' | 'jump' | 'off';
 
@@ -354,34 +372,34 @@ export const BOARD_THEMES: Record<
   },
   slate: {
     name: 'Tournament Slate',
-    light: '#E6EAEF',
-    dark: '#6C8098',
-    lastLight: '#C5DCFA',
-    lastDark: '#5580BE',
+    light: '#E8EEF5',
+    dark: '#5F748D',
+    lastLight: '#C9E2FF',
+    lastDark: '#4E7EBA',
     selected: '#E8B400',
   },
   marble: {
     name: 'Emerald Marble',
-    light: '#EEEED2',
-    dark: '#5B8A5B',
-    lastLight: '#DCE68A',
-    lastDark: '#9AB862',
+    light: '#F1F2DE',
+    dark: '#4E7F55',
+    lastLight: '#E1EC90',
+    lastDark: '#87AE5A',
     selected: '#E8B400',
   },
   obsidian_gold: {
     name: 'Obsidian Gold',
-    light: '#D4CFC2',
-    dark: '#2D2F36',
-    lastLight: '#F3D675',
-    lastDark: '#947824',
+    light: '#DDD6C4',
+    dark: '#282A31',
+    lastLight: '#F5DA7A',
+    lastDark: '#A38328',
     selected: '#E8B400',
   },
   sandstone: {
     name: 'Warm Sandstone',
-    light: '#F4ECE1',
-    dark: '#A47148',
-    lastLight: '#F4DF89',
-    lastDark: '#C49A45',
+    light: '#F5ECE0',
+    dark: '#9E6B43',
+    lastLight: '#F6E188',
+    lastDark: '#C99B3B',
     selected: '#E8B400',
   },
   royal_crimson: {
@@ -398,6 +416,22 @@ export const BOARD_THEMES: Record<
     dark: '#313F6B',
     lastLight: '#CDE0FF',
     lastDark: '#5573B8',
+    selected: '#E8B400',
+  },
+  cherry_blossom: {
+    name: 'Cherry Blossom',
+    light: '#FDF2F6',
+    dark: '#C86D88',
+    lastLight: '#FCE1B6',
+    lastDark: '#DF9B6D',
+    selected: '#E8B400',
+  },
+  cyber_carbon: {
+    name: 'Cyber Carbon',
+    light: '#DCE3EE',
+    dark: '#273043',
+    lastLight: '#BAE6FD',
+    lastDark: '#0284C7',
     selected: '#E8B400',
   },
   reel_pink: {

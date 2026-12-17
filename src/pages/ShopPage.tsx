@@ -77,7 +77,8 @@ export function ShopPage() {
   ];
 
   function triggerAnimationPreview(packId: string) {
-    const isReel = packId.includes('cinema') || packId.includes('emerald');
+    const isReel =
+      packId.includes('cinema') || packId.includes('emerald') || packId.includes('royal_lightning');
     chessSound.playCapture();
     if (isReel) {
       window.setTimeout(() => chessSound.playCheckmate(true), 120);
@@ -270,7 +271,8 @@ export function ShopPage() {
                   const isPlaying = animPreviewId === item.id;
                   const isCinema = item.itemKey === 'cinema_reel';
                   const isEmerald = item.itemKey === 'emerald_surge';
-                  const isReel = isCinema || isEmerald;
+                  const isLightning = item.itemKey === 'royal_lightning';
+                  const isReel = isCinema || isEmerald || isLightning;
                   const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
                   return (
                     <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 relative flex items-center justify-between px-4 bg-[#121212]">
@@ -301,7 +303,11 @@ export function ShopPage() {
                               >
                                 <span
                                   className={`absolute w-9 h-9 rounded-full animate-impact-flash ${
-                                    isEmerald ? 'bg-[#6EE7B7]/80' : 'bg-[#FFF7D6]/80'
+                                    isEmerald
+                                      ? 'bg-[#6EE7B7]/80'
+                                      : isLightning
+                                        ? 'bg-[#FB7185]/85'
+                                        : 'bg-[#FFF7D6]/80'
                                   }`}
                                 />
                                 <span className="absolute inset-0 flex items-center justify-center animate-captured-shatter">
@@ -311,12 +317,20 @@ export function ShopPage() {
                                   <>
                                     <span
                                       className={`absolute w-11 h-11 rounded-full border-2 animate-reel-ring ${
-                                        isEmerald ? 'border-[#10B981]' : 'border-[#E8B400]'
+                                        isEmerald
+                                          ? 'border-[#10B981]'
+                                          : isLightning
+                                            ? 'border-[#F43F5E]'
+                                            : 'border-[#E8B400]'
                                       }`}
                                     />
                                     <span
                                       className={`absolute w-11 h-11 rounded-full border animate-reel-ring-delayed ${
-                                        isEmerald ? 'border-[#6EE7B7]' : 'border-[#FFF3B0]'
+                                        isEmerald
+                                          ? 'border-[#6EE7B7]'
+                                          : isLightning
+                                            ? 'border-[#FFD54F]'
+                                            : 'border-[#FFF3B0]'
                                       }`}
                                     />
                                   </>
@@ -332,9 +346,11 @@ export function ShopPage() {
                                         backgroundColor:
                                           isEmerald && p.id % 2 === 0
                                             ? '#10B981'
-                                            : isCinema && p.id % 2 === 0
-                                              ? '#E8B400'
-                                              : p.color,
+                                            : isLightning && p.id % 2 === 0
+                                              ? '#F43F5E'
+                                              : (isCinema || isLightning) && p.id % 3 === 0
+                                                ? '#E8B400'
+                                                : p.color,
                                         animationDelay: `${p.delayMs}ms`,
                                         '--dust-x': `${p.dxPx}px`,
                                         '--dust-y': `${p.dyPx}px`,
@@ -359,7 +375,11 @@ export function ShopPage() {
                           {isPlaying && isReel && (
                             <span
                               className={`absolute inset-0 pointer-events-none ring-2 ring-inset ${
-                                isEmerald ? 'bg-emerald-600/40 ring-emerald-400' : 'bg-rose-600/45 ring-rose-500'
+                                isEmerald
+                                  ? 'bg-emerald-600/40 ring-emerald-400'
+                                  : isLightning
+                                    ? 'bg-rose-600/55 ring-[#FFD54F]'
+                                    : 'bg-rose-600/45 ring-rose-500'
                               }`}
                             />
                           )}
@@ -369,11 +389,21 @@ export function ShopPage() {
                       <div className="pl-3 flex-1 flex flex-col items-end gap-2">
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                            isEmerald ? 'text-[#34D399]' : 'text-[#E8B400]'
+                            isEmerald
+                              ? 'text-[#34D399]'
+                              : isLightning
+                                ? 'text-[#FB7185]'
+                                : 'text-[#E8B400]'
                           }`}
                         >
                           <Sparkles size={13} />
-                          {isEmerald ? 'Emerald Surge' : isCinema ? 'Reel Impact' : 'Standard'}
+                          {isEmerald
+                            ? 'Emerald Surge'
+                            : isLightning
+                              ? 'Royal Lightning'
+                              : isCinema
+                                ? 'Reel Impact'
+                                : 'Standard'}
                         </span>
                         <button
                           type="button"
@@ -396,6 +426,11 @@ export function ShopPage() {
                       {item.category === 'sound' && <Volume2 size={14} className="text-[#38BDF8] shrink-0" />}
                       {item.category === 'animation' && <Sparkles size={14} className="text-[#E8B400] shrink-0" />}
                       <span>{item.name}</span>
+                      {item.badgeText === 'New' && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] shrink-0">
+                          New
+                        </span>
+                      )}
                     </h2>
                     {equipped ? (
                       <span className="text-[11px] font-bold text-[#779952] inline-flex items-center gap-1 shrink-0">

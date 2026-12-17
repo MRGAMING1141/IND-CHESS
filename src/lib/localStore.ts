@@ -88,6 +88,8 @@ export const VALID_BOARDS = new Set<BoardThemeId>([
   'sandstone',
   'royal_crimson',
   'midnight_indigo',
+  'cherry_blossom',
+  'cyber_carbon',
   'reel_pink',
 ]);
 export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
@@ -95,17 +97,22 @@ export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
   'royal_gold',
   'neo_minimal',
   'jade_emperor',
+  'ivory_walnut',
+  'obsidian_ruby',
 ]);
 export const VALID_SOUND_PACKS = new Set<SoundPackId>([
   'classic_wood',
   'marble_click',
   'studio_bass',
   'crystal_chime',
+  'blitz_percussion',
+  'grandmaster_felt',
 ]);
 export const VALID_ANIMATION_PACKS = new Set<AnimationPackId>([
   'standard',
   'cinema_reel',
   'emerald_surge',
+  'royal_lightning',
 ]);
 export const VALID_ANIMATIONS = new Set<PieceAnimationStyle>(['slide', 'jump', 'off']);
 

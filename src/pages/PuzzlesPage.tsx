@@ -38,6 +38,8 @@ export function PuzzlesPage() {
     refreshProfile,
     dailyHintsStatus,
     requestPaidHint,
+    dailyPuzzleRequested,
+    consumeDailyPuzzleRequest,
   } = useApp();
 
   const sortedPuzzles = useMemo(
@@ -49,18 +51,21 @@ export function PuzzlesPage() {
   );
   const dailyPuzzle = useMemo(() => getDailyPuzzle(), []);
   const todayDateLabel = useMemo(() => {
-    return new Date().toLocaleDateString('en-US', {
+    return `${new Date().toLocaleDateString('en-US', {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
       year: 'numeric',
-    });
+      timeZone: 'UTC',
+    })} UTC`;
   }, []);
 
-  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [categoryFilter, setCategoryFilter] = useState<string>(() =>
+    dailyPuzzleRequested ? 'Daily' : 'All',
+  );
   const [difficultyFilter, setDifficultyFilter] = useState<string>('All');
   const [activePuzzle, setActivePuzzle] = useState<ChessPuzzle>(() => {
-    if (!dailyPuzzleStatus.completedToday) {
+    if (dailyPuzzleRequested || !dailyPuzzleStatus.completedToday) {
       return dailyPuzzle;
     }
     return sortedPuzzles.find((p) => !puzzleProgress.solvedIds.includes(p.id)) ?? sortedPuzzles[0];
@@ -69,6 +74,7 @@ export function PuzzlesPage() {
   const [chess, setChess] = useState(() => new Chess(activePuzzle.fen));
   const [stepIndex, setStepIndex] = useState(0);
   const [status, setStatus] = useState<'solving' | 'wrong' | 'solved'>('solving');
+  const [awaitingReply, setAwaitingReply] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintMove, setHintMove] = useState<{ from: string; to: string } | null>(null);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
@@ -127,6 +133,7 @@ export function PuzzlesPage() {
       window.clearTimeout(replyTimerRef.current);
       replyTimerRef.current = null;
     }
+    setAwaitingReply(false);
   }
 
   function loadPuzzle(p: ChessPuzzle) {
@@ -144,23 +151,21 @@ export function PuzzlesPage() {
   }
 
   useEffect(() => {
-    return () => {
-      clearPendingReply();
-    };
-  }, []);
+    if (dailyPuzzleRequested) {
+      setCategoryFilter('Daily');
+      loadPuzzle(dailyPuzzle);
+      consumeDailyPuzzleRequest();
+    }
+  }, [dailyPuzzleRequested, dailyPuzzle, consumeDailyPuzzleRequest]);
 
   useEffect(() => {
-    clearPendingReply();
-    setChess(new Chess(activePuzzle.fen));
-    setStepIndex(0);
-    setStatus('solving');
-    setHintsUsed(0);
-    setHintMove(null);
-    setLastMove(null);
-    setLastEarnedReward(null);
-    setReelMoveBadge(null);
-    setReelTextPop(null);
-  }, [activePuzzle]);
+    return () => {
+      if (replyTimerRef.current) {
+        window.clearTimeout(replyTimerRef.current);
+        replyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   function recordResult(solved: boolean) {
     const alreadySolved = puzzleProgress.solvedIds.includes(activePuzzle.id);
@@ -259,7 +264,7 @@ export function PuzzlesPage() {
   }
 
   function handleMove(from: Square, to: Square, promotion?: PieceSymbol) {
-    if (status === 'solved') return;
+    if (status === 'solved' || awaitingReply || replyTimerRef.current !== null) return;
     const expectedUci = activePuzzle.solution[stepIndex];
     const playedUci = from + to + (promotion ?? '');
 
@@ -312,8 +317,10 @@ export function PuzzlesPage() {
 
     const replyUci = activePuzzle.solution[nextStep];
     clearPendingReply();
+    setAwaitingReply(true);
     replyTimerRef.current = window.setTimeout(() => {
       replyTimerRef.current = null;
+      setAwaitingReply(false);
       const afterReply = new Chess(next.fen());
       const replyMove = afterReply.move({
         from: replyUci.slice(0, 2),
@@ -330,7 +337,7 @@ export function PuzzlesPage() {
   }
 
   function handleShowHint() {
-    if (status === 'solved') return;
+    if (status === 'solved' || awaitingReply) return;
     const hintRes = requestPaidHint();
     if (!hintRes.ok) return;
 
@@ -338,7 +345,8 @@ export function PuzzlesPage() {
     if (!expected) return;
     setHintsUsed((h) => h + 1);
     setHintMove({ from: expected.slice(0, 2), to: expected.slice(2, 4) });
-    notify(`${activePuzzle.hint} (${dailyHintsStatus.hintsRemainingToday} hints left today)`, 'info');
+    const leftCount = hintRes.hintsRemainingAfter ?? dailyHintsStatus.hintsRemainingToday;
+    notify(`${activePuzzle.hint} (${leftCount} hints left today)`, 'info');
   }
 
   function goToNextPuzzle() {
@@ -504,7 +512,7 @@ export function PuzzlesPage() {
             reelMoveBadge={reelMoveBadge}
             reelTextPop={reelTextPop}
             showCoordinates={prefs.showCoordinates}
-            interactive={status !== 'solved'}
+            interactive={status !== 'solved' && !awaitingReply}
             allowedColor={chess.turn()}
             lastMove={lastMove}
             hintMove={hintMove}

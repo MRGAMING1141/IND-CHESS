@@ -286,6 +286,9 @@ export async function createOnlineRoom(
   const deviceId = getOrCreateDeviceId();
   const { ipHash } = await getClientFingerprint();
 
+  const safeUsername = (profile.username || 'Player').trim().slice(0, 40) || 'Player';
+  const safeRating = Math.min(3500, Math.max(100, Math.round(Number(profile.rating) || 400)));
+
   const gameData = {
     roomCode,
     roomCodeLower,
@@ -296,11 +299,11 @@ export async function createOnlineRoom(
     initialSeconds: tc.initialSeconds,
     incrementSeconds: tc.incrementSeconds,
     whiteUid: resolvedColor === 'white' ? profile.uid : '',
-    whiteName: resolvedColor === 'white' ? profile.username : 'Waiting for opponent',
-    whiteRating: resolvedColor === 'white' ? profile.rating : 400,
+    whiteName: resolvedColor === 'white' ? safeUsername : 'Waiting for opponent',
+    whiteRating: resolvedColor === 'white' ? safeRating : 400,
     blackUid: resolvedColor === 'black' ? profile.uid : '',
-    blackName: resolvedColor === 'black' ? profile.username : 'Waiting for opponent',
-    blackRating: resolvedColor === 'black' ? profile.rating : 400,
+    blackName: resolvedColor === 'black' ? safeUsername : 'Waiting for opponent',
+    blackRating: resolvedColor === 'black' ? safeRating : 400,
     whiteDeviceId: resolvedColor === 'white' ? deviceId : '',
     blackDeviceId: resolvedColor === 'black' ? deviceId : '',
     whiteIpHash: resolvedColor === 'white' ? ipHash : '',
@@ -375,12 +378,29 @@ async function resolveGameIdFromCode(
     // Fall through to direct query by normalized roomCode
   }
 
-  // Fallback query directly against games collection (supports private rooms with valid code)
-  const gamesSnap = await getDocs(
-    query(collection(db, 'games'), where('roomCode', '==', normalizedCode), limit(1)),
+  // Fallback query directly against games collection (supports rooms without roomCodes doc)
+  try {
+    const gamesSnap = await getDocs(
+      query(collection(db, 'games'), where('roomCode', '==', normalizedCode), limit(1)),
+    );
+    if (!gamesSnap.empty) {
+      const first = gamesSnap.docs[0];
+      const data = first.data() as ChessGameDoc;
+      return {
+        gameId: first.id,
+        lookupStatus: data.status ?? null,
+        lookupCreatorUid: data.creatorUid ?? null,
+      };
+    }
+  } catch {
+    // Try roomCodeLower fallback before bubbling error
+  }
+
+  const gamesLowerSnap = await getDocs(
+    query(collection(db, 'games'), where('roomCodeLower', '==', normalizedCode.toLowerCase()), limit(1)),
   );
-  if (!gamesSnap.empty) {
-    const first = gamesSnap.docs[0];
+  if (!gamesLowerSnap.empty) {
+    const first = gamesLowerSnap.docs[0];
     const data = first.data() as ChessGameDoc;
     return {
       gameId: first.id,
@@ -475,6 +495,9 @@ export async function joinWaitingGame(
     isAlreadyInRoom: false,
   };
 
+  let matchedRoomCode = '';
+  let expiredRoomCode = '';
+
   try {
     // Check ownership before any join-side work or transaction. A host must
     // never be submitted as Player 2 in their own waiting room.
@@ -535,17 +558,18 @@ export async function joinWaitingGame(
 
       const data = snap.data() as ChessGameDoc;
       const normalizedRoomCode = normalizeRoomCode(data.roomCode || context?.codeNormalized || '');
-      const codeRef = isValidNormalizedRoomCode(normalizedRoomCode)
-        ? doc(db, 'roomCodes', normalizedRoomCode)
-        : null;
-      const codeSnap = codeRef ? await tx.get(codeRef) : null;
+      const existingParticipants = Array.isArray(data.participantUids)
+        ? data.participantUids.filter((u): u is string => typeof u === 'string' && u.length > 0)
+        : data.creatorUid
+          ? [data.creatorUid]
+          : [];
 
       const evaluation = evaluateRoomJoinState({
         status: data.status,
         creatorUid: data.creatorUid,
         whiteUid: data.whiteUid,
         blackUid: data.blackUid,
-        participantUids: Array.isArray(data.participantUids) ? data.participantUids : [],
+        participantUids: existingParticipants,
         myUid: profile.uid,
         createdAtMs: timestampToMs(data.createdAt),
         updatedAtMs: timestampToMs(data.updatedAt),
@@ -561,15 +585,13 @@ export async function joinWaitingGame(
 
       if (!evaluation.canJoin) {
         if (evaluation.isExpired && data.status === 'waiting') {
+          expiredRoomCode = normalizedRoomCode;
           try {
             tx.update(gameRef, {
               status: 'aborted',
               resultReason: 'aborted',
               updatedAt: serverTimestamp(),
             });
-            if (codeRef && codeSnap?.exists()) {
-              tx.update(codeRef, { status: 'closed' });
-            }
           } catch {
             // Non-fatal expiration marker
           }
@@ -620,9 +642,13 @@ export async function joinWaitingGame(
       }
 
       const now = serverTimestamp();
+      const safeUsername = (profile.username || 'Player').trim().slice(0, 40) || 'Player';
+      const safeRating = Math.min(3500, Math.max(100, Math.round(Number(profile.rating) || 400)));
+      const nextParticipants = Array.from(new Set([...existingParticipants, profile.uid])).slice(0, 2);
+
       const updates: Record<string, unknown> = {
         status: 'active',
-        participantUids: [...data.participantUids, profile.uid],
+        participantUids: nextParticipants,
         startedAt: now,
         turnStartedAt: now,
         // Reset BOTH players' presence heartbeats when transitioning waiting -> active
@@ -634,14 +660,14 @@ export async function joinWaitingGame(
 
       if (!data.whiteUid) {
         updates.whiteUid = profile.uid;
-        updates.whiteName = profile.username;
-        updates.whiteRating = profile.rating;
+        updates.whiteName = safeUsername;
+        updates.whiteRating = safeRating;
         updates.whiteDeviceId = myDeviceId;
         updates.whiteIpHash = myIpHash;
       } else if (!data.blackUid) {
         updates.blackUid = profile.uid;
-        updates.blackName = profile.username;
-        updates.blackRating = profile.rating;
+        updates.blackName = safeUsername;
+        updates.blackRating = safeRating;
         updates.blackDeviceId = myDeviceId;
         updates.blackIpHash = myIpHash;
       } else {
@@ -653,18 +679,21 @@ export async function joinWaitingGame(
       }
 
       tx.update(gameRef, updates);
-      if (codeRef && codeSnap?.exists()) {
-        const lookupData = codeSnap.data() as { status?: string };
-        if (lookupData.status === 'open') {
-          tx.update(codeRef, { status: 'matched' });
-        }
-      }
+      matchedRoomCode = normalizedRoomCode;
     });
+
+    // Best-effort lookup status sync after primary game join succeeds (never aborts room join)
+    if (isValidNormalizedRoomCode(matchedRoomCode)) {
+      void updateDoc(doc(db, 'roomCodes', matchedRoomCode), { status: 'matched' }).catch(() => {});
+    }
 
     if (myIpHash) {
       recordRecentRatedMatchPeer(`ip:${myIpHash}`);
     }
   } catch (error) {
+    if (isValidNormalizedRoomCode(expiredRoomCode)) {
+      void updateDoc(doc(db, 'roomCodes', expiredRoomCode), { status: 'closed' }).catch(() => {});
+    }
     const meta = extractFirestoreErrorMeta(error);
     logRoomJoinDiagnostic({
       codeEntered: context?.codeEntered ?? context?.codeNormalized ?? gameId,
@@ -1780,26 +1809,22 @@ export async function abortWaitingGame(
   uid: string,
 ): Promise<void> {
   const gameRef = doc(db, 'games', gameId);
-  const codeRef = roomCode ? doc(db, 'roomCodes', roomCode) : null;
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(gameRef);
       if (!snap.exists()) return;
       const fresh = snap.data() as ChessGameDoc;
       if (fresh.status !== 'waiting' || fresh.creatorUid !== uid) return;
-      const codeSnap = codeRef ? await tx.get(codeRef) : null;
       tx.update(gameRef, {
         status: 'aborted',
         resultReason: 'aborted',
         updatedAt: serverTimestamp(),
       });
-      if (codeRef && codeSnap?.exists()) {
-        const lookup = codeSnap.data() as { creatorUid?: string; status?: string };
-        if (lookup.creatorUid === uid && lookup.status !== 'closed') {
-          tx.update(codeRef, { status: 'closed' });
-        }
-      }
     });
+    const normalized = roomCode ? normalizeRoomCode(roomCode) : '';
+    if (isValidNormalizedRoomCode(normalized)) {
+      await updateDoc(doc(db, 'roomCodes', normalized), { status: 'closed' }).catch(() => {});
+    }
   } catch {
     // Non-fatal cancel
   }

@@ -146,10 +146,10 @@ service cloud.firestore {
       && data.email is string && data.email.size() <= 160
       && data.termsAccepted is bool
       && data.theme in ['dark', 'light']
-      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone', 'royal_crimson', 'midnight_indigo', 'reel_pink']
-      && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal', 'jade_emperor'])
-      && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass', 'crystal_chime'])
-      && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel', 'emerald_surge'])
+      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone', 'royal_crimson', 'midnight_indigo', 'cherry_blossom', 'cyber_carbon', 'reel_pink']
+      && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal', 'jade_emperor', 'ivory_walnut', 'obsidian_ruby'])
+      && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass', 'crystal_chime', 'blitz_percussion', 'grandmaster_felt'])
+      && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel', 'emerald_surge', 'royal_lightning'])
       && (!('reelMode' in data) || data.reelMode in ['auto', 'on', 'off'])
       && (!('reelSpeed' in data) || data.reelSpeed in ['fast', 'cinematic'])
       && data.soundEnabled is bool
@@ -741,7 +741,8 @@ service cloud.firestore {
           || (isSignedIn() && (
             request.auth.uid in resource.data.participantUids
             || resource.data.creatorUid == request.auth.uid
-            || isValidRoomCode(resource.data.roomCode)
+            || (resource.data.roomCode is string && resource.data.roomCode.size() >= 4 && resource.data.roomCode.size() <= 12)
+            || ('roomCodeLower' in resource.data && resource.data.roomCodeLower is string && resource.data.roomCodeLower.size() >= 4 && resource.data.roomCodeLower.size() <= 12)
           ))
         ))
         || isAdmin()
@@ -750,7 +751,8 @@ service cloud.firestore {
         || (isSignedIn() && (
           request.auth.uid in resource.data.participantUids
           || resource.data.creatorUid == request.auth.uid
-          || isValidRoomCode(resource.data.roomCode)
+          || (resource.data.roomCode is string && resource.data.roomCode.size() >= 4 && resource.data.roomCode.size() <= 12)
+          || ('roomCodeLower' in resource.data && resource.data.roomCodeLower is string && resource.data.roomCodeLower.size() >= 4 && resource.data.roomCodeLower.size() <= 12)
         ))
         || isAdmin();
       allow create: if isVerifiedUser()

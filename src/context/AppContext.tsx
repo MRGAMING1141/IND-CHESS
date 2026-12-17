@@ -217,7 +217,10 @@ interface AppContextValue {
   resetBotStreak: () => void;
   openGameInAnalysis: (pgn: string) => void;
   dailyHintsStatus: DailyHintsStatus;
-  requestPaidHint: () => { ok: boolean; reason?: string };
+  requestPaidHint: () => { ok: boolean; reason?: string; hintsRemainingAfter?: number };
+  dailyPuzzleRequested: boolean;
+  openDailyPuzzle: () => void;
+  consumeDailyPuzzleRequest: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -241,6 +244,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5 9. exd5 Nxd5 10. Qb3 Nce7 11. O-O O-O',
   );
   const [pendingFriendUsername, setPendingFriendUsername] = useState<string | null>(null);
+  const [dailyPuzzleRequested, setDailyPuzzleRequested] = useState(false);
 
   const setPage = useCallback((nextPage: PageId) => {
     setPageState(nextPage);
@@ -938,7 +942,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [firebaseUser, profile, notify, activeEvents]);
 
-  const requestPaidHint = useCallback((): { ok: boolean; reason?: string } => {
+  const requestPaidHint = useCallback((): { ok: boolean; reason?: string; hintsRemainingAfter?: number } => {
     const userUid = profile?.uid ?? null;
     const stored = loadDailyHints(userUid);
     const result = attemptUseHint(walletRef.current.gems, stored.dateUtc, stored.usedToday);
@@ -946,7 +950,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!result.success) {
       const msg = result.errorMessage || 'Cannot use hint.';
       notify(msg, 'error');
-      return { ok: false, reason: msg };
+      return { ok: false, reason: msg, hintsRemainingAfter: result.hintsRemaining };
     }
 
     const nextGems = result.nextGems ?? Math.max(0, walletRef.current.gems - HINT_COST_GEMS);
@@ -972,7 +976,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     chessSound.playUiClick();
     notify(`Hint unlocked (-10 Gems · ${result.hintsRemaining} left today)`, 'info');
-    return { ok: true };
+    return { ok: true, hintsRemainingAfter: result.hintsRemaining };
   }, [profile, firebaseUser, notify]);
 
   const saveLocalGame = useCallback((rec: LocalGameRecord) => {
@@ -1014,6 +1018,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const openGameInAnalysis = useCallback((pgn: string) => {
     setAnalysisPgn(pgn);
     setPage('Analysis');
+  }, [setPage]);
+
+  const openDailyPuzzle = useCallback(() => {
+    setDailyPuzzleRequested(true);
+    setPage('Puzzles');
+  }, [setPage]);
+
+  const consumeDailyPuzzleRequest = useCallback(() => {
+    setDailyPuzzleRequested(false);
   }, []);
 
   const effectiveUserElo = profile ? profile.rating : botStats.practiceElo;
@@ -1096,6 +1109,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         openGameInAnalysis,
         dailyHintsStatus,
         requestPaidHint,
+        dailyPuzzleRequested,
+        openDailyPuzzle,
+        consumeDailyPuzzleRequest,
       }}
     >
       {children}

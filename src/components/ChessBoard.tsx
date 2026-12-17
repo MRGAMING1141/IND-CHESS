@@ -962,7 +962,9 @@ export const ChessBoard = React.memo(function ChessBoard({
                   ? 'bg-[#0F0F0F]/95 border-[#E8B400] text-[#E8B400]'
                   : animationPack === 'emerald_surge'
                     ? 'bg-[#06281E]/95 border-[#10B981] text-[#34D399]'
-                    : 'bg-[#161616]/95 border-white/25 text-white'
+                    : animationPack === 'royal_lightning'
+                      ? 'bg-[#1D0910]/95 border-[#F43F5E] text-[#FFD54F]'
+                      : 'bg-[#161616]/95 border-white/25 text-white'
               }`}
             >
               CHECKMATE!
@@ -984,7 +986,9 @@ export const ChessBoard = React.memo(function ChessBoard({
                   ? 'border-[#E8B400] ring-2 ring-[#E8B400]/30'
                   : animationPack === 'emerald_surge'
                     ? 'border-[#10B981] ring-2 ring-[#10B981]/30'
-                    : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
+                    : animationPack === 'royal_lightning'
+                      ? 'border-[#F43F5E] ring-2 ring-[#E8B400]/40'
+                      : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
               }`}
             >
               <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold uppercase tracking-wider">
