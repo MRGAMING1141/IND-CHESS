@@ -24,6 +24,7 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 import type { ChessGameDoc, GameChatMessage, GameMode, UserPublicProfile } from '../chess/types';
 import { generateRoomCode, parseTimeControl, sanitizeChatMessage } from '../chess/validation';
 import {
+  ABANDON_CLAIM_SERVER_SKEW_MS,
   canOfferDrawNow,
   checkRatedSelfFarming,
   computeMatchEloDeltas,
@@ -35,6 +36,7 @@ import {
   getOpponentDisconnectState,
   MATCHMAKING_TICKET_STALE_MS,
   PUBLIC_ROOM_STALE_MS,
+  type AbandonClaimOutcome,
 } from '../chess/hardening';
 import { pickBestMatchmakingCandidate } from '../chess/matchHelpers';
 import { sendMatchInviteNotification } from './socialService';
@@ -108,6 +110,20 @@ export interface CreateRoomOptions {
   visibility: 'public' | 'private';
 }
 
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    const msg = typeof err === 'string' ? err : '';
+    return msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions');
+  }
+  const code = (err as { code?: unknown }).code;
+  const msg = (err as { message?: unknown }).message;
+  return (
+    code === 'permission-denied' ||
+    (typeof msg === 'string' &&
+      (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')))
+  );
+}
+
 /** Marks any stale/leftover waiting rooms owned by this host as aborted so ghost rooms disappear */
 export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
   if (!uid) return;
@@ -115,6 +131,7 @@ export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
     const snap = await getDocs(
       query(
         collection(db, 'games'),
+        where('participantUids', 'array-contains', uid),
         where('creatorUid', '==', uid),
         where('status', '==', 'waiting'),
         limit(10),
@@ -123,6 +140,7 @@ export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
     if (snap.empty) return;
     const batch = writeBatch(db);
     const now = serverTimestamp();
+    const roomCodesToClose: string[] = [];
     snap.docs.forEach((d) => {
       const data = d.data() as ChessGameDoc;
       batch.update(d.ref, {
@@ -131,10 +149,15 @@ export async function cleanupOwnWaitingRooms(uid: string): Promise<void> {
         updatedAt: now,
       });
       if (data.roomCode) {
-        batch.update(doc(db, 'roomCodes', data.roomCode), { status: 'closed' });
+        roomCodesToClose.push(data.roomCode);
       }
     });
     await batch.commit();
+    if (roomCodesToClose.length > 0) {
+      await Promise.allSettled(
+        roomCodesToClose.map((code) => updateDoc(doc(db, 'roomCodes', code), { status: 'closed' })),
+      );
+    }
   } catch {
     // Non-fatal cleanup
   }
@@ -718,15 +741,23 @@ export function subscribeToGame(
 }
 
 /** Sends a lightweight serverTimestamp presence heartbeat for disconnect detection (20s rule) */
-export async function sendOnlineHeartbeat(gameId: string, side: 'w' | 'b'): Promise<void> {
+export async function sendOnlineHeartbeat(
+  gameId: string,
+  side: 'w' | 'b',
+): Promise<'ok' | 'permission_denied' | 'error'> {
   try {
     const now = serverTimestamp();
     await updateDoc(doc(db, 'games', gameId), {
       [side === 'w' ? 'whiteLastSeenAt' : 'blackLastSeenAt']: now,
       updatedAt: now,
     });
-  } catch {
-    // Non-fatal heartbeat miss (game may already be finished)
+    return 'ok';
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      console.warn('[Multiplayer] Presence heartbeat permission denied for game:', gameId);
+      return 'permission_denied';
+    }
+    return 'error';
   }
 }
 
@@ -1069,34 +1100,34 @@ export async function claimOnlineTimeout(
   }
 }
 
-/** Transactional 20-second disconnect claim ("Opponent left") — awards win once */
+/** Transactional 20-second disconnect claim ("Opponent left") — awards win once with server skew guard */
 export async function claimOnlineAbandonment(
   gameId: string,
   myProfile: UserPublicProfile,
-): Promise<boolean> {
+): Promise<AbandonClaimOutcome> {
   const gameRef = doc(db, 'games', gameId);
   try {
-    return await runTransaction(db, async (tx) => {
+    const outcome = await runTransaction(db, async (tx): Promise<AbandonClaimOutcome> => {
       const snap = await tx.get(gameRef);
-      if (!snap.exists()) return false;
+      if (!snap.exists()) return 'not_ready';
       const fresh = snap.data() as ChessGameDoc;
-      if (fresh.status !== 'active') return false;
+      if (fresh.status !== 'active') return 'not_ready';
 
       const amWhite = fresh.whiteUid === myProfile.uid;
       const amBlack = fresh.blackUid === myProfile.uid;
-      if (!amWhite && !amBlack) return false;
+      if (!amWhite && !amBlack) return 'permission_denied';
 
       const oppLastSeenMs = timestampToMs(amWhite ? fresh.blackLastSeenAt : fresh.whiteLastSeenAt);
       const disconnect = getOpponentDisconnectState(
         oppLastSeenMs,
         getEstimatedServerNowMs(),
-        DISCONNECT_TIMEOUT_MS,
+        DISCONNECT_TIMEOUT_MS + ABANDON_CLAIM_SERVER_SKEW_MS,
         {
           moveCount: fresh.moveCount,
           turnStartedAtMs: timestampToMs(fresh.turnStartedAt || fresh.updatedAt),
         },
       );
-      if (!disconnect.disconnected) return false;
+      if (!disconnect.disconnected) return 'not_ready';
 
       const result: '1-0' | '0-1' = amWhite ? '1-0' : '0-1';
       let ratingDeltaWhite = 0;
@@ -1124,10 +1155,15 @@ export async function claimOnlineAbandonment(
         ratingDeltaBlack,
         updatedAt: serverTimestamp(),
       });
-      return true;
+      return 'claimed';
     });
-  } catch {
-    return false;
+    return outcome;
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      console.warn('[Multiplayer] Abandonment claim denied for game:', gameId);
+      return 'permission_denied';
+    }
+    return 'error';
   }
 }
 

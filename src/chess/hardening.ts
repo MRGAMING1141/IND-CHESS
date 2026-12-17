@@ -2,6 +2,8 @@ import { calculateEloDelta, type EloCalculationResult } from './elo';
 import type { LocalGameRecord, PieceColor } from './types';
 
 export const DISCONNECT_TIMEOUT_MS = 20_000;
+export const ABANDON_CLAIM_SERVER_SKEW_MS = 1_500;
+export const MAX_ABANDON_CLAIM_ATTEMPTS = 3;
 export const RECONNECT_WINDOW_MS = 30_000;
 export const DRAW_OFFER_COOLDOWN_MS = 30_000;
 export const DRAW_OFFER_CLOCK_BUFFER_MS = 1_500;
@@ -118,6 +120,60 @@ export function evaluateDisconnectWithLocalObservation(input: {
     (input.moveCount > 0 || safeLocalActiveMs >= thresholdMs + 2000);
   const remainingSec = Math.max(0, Math.ceil((thresholdMs - effectiveElapsedMs) / 1000));
   return { disconnected, elapsedMs: effectiveElapsedMs, remainingSec };
+}
+
+export type AbandonClaimOutcome = 'claimed' | 'not_ready' | 'permission_denied' | 'error';
+
+export function shouldAttemptAbandonClaim(input: {
+  disconnected: boolean;
+  effectiveElapsedMs: number;
+  nowMs: number;
+  retryAfterMs: number;
+  inFlight: boolean;
+  attempts: number;
+  terminalFailure: boolean;
+  thresholdMs?: number;
+  skewBufferMs?: number;
+  maxAttempts?: number;
+}): boolean {
+  if (!input.disconnected || input.inFlight || input.terminalFailure) return false;
+  if (input.nowMs < input.retryAfterMs) return false;
+  const maxAttempts = input.maxAttempts ?? MAX_ABANDON_CLAIM_ATTEMPTS;
+  if (input.attempts >= maxAttempts) return false;
+  const thresholdMs = input.thresholdMs ?? DISCONNECT_TIMEOUT_MS;
+  const skewMs = input.skewBufferMs ?? ABANDON_CLAIM_SERVER_SKEW_MS;
+  return input.effectiveElapsedMs >= thresholdMs + skewMs;
+}
+
+export function resolveAbandonClaimAttemptResult(input: {
+  outcome: AbandonClaimOutcome;
+  previousAttempts: number;
+  nowMs: number;
+  maxAttempts?: number;
+}): {
+  done: boolean;
+  terminalFailure: boolean;
+  attempts: number;
+  retryAfterMs: number;
+} {
+  const maxAttempts = input.maxAttempts ?? MAX_ABANDON_CLAIM_ATTEMPTS;
+  if (input.outcome === 'claimed') {
+    return { done: true, terminalFailure: false, attempts: input.previousAttempts, retryAfterMs: 0 };
+  }
+  if (input.outcome === 'permission_denied') {
+    return { done: false, terminalFailure: true, attempts: input.previousAttempts + 1, retryAfterMs: 0 };
+  }
+  const attempts = input.outcome === 'not_ready' ? input.previousAttempts : input.previousAttempts + 1;
+  if (attempts >= maxAttempts) {
+    return { done: false, terminalFailure: true, attempts, retryAfterMs: 0 };
+  }
+  const backoffMs = Math.min(8_000, 2_000 * Math.max(1, attempts));
+  return {
+    done: false,
+    terminalFailure: false,
+    attempts,
+    retryAfterMs: input.nowMs + backoffMs,
+  };
 }
 
 /** Enforces 1 pending draw offer at a time + 30-second cooldown between draw offers */

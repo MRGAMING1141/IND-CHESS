@@ -44,11 +44,11 @@ service cloud.firestore {
     }
 
     function isOfficialVerifiedEmail() {
-      return isVerifiedUser() && request.auth.token.email == 'ffonlypro@gmail.com';
+      return isVerifiedUser() && 'email' in request.auth.token && request.auth.token.email == 'ffonlypro@gmail.com';
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email in ['lasthope.mr@gmail.com', 'ffonlypro@gmail.com'];
+      return isVerifiedUser() && 'email' in request.auth.token && request.auth.token.email in ['lasthope.mr@gmail.com', 'ffonlypro@gmail.com'];
     }
 
     function isAdmin() {
@@ -501,7 +501,7 @@ service cloud.firestore {
 
     // 1. Public User Profiles (NO PII; owner-only writes, 14-day username cooldown, atomic single ELO claim)
     match /users/{userId} {
-      allow get: if isValidId(userId) && (resource.data.status == 'active' || isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && ((resource != null && resource.data.status == 'active') || isOwner(userId) || isAdmin());
       allow list: if resource.data.status == 'active' || isAdmin();
       allow create: if isVerifiedUser()
         && isValidId(userId)
@@ -748,7 +748,7 @@ service cloud.firestore {
         || isAdmin()
       );
       allow list: if resource.data.visibility == 'public'
-        || (isSignedIn() && request.auth.uid in resource.data.participantUids)
+        || (isSignedIn() && (request.auth.uid in resource.data.participantUids || resource.data.creatorUid == request.auth.uid))
         || isAdmin();
       allow create: if isVerifiedUser()
         && isValidId(gameId)
@@ -1143,7 +1143,7 @@ service cloud.firestore {
     // 10. Notifications
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && isValidId(notificationId) && (
-        resource.data.toUid == request.auth.uid || isAdmin()
+        (resource != null && resource.data.toUid == request.auth.uid) || isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.toUid == request.auth.uid || isAdmin()

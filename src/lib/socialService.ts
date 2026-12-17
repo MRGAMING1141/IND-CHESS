@@ -180,6 +180,67 @@ export async function cancelFriendRequest(requestId: string): Promise<void> {
   }
 }
 
+async function checkExistingRelationshipState(
+  myUid: string,
+  targetUid: string,
+  friendshipId: string,
+  reqId: string,
+  reverseReqId: string,
+): Promise<{
+  isAlreadyFriends: boolean;
+  existingStatus: string | null;
+  reverseStatus: string | null;
+}> {
+  try {
+    const [friendSnap, existingSnap, reverseSnap] = await Promise.all([
+      getDoc(doc(db, 'friendships', friendshipId)),
+      getDoc(doc(db, 'friendRequests', reqId)),
+      getDoc(doc(db, 'friendRequests', reverseReqId)),
+    ]);
+    return {
+      isAlreadyFriends: friendSnap.exists(),
+      existingStatus: existingSnap.exists()
+        ? ((existingSnap.data() as { status?: string }).status ?? null)
+        : null,
+      reverseStatus: reverseSnap.exists()
+        ? ((reverseSnap.data() as { status?: string }).status ?? null)
+        : null,
+    };
+  } catch {
+    // Fallback to scoped allow-list queries if direct missing-doc getDoc is blocked
+    const [friendListSnap, outgoingSnap, incomingSnap] = await Promise.all([
+      getDocs(query(collection(db, 'friendships'), where('uids', 'array-contains', myUid), limit(50))).catch(
+        () => null,
+      ),
+      getDocs(query(collection(db, 'friendRequests'), where('fromUid', '==', myUid), limit(50))).catch(
+        () => null,
+      ),
+      getDocs(query(collection(db, 'friendRequests'), where('toUid', '==', myUid), limit(50))).catch(
+        () => null,
+      ),
+    ]);
+
+    const isAlreadyFriends = Boolean(
+      friendListSnap?.docs.some((d) => {
+        const data = d.data() as { uids?: string[] };
+        return Array.isArray(data.uids) && data.uids.includes(targetUid);
+      }),
+    );
+    const outgoingDoc = outgoingSnap?.docs.find(
+      (d) => (d.data() as { toUid?: string }).toUid === targetUid,
+    );
+    const incomingDoc = incomingSnap?.docs.find(
+      (d) => (d.data() as { fromUid?: string }).fromUid === targetUid,
+    );
+
+    return {
+      isAlreadyFriends,
+      existingStatus: outgoingDoc ? ((outgoingDoc.data() as { status?: string }).status ?? null) : null,
+      reverseStatus: incomingDoc ? ((incomingDoc.data() as { status?: string }).status ?? null) : null,
+    };
+  }
+}
+
 export async function sendFriendRequest(
   me: UserPublicProfile,
   target: UserPublicProfile,
@@ -193,38 +254,50 @@ export async function sendFriendRequest(
   const friendshipId = `${uidA}_${uidB}`;
 
   try {
-    const [friendSnap, existingSnap, reverseSnap] = await Promise.all([
-      getDoc(doc(db, 'friendships', friendshipId)),
-      getDoc(doc(db, 'friendRequests', reqId)),
-      getDoc(doc(db, 'friendRequests', reverseReqId)),
-    ]);
+    const state = await checkExistingRelationshipState(
+      me.uid,
+      target.uid,
+      friendshipId,
+      reqId,
+      reverseReqId,
+    );
 
-    if (friendSnap.exists()) {
+    if (state.isAlreadyFriends) {
       throw new Error(`You are already friends with @${target.username}.`);
     }
-    if (reverseSnap.exists() && (reverseSnap.data() as { status?: string }).status === 'pending') {
+    if (state.reverseStatus === 'pending') {
       throw new Error(`@${target.username} already sent you a friend request — check incoming requests!`);
     }
-    if (existingSnap.exists()) {
-      const status = (existingSnap.data() as { status?: string }).status;
-      if (status === 'pending') {
-        throw new Error(`Friend request already sent to @${target.username}.`);
-      }
-      // Cleanly remove prior rejected/stale request doc before re-creating
-      await deleteDoc(doc(db, 'friendRequests', reqId));
+    if (state.existingStatus === 'pending') {
+      throw new Error(`Friend request already sent to @${target.username}.`);
     }
 
+    const reqRef = doc(db, 'friendRequests', reqId);
     const now = serverTimestamp();
     const batch = writeBatch(db);
-    batch.set(doc(db, 'friendRequests', reqId), {
-      fromUid: me.uid,
-      fromUsername: me.username,
-      toUid: target.uid,
-      toUsername: target.username,
-      status: 'pending',
-      createdAt: now,
-      updatedAt: now,
-    });
+
+    if (state.existingStatus === 'rejected') {
+      batch.update(reqRef, {
+        fromUsername: me.username,
+        toUsername: target.username,
+        status: 'pending',
+        updatedAt: now,
+      });
+    } else {
+      if (state.existingStatus !== null) {
+        await deleteDoc(reqRef).catch(() => {});
+      }
+      batch.set(reqRef, {
+        fromUid: me.uid,
+        fromUsername: me.username,
+        toUid: target.uid,
+        toUsername: target.username,
+        status: 'pending',
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
     const notifRef = doc(collection(db, 'notifications'));
     batch.set(notifRef, {
       toUid: target.uid,

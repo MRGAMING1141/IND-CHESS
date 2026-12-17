@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ABANDON_CLAIM_SERVER_SKEW_MS,
   canOfferDrawNow,
   capEngineBudgetForDevice,
   checkRatedSelfFarming,
@@ -12,8 +13,11 @@ import {
   getLeaderboardWindowStartMs,
   getOpponentDisconnectState,
   isPlayerOnline,
+  MAX_ABANDON_CLAIM_ATTEMPTS,
   mergeCloudAndLocalWallet,
+  resolveAbandonClaimAttemptResult,
   resolveLocalHistoryOutcome,
+  shouldAttemptAbandonClaim,
 } from './hardening';
 import { canChangeUsername } from './validation';
 
@@ -236,4 +240,62 @@ test('mergeCloudAndLocalWallet keeps latest daily claim date and prefers cloud c
   assert.equal(backfill.wallet.coins, 150);
   assert.equal(backfill.wallet.lastDailyClaimDate, '2026-12-16');
   assert.equal(backfill.needsCloudBackfill, true);
+});
+
+test('abandonment claim waits for server skew buffer, stops immediately on permission denial, and caps retries', () => {
+  const now = 1_700_000_000_000;
+  // Exactly 20.0s is too early because server clock skew could reject tx (< 20s on server)
+  assert.equal(
+    shouldAttemptAbandonClaim({
+      disconnected: true,
+      effectiveElapsedMs: DISCONNECT_TIMEOUT_MS,
+      nowMs: now,
+      retryAfterMs: 0,
+      inFlight: false,
+      attempts: 0,
+      terminalFailure: false,
+    }),
+    false,
+  );
+  // Allowed once skew buffer elapses
+  assert.equal(
+    shouldAttemptAbandonClaim({
+      disconnected: true,
+      effectiveElapsedMs: DISCONNECT_TIMEOUT_MS + ABANDON_CLAIM_SERVER_SKEW_MS,
+      nowMs: now,
+      retryAfterMs: 0,
+      inFlight: false,
+      attempts: 0,
+      terminalFailure: false,
+    }),
+    true,
+  );
+
+  // Permission denied immediately marks terminalFailure so UI never loops forever
+  const denied = resolveAbandonClaimAttemptResult({
+    outcome: 'permission_denied',
+    previousAttempts: 0,
+    nowMs: now,
+  });
+  assert.equal(denied.terminalFailure, true);
+  assert.equal(
+    shouldAttemptAbandonClaim({
+      disconnected: true,
+      effectiveElapsedMs: DISCONNECT_TIMEOUT_MS + 5_000,
+      nowMs: now + 10_000,
+      retryAfterMs: denied.retryAfterMs,
+      inFlight: false,
+      attempts: denied.attempts,
+      terminalFailure: denied.terminalFailure,
+    }),
+    false,
+  );
+
+  // Transient error caps cleanly after MAX_ABANDON_CLAIM_ATTEMPTS
+  const capped = resolveAbandonClaimAttemptResult({
+    outcome: 'error',
+    previousAttempts: MAX_ABANDON_CLAIM_ATTEMPTS - 1,
+    nowMs: now,
+  });
+  assert.equal(capped.terminalFailure, true);
 });
