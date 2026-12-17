@@ -156,7 +156,13 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   // Keyboard shortcut listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target?.tagName ?? '')
+      ) {
+        return;
+      }
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -208,13 +214,20 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
     aiThinking,
   ]);
 
-  const handleCopyPgn = () => {
+  const handleCopyPgn = async () => {
     const pgn = chess.pgn();
     if (!pgn) return;
-    navigator.clipboard.writeText(pgn).then(() => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard access is unavailable in this browser.');
+      }
+      await navigator.clipboard.writeText(pgn);
       setCopiedPgn(true);
-      setTimeout(() => setCopiedPgn(false), 2000);
-    });
+      window.setTimeout(() => setCopiedPgn(false), 2000);
+    } catch {
+      // Clipboard can be blocked by browser permissions or an insecure context.
+      setCopiedPgn(false);
+    }
   };
 
   const clocksActive =
