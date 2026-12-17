@@ -43,7 +43,7 @@ const KEYS = {
   lessonsCatalogCache: 'indchess_lessons_catalog_v1',
 };
 
-export const PUZZLES_CACHE_VERSION = '2026-05-puzzles-12';
+export const PUZZLES_CACHE_VERSION = '2026-12-puzzles-18';
 export const LESSONS_CACHE_VERSION = '2026-05-lessons-9';
 
 export interface LocalPreferences {

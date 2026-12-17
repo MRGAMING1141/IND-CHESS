@@ -5,7 +5,7 @@ import { ACTIVE_PUZZLES, getDailyPuzzle } from './puzzles';
 import { CHESS_LESSONS } from './lessons';
 
 test('every puzzle FEN and solution sequence is 100% legal and achieves mate where labeled', () => {
-  assert.ok(ACTIVE_PUZZLES.length >= 12);
+  assert.ok(ACTIVE_PUZZLES.length >= 18);
   for (const puzzle of ACTIVE_PUZZLES) {
     const game = new Chess(puzzle.fen);
     for (const uci of puzzle.solution) {

@@ -12,7 +12,7 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn();
     }
 
     function isOwner(userId) {
@@ -44,20 +44,20 @@ service cloud.firestore {
     }
 
     function isOfficialVerifiedEmail() {
-      return isVerifiedUser() && 'email' in request.auth.token && request.auth.token.email == 'ffonlypro@gmail.com';
+      return isSignedIn() && 'email' in request.auth.token && request.auth.token.email_verified == true && request.auth.token.email == 'ffonlypro@gmail.com';
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && 'email' in request.auth.token && request.auth.token.email in ['lasthope.mr@gmail.com', 'ffonlypro@gmail.com'];
+      return isSignedIn() && 'email' in request.auth.token && request.auth.token.email_verified == true && request.auth.token.email in ['lasthope.mr@gmail.com', 'ffonlypro@gmail.com'];
     }
 
     function isAdmin() {
       return isBootstrappedAdmin() ||
-        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isRoleAdmin() {
-      return isVerifiedUser()
+      return isSignedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }

@@ -20,6 +20,7 @@ import { useApp } from '../context/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { applyEventMultipliers } from '../chess/shop';
 import { chessSound } from '../chess/sound';
+import { getDailyPuzzle } from '../chess/puzzles';
 import { loadCachedLessons, loadCachedPuzzles } from '../lib/localStore';
 import { fetchLivePublicGames } from '../lib/multiplayerService';
 import type { ChessGameDoc, GameMode } from '../chess/types';
@@ -53,11 +54,14 @@ export function HomePage({ onQuickStart }: HomePageProps) {
     levelInfo,
     dailyClaimAvailable,
     claimDailyReward,
+    dailyPuzzleStatus,
     activeEvents,
     ownedShopItems,
     setPage,
     openGameInAnalysis,
   } = useApp();
+
+  const todayPuzzle = useMemo(() => getDailyPuzzle(), []);
 
   const dailyPreview = applyEventMultipliers({ coins: 60, gems: 12, exp: 40 }, activeEvents);
   const activeEventLabels = [
@@ -404,6 +408,36 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                 </div>
               </div>
               <ChevronRight size={17} className="text-[#B58900] dark:text-[#E8B400] shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="home-daily-puzzle-card"
+              onClick={() => {
+                chessSound.playUiClick();
+                setPage('Puzzles');
+              }}
+              className="w-full min-h-[60px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-[#E8B400]/12 via-[#E8B400]/6 to-transparent hover:from-[#E8B400]/20 hover:to-[#E8B400]/8 border border-[#E8B400]/40 transition-all text-left group"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-[#E8B400] text-[#0F0F0F] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                  <Sparkles size={18} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2">
+                    <span>Daily Puzzle</span>
+                    <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400]">
+                      {dailyPuzzleStatus.completedToday ? 'Solved' : 'Active'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate mt-0.5">
+                    {dailyPuzzleStatus.completedToday
+                      ? `Streak maintained (${dailyPuzzleStatus.effectiveStreak}d) · Next bonus tomorrow`
+                      : `${todayPuzzle.title} · +${dailyPuzzleStatus.nextBonus.coins}C +${dailyPuzzleStatus.nextBonus.gems}G +${dailyPuzzleStatus.nextBonus.exp}EXP`}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={17} className="text-[#B58900] dark:text-[#E8B400] shrink-0 group-hover:translate-x-0.5 transition-transform" />
             </button>
 
             <button
