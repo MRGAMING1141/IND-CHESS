@@ -161,10 +161,8 @@ export async function findUserOpenWaitingRoom(uid: string): Promise<ChessGameDoc
     const snap = await getDocs(
       query(
         collection(db, 'games'),
-        where('participantUids', 'array-contains', uid),
         where('creatorUid', '==', uid),
-        where('status', '==', 'waiting'),
-        limit(10),
+        limit(15),
       ),
     );
     if (snap.empty) return null;
@@ -174,6 +172,7 @@ export async function findUserOpenWaitingRoom(uid: string): Promise<ChessGameDoc
 
     for (const d of snap.docs) {
       const data = { id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) };
+      if (data.status !== 'waiting') continue;
       const createdMs = timestampToMs(data.createdAt);
       const updatedMs = timestampToMs(data.updatedAt);
       if (isWaitingRoomExpired(createdMs, updatedMs, nowServer, ROOM_WAITING_TTL_MS)) {
@@ -213,10 +212,8 @@ export async function cleanupOwnWaitingRooms(
     const snap = await getDocs(
       query(
         collection(db, 'games'),
-        where('participantUids', 'array-contains', uid),
         where('creatorUid', '==', uid),
-        where('status', '==', 'waiting'),
-        limit(10),
+        limit(15),
       ),
     );
     if (snap.empty) return;
@@ -228,6 +225,7 @@ export async function cleanupOwnWaitingRooms(
 
     snap.docs.forEach((d) => {
       const data = d.data() as ChessGameDoc;
+      if (data.status !== 'waiting') return;
       if (options?.onlyOlderThanMs) {
         const refMs = timestampToMs(data.createdAt || data.updatedAt);
         if (refMs > 0 && nowMs - refMs <= options.onlyOlderThanMs) {
@@ -751,6 +749,14 @@ export async function joinWaitingGame(
           throw postErr;
         }
       }
+    }
+
+    if (isPermissionDeniedError(error)) {
+      throw new RoomJoinError(
+        'ROOM_PERMISSION_DENIED',
+        'Unable to join room. The room may have started or closed. Please try refreshing.',
+        { gameId, roomCode: context?.codeNormalized },
+      );
     }
 
     handleFirestoreError(error, OperationType.UPDATE, `games/${gameId}`);

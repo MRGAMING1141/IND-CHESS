@@ -12,7 +12,8 @@ export type JoinErrorCode =
   | 'ROOM_FINISHED'
   | 'ROOM_ABANDONED'
   | 'ROOM_FULL'
-  | 'ANTI_FARM_BLOCKED';
+  | 'ANTI_FARM_BLOCKED'
+  | 'ROOM_PERMISSION_DENIED';
 
 export interface RoomJoinDiagnostic {
   codeEntered: string;

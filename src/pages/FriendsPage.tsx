@@ -432,11 +432,14 @@ export function FriendsPage() {
             <div className="space-y-2">
               <QrCodeCard
                 title={`1v1 Custom Challenge (${qrChallengeRoom.tc})`}
-                subtitle="Scan with a second phone or share the link to launch the 1v1 match immediately."
+                subtitle="Share code with friend to enter in Play lobby, or scan to launch immediately."
                 value={buildChallengeQrUrl(window.location.origin, '/', qrChallengeRoom.roomCode)}
                 badgeText={`Code ${qrChallengeRoom.roomCode}`}
                 compact
-                onCopied={() => notify('Copied 1v1 match invite link!', 'success')}
+                onCopied={() => {
+                  void navigator.clipboard?.writeText(qrChallengeRoom.roomCode);
+                  notify(`Copied room code ${qrChallengeRoom.roomCode}`, 'success');
+                }}
               />
               <button
                 type="button"

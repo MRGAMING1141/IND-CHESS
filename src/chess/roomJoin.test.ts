@@ -167,3 +167,21 @@ test('6) Host refreshes after create (<15m) stays joinable; >15m expires to aban
   assert.equal(afterTtlExpired.isExpired, true);
   assert.equal(afterTtlExpired.message, 'Room expired');
 });
+
+test('7) Host entering own code identifies OWN_ROOM cleanly without permission error', () => {
+  const ownRoom = evaluateRoomJoinState({
+    status: 'waiting',
+    creatorUid: 'TMVH_UID',
+    whiteUid: 'TMVH_UID',
+    blackUid: '',
+    participantUids: ['TMVH_UID'],
+    myUid: 'TMVH_UID',
+    createdAtMs: Date.now() - 30_000,
+    updatedAtMs: Date.now() - 30_000,
+  });
+  assert.equal(ownRoom.canJoin, false);
+  assert.equal(ownRoom.errorCode, 'OWN_ROOM');
+  assert.equal(ownRoom.isAlreadyInRoom, true);
+  assert.match(ownRoom.message ?? '', /This is your room/i);
+});
+

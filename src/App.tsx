@@ -125,21 +125,12 @@ export default function App() {
     }
 
     if (parsed.kind === 'join_room') {
-      // If a real user opened an invite link on an unverified preview/branch domain outside iframe,
-      // bounce immediately to the verified domain where Google Sign-In and transactions succeed.
-      if (typeof window !== 'undefined' && window.self === window.top) {
-        const host = window.location.hostname.toLowerCase();
-        if (host !== 'indchess.vercel.app' && host !== 'localhost' && host !== '127.0.0.1') {
-          window.location.replace(`https://indchess.vercel.app/?join=${encodeURIComponent(parsed.roomCode)}`);
-          return;
-        }
-      }
       try {
         window.sessionStorage.setItem('ind_pending_join_code', parsed.roomCode);
       } catch {
         // Ignore storage errors
       }
-      // Clean URL back to verified domain root before Firebase Google Auth runs
+      // Clean URL back to root cleanly so no query parameters linger
       try {
         window.history.replaceState(null, '', '/');
       } catch {
@@ -148,13 +139,6 @@ export default function App() {
       setLaunchConfig({ mode: 'friend', joinCode: parsed.roomCode });
       setPage('Play');
     } else if (parsed.kind === 'add_friend') {
-      if (typeof window !== 'undefined' && window.self === window.top) {
-        const host = window.location.hostname.toLowerCase();
-        if (host !== 'indchess.vercel.app' && host !== 'localhost' && host !== '127.0.0.1') {
-          window.location.replace(`https://indchess.vercel.app/?addFriend=${encodeURIComponent(parsed.username)}`);
-          return;
-        }
-      }
       try {
         window.history.replaceState(null, '', '/');
       } catch {

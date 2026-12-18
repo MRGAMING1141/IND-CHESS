@@ -48,7 +48,7 @@ import {
   isReelModeActiveForContext,
 } from '../chess/reelLogic';
 import { buildMatchOverviewShareText } from '../chess/analysisShare';
-import { buildChallengeQrUrl, getVerifiedAppOrigin } from '../chess/qrLinks';
+import { getVerifiedAppOrigin } from '../chess/qrLinks';
 import {
   applyCustomMove,
   countKingsOnBoard,
@@ -1974,14 +1974,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           const sameRoom =
             (options?.gameId && openRoom.id === options.gameId) ||
             (normalized && normalizeRoomCode(openRoom.roomCode) === normalized);
-          const msg = sameRoom
-            ? `This is your room (${openRoom.roomCode}). Wait for an opponent to join.`
-            : `You already have a waiting room: ${openRoom.roomCode}.`;
+          if (sameRoom) {
+            setJoinCodeInput('');
+            setJoinPromptState(null);
+            setActiveOnlineGameId(openRoom.id);
+            notify(`Rejoined your waiting room (${openRoom.roomCode}). Waiting for opponent.`, 'info');
+            return;
+          }
+          const msg = `You already have an active waiting room: ${openRoom.roomCode}.`;
           setJoinPromptState({
-            type: sameRoom ? 'own_room' : 'open_other_room',
+            type: 'open_other_room',
             message: msg,
             targetCode: normalized || openRoom.roomCode,
-            targetGameId: options?.gameId ?? (sameRoom ? openRoom.id : undefined),
+            targetGameId: options?.gameId,
             existingGameId: openRoom.id,
             existingRoomCode: openRoom.roomCode,
           });
@@ -2008,6 +2013,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       const msg = err instanceof Error ? err.message : 'Unable to join room.';
       const isOwnRoom = err instanceof RoomJoinError && err.code === 'OWN_ROOM';
       if (isOwnRoom) {
+        const targetId = err.gameId || options?.gameId;
+        if (targetId) {
+          setJoinCodeInput('');
+          setJoinPromptState(null);
+          setActiveOnlineGameId(targetId);
+          notify(msg, 'info');
+          return;
+        }
         setJoinPromptState({
           type: 'own_room',
           message: msg,
@@ -2818,6 +2831,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       {openPublicRooms.slice(0, 5).map((r) => {
                         const hostName = r.whiteUid ? r.whiteName : r.blackName;
                         const hostRating = r.whiteUid ? r.whiteRating : r.blackRating;
+                        const isMyRoom = Boolean(
+                          profile?.uid &&
+                            (r.creatorUid === profile.uid ||
+                              (Array.isArray(r.participantUids) && r.participantUids.includes(profile.uid))),
+                        );
                         return (
                           <li
                             key={r.id}
@@ -2834,18 +2852,37 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                                 {r.timeControl} · {r.rated ? 'Rated' : 'Casual'} · Code {r.roomCode}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              disabled={roomActionBusy}
-                              onClick={() =>
-                                void attemptJoinRoom(r.roomCode, { source: 'public', gameId: r.id })
-                              }
-                              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 disabled:opacity-50"
-                            >
-                              {joiningRoomCode === (normalizeRoomCode(r.roomCode) || r.id)
-                                ? 'Joining...'
-                                : 'Join'}
-                            </button>
+                            {isMyRoom ? (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-2 py-1 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold">
+                                  Your Room
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={roomActionBusy}
+                                  onClick={() => {
+                                    setActiveOnlineGameId(r.id);
+                                    notify(`Rejoined your waiting room (${r.roomCode}). Waiting for opponent.`, 'info');
+                                  }}
+                                  className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#EAEAE6] dark:bg-[#2C2C2C] hover:bg-[#DFDFD9] dark:hover:bg-[#383838] text-[#141518] dark:text-white text-xs font-bold shrink-0"
+                                >
+                                  Rejoin
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={roomActionBusy}
+                                onClick={() =>
+                                  void attemptJoinRoom(r.roomCode, { source: 'public', gameId: r.id })
+                                }
+                                className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 disabled:opacity-50"
+                              >
+                                {joiningRoomCode === (normalizeRoomCode(r.roomCode) || r.id)
+                                  ? 'Joining...'
+                                  : 'Join'}
+                              </button>
+                            )}
                           </li>
                         );
                       })}
@@ -3069,13 +3106,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               <button
                 type="button"
                 onClick={() => {
-                  const shareUrl = buildChallengeQrUrl(window.location.origin, '/', onlineGame.roomCode);
-                  void navigator.clipboard?.writeText(shareUrl);
+                  void navigator.clipboard?.writeText(onlineGame.roomCode);
                   setCopiedCode(true);
-                  notify(`Copied invite link for room ${onlineGame.roomCode}`, 'success');
+                  notify(`Copied room code ${onlineGame.roomCode}`, 'success');
                   setTimeout(() => setCopiedCode(false), 2000);
                 }}
-                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400]"
+                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                title="Click to copy 6-character room code"
               >
                 Code {onlineGame.roomCode}
                 {copiedCode ? <Check size={13} /> : <Copy size={13} />}
@@ -3273,31 +3310,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   </span>
                 </div>
                 <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                  Share the 6-character code or invite link below — the match begins automatically when your friend joins.
+                  Share this 6-character code with your opponent. They can enter it under &quot;Join by code&quot; in the Play lobby.
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       void navigator.clipboard?.writeText(onlineGame.roomCode);
                       notify(`Copied room code ${onlineGame.roomCode}`, 'success');
                     }}
-                    className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#303030] text-xs font-bold text-[#141518] dark:text-white inline-flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-xs font-bold text-[#0F0F0F] inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
                   >
-                    <Copy size={13} />
-                    <span>Copy Code ({onlineGame.roomCode})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const shareUrl = buildChallengeQrUrl(window.location.origin, '/', onlineGame.roomCode);
-                      void navigator.clipboard?.writeText(shareUrl);
-                      notify(`Copied verified invite link for ${onlineGame.roomCode}`, 'success');
-                    }}
-                    className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-xs font-bold text-[#0F0F0F] inline-flex items-center justify-center gap-1.5"
-                  >
-                    <Share2 size={13} />
-                    <span>Copy Invite Link</span>
+                    <Copy size={15} />
+                    <span>Copy Room Code ({onlineGame.roomCode})</span>
                   </button>
                 </div>
               </div>

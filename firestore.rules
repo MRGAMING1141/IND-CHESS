@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isValidRoomCode(code) {
-      return code is string && code.size() >= 4 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+      return code is string && code.size() >= 4 && code.size() <= 12 && code.matches('^[a-zA-Z0-9]+$');
     }
 
     function incoming() {
@@ -825,8 +825,7 @@ service cloud.firestore {
               (
                 existing().status == 'waiting'
                 && incoming().status == 'active'
-                && existing().creatorUid != request.auth.uid
-                && !(request.auth.uid in existing().participantUids)
+                && (!('participantUids' in existing()) || !(request.auth.uid in existing().participantUids))
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'whiteUid', 'whiteName', 'whiteRating', 'whiteDeviceId', 'whiteIpHash', 'whiteLastSeenAt',
                   'blackUid', 'blackName', 'blackRating', 'blackDeviceId', 'blackIpHash', 'blackLastSeenAt',
@@ -835,8 +834,12 @@ service cloud.firestore {
                 && request.auth.uid in incoming().participantUids
                 && (!('startedAt' in incoming()) || incoming().startedAt == request.time)
                 && (
-                  (existing().whiteUid == '' && incoming().whiteUid == request.auth.uid && incoming().blackUid == existing().blackUid)
-                  || (existing().blackUid == '' && incoming().blackUid == request.auth.uid && incoming().whiteUid == existing().whiteUid)
+                  ((!('whiteUid' in existing()) || existing().whiteUid == '' || existing().whiteUid == null)
+                    && incoming().whiteUid == request.auth.uid
+                    && (!('blackUid' in existing()) || incoming().blackUid == existing().blackUid))
+                  || ((!('blackUid' in existing()) || existing().blackUid == '' || existing().blackUid == null)
+                    && incoming().blackUid == request.auth.uid
+                    && (!('whiteUid' in existing()) || incoming().whiteUid == existing().whiteUid))
                 )
                 && (
                   !existing().rated
@@ -1029,7 +1032,7 @@ service cloud.firestore {
 
     // 6. Room Code Direct Lookup (No List Enumeration; hardened close/match guards)
     match /roomCodes/{roomCode} {
-      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow get: if isValidRoomCode(roomCode);
       allow list: if false;
       allow create: if isVerifiedUser()
         && isValidRoomCode(roomCode)
