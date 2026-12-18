@@ -782,22 +782,6 @@ export function AdminPage() {
 
                     <button
                       type="button"
-                      data-testid={`admin-creator-tick-${u.uid}`}
-                      disabled={busyId === `creator_${u.uid}`}
-                      onClick={() => void handleToggleCreatorTick(u)}
-                      title="Grant/revoke Gold Content Creator tick (+40k Coins & +3k Gems/month)"
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
-                        u.creatorTick
-                          ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
-                          : 'border-[#D8D8D4] dark:border-[#2C303C]'
-                      }`}
-                    >
-                      <Sparkles size={13} />
-                      {u.creatorTick ? 'Creator ✓' : 'Creator tick'}
-                    </button>
-
-                    <button
-                      type="button"
                       disabled={isSelf || u.status === 'banned'}
                       onClick={() => openModerationAction(u, 'suspend')}
                       className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold disabled:opacity-40"

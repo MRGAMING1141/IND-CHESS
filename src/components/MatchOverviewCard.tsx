@@ -3,10 +3,13 @@ import { Check, Copy, Download, Share2, Sparkles } from 'lucide-react';
 import type { AnalysisReportSummary } from '../chess/types';
 import { buildMatchOverviewShareText } from '../chess/analysisShare';
 import { getVerifiedAppOrigin } from '../chess/qrLinks';
+import { CreatorBadge } from './CreatorBadge';
 
 interface MatchOverviewCardProps {
   whiteName: string;
   blackName: string;
+  whiteCreatorVerified?: boolean;
+  blackCreatorVerified?: boolean;
   result: string;
   resultReason?: string;
   timeControl?: string;
@@ -33,6 +36,8 @@ const STAT_ROWS: Array<{
 function drawShareCardPngBlob(input: {
   whiteName: string;
   blackName: string;
+  whiteCreatorVerified?: boolean;
+  blackCreatorVerified?: boolean;
   result: string;
   resultReason?: string;
   timeControl?: string;
@@ -79,8 +84,14 @@ function drawShareCardPngBlob(input: {
 
       ctx.fillStyle = '#F4F5F7';
       ctx.font = 'bold 20px system-ui, sans-serif';
-      ctx.fillText(`White: ${input.whiteName.slice(0, 18)}`, 62, 148);
-      ctx.fillText(`Black: ${input.blackName.slice(0, 18)}`, 472, 148);
+      const wLabel = input.whiteCreatorVerified
+        ? `White: ${input.whiteName.slice(0, 15)} ✓`
+        : `White: ${input.whiteName.slice(0, 18)}`;
+      const bLabel = input.blackCreatorVerified
+        ? `Black: ${input.blackName.slice(0, 15)} ✓`
+        : `Black: ${input.blackName.slice(0, 18)}`;
+      ctx.fillText(wLabel, 62, 148);
+      ctx.fillText(bLabel, 472, 148);
 
       ctx.fillStyle = '#E8B400';
       ctx.font = 'bold 28px monospace';
@@ -130,6 +141,8 @@ function drawShareCardPngBlob(input: {
 export function MatchOverviewCard({
   whiteName,
   blackName,
+  whiteCreatorVerified = false,
+  blackCreatorVerified = false,
   result,
   resultReason,
   timeControl,
@@ -170,6 +183,8 @@ export function MatchOverviewCard({
       const blob = await drawShareCardPngBlob({
         whiteName: displayWhite,
         blackName: displayBlack,
+        whiteCreatorVerified,
+        blackCreatorVerified,
         result,
         resultReason,
         timeControl,
@@ -199,6 +214,8 @@ export function MatchOverviewCard({
       const blob = await drawShareCardPngBlob({
         whiteName: displayWhite,
         blackName: displayBlack,
+        whiteCreatorVerified,
+        blackCreatorVerified,
         result,
         resultReason,
         timeControl,
@@ -256,14 +273,20 @@ export function MatchOverviewCard({
       {/* Player Accuracies */}
       <div className="grid grid-cols-2 gap-2">
         <div className="p-2.5 rounded-lg bg-[#171717] border border-[#262626]">
-          <div className="text-[11px] text-[#9CA3AF] truncate">{displayWhite}</div>
+          <div className="text-[11px] text-[#9CA3AF] truncate flex items-center gap-1">
+            <span className="truncate">{displayWhite}</span>
+            {whiteCreatorVerified && <CreatorBadge size={13} className="shrink-0" />}
+          </div>
           <div className="font-mono-num text-lg font-extrabold text-[#E8B400] flex items-baseline gap-1.5">
             <span>{summary.whiteAccuracy}%</span>
             <span className="text-[10px] font-normal text-[#9CA3AF]">White acc</span>
           </div>
         </div>
         <div className="p-2.5 rounded-lg bg-[#171717] border border-[#262626]">
-          <div className="text-[11px] text-[#9CA3AF] truncate">{displayBlack}</div>
+          <div className="text-[11px] text-[#9CA3AF] truncate flex items-center gap-1">
+            <span className="truncate">{displayBlack}</span>
+            {blackCreatorVerified && <CreatorBadge size={13} />}
+          </div>
           <div className="font-mono-num text-lg font-extrabold text-[#779952] flex items-baseline gap-1.5">
             <span>{summary.blackAccuracy}%</span>
             <span className="text-[10px] font-normal text-[#9CA3AF]">Black acc</span>

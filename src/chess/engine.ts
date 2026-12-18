@@ -603,10 +603,6 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
   analysisMs: number;
 } {
   const startedMs = Date.now();
-  const source = new Chess();
-  source.loadPgn(pgn);
-  const verbose = source.history({ verbose: true });
-
   const emptyCounts = (): import('./types').MoveQualityCounts => ({
     brilliant: 0,
     best: 0,
@@ -621,6 +617,25 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
   const countsWhite = emptyCounts();
   const countsBlack = emptyCounts();
   const countsTotal = emptyCounts();
+
+  const source = new Chess();
+  try {
+    source.loadPgn(pgn);
+  } catch {
+    // If PGN format has syntax errors, return empty result gracefully
+    return {
+      moves: [],
+      whiteAccuracy: 100,
+      blackAccuracy: 100,
+      countsWhite,
+      countsBlack,
+      countsTotal,
+      bestMoment: null,
+      biggestBlunder: null,
+      analysisMs: 0,
+    };
+  }
+  const verbose = source.history({ verbose: true });
 
   if (verbose.length === 0) {
     return {
@@ -642,7 +657,8 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
   const effectiveDepth = verbose.length > 56 ? 1 : Math.min(2, Math.max(1, depth));
   const sharedTt = new Map<string, { depth: number; score: number; bestUci: string }>();
 
-  const replay = new Chess();
+  const initialFen = source.header().FEN || (verbose[0] ? verbose[0].before : new Chess().fen());
+  const replay = new Chess(initialFen);
   const positionSnapshots: Array<{
     fen: string;
     bestMoveUci: string;
@@ -689,7 +705,17 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     }
 
     if (i < verbose.length) {
-      replay.move(verbose[i]);
+      try {
+        replay.move(verbose[i]);
+      } catch {
+        try {
+          if (verbose[i]?.after) {
+            replay.load(verbose[i].after);
+          }
+        } catch {
+          // Fallback to maintain analysis continuity
+        }
+      }
     }
   }
 

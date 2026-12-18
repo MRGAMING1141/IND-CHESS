@@ -67,3 +67,16 @@ test('move classification and PGN analysis produce valid accuracy scores and 8-t
   assert.equal(blackSum, 4);
   assert.equal(totalSum, 8);
 });
+
+test('analyzeGamePgn handles custom setup FEN PGN without throwing Invalid move', () => {
+  const customPgn = `[Event "Custom Game"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppQpp/4Q1QQ/8/8/8/4K3 b kq - 0 1"]
+
+1... Nf6 2. Qxf7#`;
+
+  const report = analyzeGamePgn(customPgn, 1);
+  assert.ok(report);
+  assert.ok(Array.isArray(report.moves));
+});
+

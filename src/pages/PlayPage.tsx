@@ -39,6 +39,7 @@ import { FullScreenPassAndPlay } from '../components/FullScreenPassAndPlay';
 import { CustomGameModal } from '../components/CustomGameModal';
 import { EvalBar } from '../components/EvalBar';
 import { MatchOverviewCard } from '../components/MatchOverviewCard';
+import { CreatorBadge } from '../components/CreatorBadge';
 import { engineClient } from '../chess/engineClient';
 import { DIFFICULTY_CONFIG, evaluatePositionWhiteCp } from '../chess/engine';
 import {
@@ -1636,22 +1637,44 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   const postMatchPlayers = useMemo(() => {
     if (onlineGame) {
-      return { whiteName: onlineGame.whiteName, blackName: onlineGame.blackName };
+      return {
+        whiteName: onlineGame.whiteName,
+        blackName: onlineGame.blackName,
+        whiteCreatorVerified: Boolean(
+          onlineGame.whiteUid === profile?.uid
+            ? profile?.creatorTick
+            : (onlineGame as { whiteCreatorTick?: boolean }).whiteCreatorTick,
+        ),
+        blackCreatorVerified: Boolean(
+          onlineGame.blackUid === profile?.uid
+            ? profile?.creatorTick
+            : (onlineGame as { blackCreatorTick?: boolean }).blackCreatorTick,
+        ),
+      };
     }
     if (mode === 'ai') {
       return {
         whiteName: humanColor === 'w' ? profile?.username || 'You' : activeBotName,
         blackName: humanColor === 'b' ? profile?.username || 'You' : activeBotName,
+        whiteCreatorVerified: humanColor === 'w' ? Boolean(profile?.creatorTick) : false,
+        blackCreatorVerified: humanColor === 'b' ? Boolean(profile?.creatorTick) : false,
       };
     }
     if (mode === 'ai_vs_ai') {
       return {
         whiteName: `Engine (${aiWhiteLevel})`,
         blackName: `Engine (${aiBlackLevel})`,
+        whiteCreatorVerified: false,
+        blackCreatorVerified: false,
       };
     }
-    return { whiteName: 'White', blackName: 'Black' };
-  }, [onlineGame, mode, humanColor, profile?.username, activeBotName, aiWhiteLevel, aiBlackLevel]);
+    return {
+      whiteName: 'White',
+      blackName: 'Black',
+      whiteCreatorVerified: false,
+      blackCreatorVerified: false,
+    };
+  }, [onlineGame, mode, humanColor, profile?.username, profile?.creatorTick, activeBotName, aiWhiteLevel, aiBlackLevel]);
 
   // Auto-run fast post-match analysis on finish so the Play screen shows the shareable Match Overview directly
   useEffect(() => {
@@ -2213,8 +2236,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     ? `${adaptiveBot.targetElo} ELO · ${adaptiveBot.streakStatus}`
     : `~${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo} ELO · Manual`;
 
+  const whiteIsCreator = onlineGame
+    ? Boolean(
+        onlineGame.whiteUid === profile?.uid
+          ? profile?.creatorTick
+          : (onlineGame as { whiteCreatorTick?: boolean }).whiteCreatorTick,
+      )
+    : Boolean(mode === 'ai' && humanColor === 'w' ? profile?.creatorTick : false);
+
+  const blackIsCreator = onlineGame
+    ? Boolean(
+        onlineGame.blackUid === profile?.uid
+          ? profile?.creatorTick
+          : (onlineGame as { blackCreatorTick?: boolean }).blackCreatorTick,
+      )
+    : Boolean(mode === 'ai' && humanColor === 'b' ? profile?.creatorTick : false);
+
   const whiteBanner = onlineGame
-    ? { name: onlineGame.whiteName, sub: `${onlineGame.whiteRating} ELO`, time: whiteTimeMs, isTurn: activeTurn === 'w' }
+    ? { name: onlineGame.whiteName, sub: `${onlineGame.whiteRating} ELO`, time: whiteTimeMs, isTurn: activeTurn === 'w', isCreator: whiteIsCreator }
     : {
         name:
           mode === 'ai'
@@ -2238,10 +2277,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           .join(' · '),
         time: whiteTimeMs,
         isTurn: activeTurn === 'w',
+        isCreator: whiteIsCreator,
       };
 
   const blackBanner = onlineGame
-    ? { name: onlineGame.blackName, sub: `${onlineGame.blackRating} ELO`, time: blackTimeMs, isTurn: activeTurn === 'b' }
+    ? { name: onlineGame.blackName, sub: `${onlineGame.blackRating} ELO`, time: blackTimeMs, isTurn: activeTurn === 'b', isCreator: blackIsCreator }
     : {
         name:
           mode === 'ai'
@@ -2265,6 +2305,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           .join(' · '),
         time: blackTimeMs,
         isTurn: activeTurn === 'b',
+        isCreator: blackIsCreator,
       };
 
   const topPlayer = orientation === 'white' ? blackBanner : whiteBanner;
@@ -3051,8 +3092,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           {/* Top Player Bar */}
           <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2">
+              <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5">
                 <span className="truncate">{topPlayer.name}</span>
+                {topPlayer.isCreator && <CreatorBadge size={14} className="shrink-0" />}
                 {thinking && mode === 'ai' && topPlayer.isTurn && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E8B400] shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#E8B400] animate-pulse" />
@@ -3145,8 +3187,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           {/* Bottom Player Bar */}
           <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7]">
-                {bottomPlayer.name}
+              <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5">
+                <span className="truncate">{bottomPlayer.name}</span>
+                {bottomPlayer.isCreator && <CreatorBadge size={14} className="shrink-0" />}
               </div>
               <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">{bottomPlayer.sub}</div>
             </div>
@@ -3331,6 +3374,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     compact
                     whiteName={postMatchPlayers.whiteName}
                     blackName={postMatchPlayers.blackName}
+                    whiteCreatorVerified={postMatchPlayers.whiteCreatorVerified}
+                    blackCreatorVerified={postMatchPlayers.blackCreatorVerified}
                     result={gameResult.result}
                     resultReason={gameResult.reason}
                     timeControl={onlineGame ? onlineGame.timeControl : timeControl}

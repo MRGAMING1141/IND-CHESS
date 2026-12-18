@@ -4,6 +4,7 @@ import { formatAbbreviatedNumber } from '../chess/progression';
 import { chessSound } from '../chess/sound';
 import { AvatarDisplay } from './AvatarDisplay';
 import { BrandLogo } from './BrandLogo';
+import { CreatorBadge } from './CreatorBadge';
 import type { PageId } from '../chess/types';
 
 interface TopBarProps {
@@ -264,6 +265,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           )}
 
           <div className="flex items-center gap-0.5 sm:gap-1.5 font-mono-num text-[10px] sm:text-xs font-semibold whitespace-nowrap leading-none">
+            {profile?.creatorTick && <CreatorBadge size={13} className="mr-0.5 shrink-0" />}
             <span className="text-[#141518] dark:text-[#F4F5F7]">Lv.{levelInfo.level}</span>
             <span className="text-[#8E93A0]" aria-hidden="true">
               ·

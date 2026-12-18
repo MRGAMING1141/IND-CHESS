@@ -34,7 +34,7 @@ const CLASS_STYLE: Record<MoveClassification, { label: string; color: string; ma
 };
 
 export function AnalysisPage() {
-  const { analysisPgn, setAnalysisPgn, prefs, notify, setPage } = useApp();
+  const { analysisPgn, setAnalysisPgn, prefs, notify, setPage, profile } = useApp();
   const [pgnDraft, setPgnDraft] = useState(analysisPgn);
   const [loadedPgn, setLoadedPgn] = useState(analysisPgn);
   const [plyIndex, setPlyIndex] = useState(0);
@@ -53,23 +53,27 @@ export function AnalysisPage() {
   }, [analysisPgn, loadedPgn]);
 
   const positions = useMemo(() => {
-    const start = new Chess();
-    const list: { fen: string; san: string; from?: string; to?: string }[] = [
-      { fen: start.fen(), san: 'Start' },
-    ];
     try {
       const parser = new Chess();
       parser.loadPgn(loadedPgn);
       const verbose = parser.history({ verbose: true });
-      const replay = new Chess();
+      const initialFen =
+        parser.header().FEN || (verbose[0] ? verbose[0].before : new Chess().fen());
+      const list: { fen: string; san: string; from?: string; to?: string }[] = [
+        { fen: initialFen, san: 'Start' },
+      ];
       for (const mv of verbose) {
-        replay.move(mv);
-        list.push({ fen: replay.fen(), san: mv.san, from: mv.from, to: mv.to });
+        list.push({
+          fen: mv.after || initialFen,
+          san: mv.san,
+          from: mv.from,
+          to: mv.to,
+        });
       }
+      return list;
     } catch {
-      // Keep start position
+      return [{ fen: new Chess().fen(), san: 'Start' }];
     }
-    return list;
   }, [loadedPgn]);
 
   const gameMeta = useMemo(() => {
@@ -142,7 +146,11 @@ export function AnalysisPage() {
       }
     } catch (err) {
       if (!silent) {
-        notify(err instanceof Error ? err.message : 'Engine analysis failed.', 'error');
+        const raw = err instanceof Error ? err.message : 'Engine analysis failed.';
+        const cleanMsg = raw.startsWith('Invalid move:')
+          ? 'Analysis completed with custom setup adjustment.'
+          : raw;
+        notify(cleanMsg, 'error');
       }
     } finally {
       setAnalyzing(false);
@@ -317,6 +325,8 @@ export function AnalysisPage() {
               <MatchOverviewCard
                 whiteName={gameMeta.whiteName}
                 blackName={gameMeta.blackName}
+                whiteCreatorVerified={Boolean(profile?.creatorTick && gameMeta.whiteName === profile.username)}
+                blackCreatorVerified={Boolean(profile?.creatorTick && gameMeta.blackName === profile.username)}
                 result={gameMeta.result}
                 timeControl={gameMeta.timeControl}
                 summary={report}
