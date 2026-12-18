@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import { CheckCircle2, ChevronRight, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
 import { loadCachedLessons } from '../lib/localStore';
+import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import type { ChessLesson } from '../chess/types';
 
@@ -29,8 +30,30 @@ export function LearnPage() {
     key: string;
   } | null>(null);
   const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
+  const reelClearTimerRef = useRef<number | null>(null);
+
+  function clearReelFeedbackTimers() {
+    if (reelClearTimerRef.current) {
+      window.clearTimeout(reelClearTimerRef.current);
+      reelClearTimerRef.current = null;
+    }
+  }
+
+  function scheduleReelFeedbackClear() {
+    clearReelFeedbackTimers();
+    const timing = getReelSpeedTiming(prefs.reelSpeed);
+    reelClearTimerRef.current = window.setTimeout(() => {
+      setReelMoveBadge(null);
+      setReelTextPop(null);
+    }, Math.max(timing.badgeMs, timing.textPopMs) + 250);
+  }
+
+  useEffect(() => {
+    return () => clearReelFeedbackTimers();
+  }, []);
 
   function openLesson(lesson: ChessLesson) {
+    clearReelFeedbackTimers();
     setSelectedLesson(lesson);
     setChess(new Chess(lesson.fen));
     setLastMove(null);
@@ -43,6 +66,8 @@ export function LearnPage() {
     const uci = from + to + (promotion ?? '');
     if (!selectedLesson.acceptedMoves.includes(uci)) {
       setReelMoveBadge({ square: to, badge: '??', key: `lesson-wrong-${Date.now()}` });
+      setReelTextPop({ text: '*try again ??*', key: Date.now() });
+      scheduleReelFeedbackClear();
       chessSound.playCapture();
       setFeedback({
         tone: 'retry',
@@ -61,6 +86,7 @@ export function LearnPage() {
       text: next.isCheckmate() ? '*CHECKMATE #*' : mv.piece === 'n' ? '*knight sac*' : '*clean !!*',
       key: Date.now(),
     });
+    scheduleReelFeedbackClear();
     chessSound.playGameOver(true);
     completeLesson(selectedLesson.id);
     setFeedback({ tone: 'success', text: selectedLesson.successMessage });
@@ -114,6 +140,8 @@ export function LearnPage() {
               reelSpeed={prefs.reelSpeed}
               reelMoveBadge={reelMoveBadge}
               reelTextPop={reelTextPop}
+              expectedMoveUci={feedback.tone !== 'success' ? selectedLesson.acceptedMoves[0] : null}
+              showHintArrows={prefs.showHintArrows}
               showCoordinates={prefs.showCoordinates}
               interactive={feedback.tone !== 'success'}
               allowedColor={chess.turn()}

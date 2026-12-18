@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Skull } from 'lucide-react';
 import { computeHintArrowGeometry } from '../chess/boardAnimation';
@@ -39,6 +39,41 @@ export function ReelBoardFrame({
   checkmateActive: boolean;
   children: ReactNode;
 }) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const lastShakeRef = useRef<number>(checkShakeKey);
+
+  useEffect(() => {
+    if (!enabled) {
+      lastShakeRef.current = checkShakeKey;
+      return;
+    }
+    if (checkShakeKey > 0 && checkShakeKey !== lastShakeRef.current) {
+      lastShakeRef.current = checkShakeKey;
+      const el = frameRef.current;
+      if (el && typeof el.animate === 'function') {
+        try {
+          el.animate(
+            [
+              { transform: 'translate3d(0, 0, 0)' },
+              { transform: 'translate3d(-4px, 2px, 0)', offset: 0.2 },
+              { transform: 'translate3d(4px, -2px, 0)', offset: 0.45 },
+              { transform: 'translate3d(-3px, 0, 0)', offset: 0.7 },
+              { transform: 'translate3d(3px, 1px, 0)', offset: 0.85 },
+              { transform: 'translate3d(0, 0, 0)' },
+            ],
+            {
+              duration: 200,
+              easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)',
+              fill: 'none',
+            },
+          );
+        } catch {
+          // Ignore in restricted environments
+        }
+      }
+    }
+  }, [enabled, checkShakeKey]);
+
   if (!enabled) {
     return <>{children}</>;
   }
@@ -46,11 +81,11 @@ export function ReelBoardFrame({
   return (
     <div className="reel-perspective-wrap relative w-full h-full">
       <div
-        key={`reel-shake-${checkShakeKey}`}
+        ref={frameRef}
         data-reel-active="true"
         className={`relative w-full h-full ${introActive ? 'reel-board-intro' : ''} ${
-          checkShakeKey > 0 ? 'reel-board-shake' : ''
-        } ${checkmateActive ? 'reel-checkmate-zoom' : ''}`}
+          checkmateActive ? 'reel-checkmate-zoom' : ''
+        }`}
       >
         {children}
       </div>

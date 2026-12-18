@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useApp } from './context/AppContext';
 import { OnboardingModal } from './components/OnboardingModal';
+import { parseQrDeepLink } from './chess/qrLinks';
 import type { PlayLaunchConfig } from './pages/PlayPage';
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
@@ -107,18 +108,63 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [busyNotifId, setBusyNotifId] = useState<string | null>(null);
 
-  // Deep link support for ?join=ROOMCODE, ?addFriend=USERNAME, or ?autostart=1
+  // Deep link support for ?join=ROOMCODE, /join/ROOMCODE, #join=ROOMCODE, ?addFriend=USERNAME, or ?autostart=1
   useEffect(() => {
+    const parsed = parseQrDeepLink(
+      window.location.search,
+      window.location.pathname,
+      window.location.hash,
+    );
     const params = new URLSearchParams(window.location.search);
-    const joinCode = params.get('join');
-    const addFriend = params.get('addFriend');
     const autostart = params.get('autostart');
-    if (joinCode && /^[A-Za-z0-9]{4,12}$/.test(joinCode.trim())) {
-      setLaunchConfig({ mode: 'friend', joinCode: joinCode.trim().toUpperCase() });
+    let savedPendingCode: string | null = null;
+    try {
+      savedPendingCode = window.sessionStorage.getItem('ind_pending_join_code');
+    } catch {
+      savedPendingCode = null;
+    }
+
+    if (parsed.kind === 'join_room') {
+      // If a real user opened an invite link on an unverified preview/branch domain outside iframe,
+      // bounce immediately to the verified domain where Google Sign-In and transactions succeed.
+      if (typeof window !== 'undefined' && window.self === window.top) {
+        const host = window.location.hostname.toLowerCase();
+        if (host !== 'indchess.vercel.app' && host !== 'localhost' && host !== '127.0.0.1') {
+          window.location.replace(`https://indchess.vercel.app/?join=${encodeURIComponent(parsed.roomCode)}`);
+          return;
+        }
+      }
+      try {
+        window.sessionStorage.setItem('ind_pending_join_code', parsed.roomCode);
+      } catch {
+        // Ignore storage errors
+      }
+      // Clean URL back to verified domain root before Firebase Google Auth runs
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch {
+        // Ignore history restrictions
+      }
+      setLaunchConfig({ mode: 'friend', joinCode: parsed.roomCode });
       setPage('Play');
-    } else if (addFriend && /^[A-Za-z0-9_]{3,20}$/.test(addFriend.trim())) {
-      setPendingFriendUsername(addFriend.trim());
+    } else if (parsed.kind === 'add_friend') {
+      if (typeof window !== 'undefined' && window.self === window.top) {
+        const host = window.location.hostname.toLowerCase();
+        if (host !== 'indchess.vercel.app' && host !== 'localhost' && host !== '127.0.0.1') {
+          window.location.replace(`https://indchess.vercel.app/?addFriend=${encodeURIComponent(parsed.username)}`);
+          return;
+        }
+      }
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch {
+        // Ignore history restrictions
+      }
+      setPendingFriendUsername(parsed.username);
       setPage('Friends');
+    } else if (savedPendingCode && /^[A-Z0-9]{4,12}$/.test(savedPendingCode)) {
+      setLaunchConfig({ mode: 'friend', joinCode: savedPendingCode });
+      setPage('Play');
     } else if (autostart === '1') {
       setLaunchConfig({ mode: 'ai', timeControl: '10+0', autoStart: true });
       setPage('Play');

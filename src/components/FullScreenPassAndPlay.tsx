@@ -13,23 +13,37 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  Share2,
   Sparkles,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { ChessBoard } from './ChessBoard';
+import { ChessBoard, type BoardPostMatchSummary } from './ChessBoard';
 import { Clock } from './Clock';
 import {
   buildNotationMovePairs,
   computeCapturedPieces,
   canUndoOfflineMove,
 } from '../chess/fullScreenLogic';
-import type { BoardThemeId, GameMode, PieceColor } from '../chess/types';
+import {
+  customStateToFen,
+  getAttackedKingSquares,
+  type CustomGameState,
+} from '../chess/customRules';
+import { isReelModeActiveForContext } from '../chess/reelLogic';
+import {
+  BOARD_THEMES,
+  type BoardThemeId,
+  type GameMode,
+  type PieceColor,
+  type ReelModePreference,
+} from '../chess/types';
 import type { LocalPreferences } from '../lib/localStore';
 
 export interface FullScreenPassAndPlayProps {
   chess: Chess;
+  customState?: CustomGameState | null;
   orientation: 'white' | 'black';
   whiteTimeMs: number;
   blackTimeMs: number;
@@ -37,6 +51,7 @@ export interface FullScreenPassAndPlayProps {
   timeControl: string;
   autoFlip: boolean;
   prefs: LocalPreferences;
+  ownedShopItems?: string[];
   isClockPaused: boolean;
   isGameOver: boolean;
   gameResult: { result: string; reason: string; label: string } | null;
@@ -51,8 +66,11 @@ export interface FullScreenPassAndPlayProps {
   onToggleAiVsAiRunning?: () => void;
   onHint?: () => void;
   hintMove?: { from: string; to: string } | null;
+  reelMoveBadge?: { square: string; badge: '!!' | '??'; key: string } | null;
+  reelTextPop?: { text: string; key: string | number } | null;
   evalCp?: number;
   mateIn?: number | null;
+  postMatchSummary?: BoardPostMatchSummary | null;
   onMove: (from: Square, to: Square, promotion?: PieceSymbol) => void;
   onUndo: () => void;
   onRedo?: () => void;
@@ -65,6 +83,8 @@ export interface FullScreenPassAndPlayProps {
   onResign: () => void;
   onDrawAgreement: () => void;
   onExitFullScreen: () => void;
+  onLeaveMatch?: () => void;
+  onShareOverview?: () => void;
   onUpdatePreferences: (patch: Partial<LocalPreferences>) => void;
   onAnalyzeGame?: (pgn: string) => void;
 }
@@ -82,17 +102,11 @@ const UNICODE_PIECES: Record<string, string> = {
   Q: '♕',
 };
 
-const THEMES: { id: BoardThemeId; label: string }[] = [
-  { id: 'forest', label: 'Forest Green' },
-  { id: 'walnut', label: 'Warm Walnut' },
-  { id: 'slate', label: 'Tournament Slate' },
-  { id: 'reel_pink', label: 'Reel Pink' },
-  { id: 'obsidian_gold', label: 'Obsidian Gold' },
-  { id: 'midnight_indigo', label: 'Midnight Indigo' },
-];
+const STARTER_BOARDS = new Set<BoardThemeId>(['forest', 'walnut', 'reel_pink']);
 
 export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   chess,
+  customState = null,
   orientation,
   whiteTimeMs,
   blackTimeMs,
@@ -100,6 +114,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   timeControl,
   autoFlip,
   prefs,
+  ownedShopItems,
   isClockPaused,
   isGameOver,
   gameResult,
@@ -113,6 +128,8 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   onToggleAiVsAiRunning,
   onHint,
   hintMove,
+  reelMoveBadge = null,
+  reelTextPop = null,
   evalCp,
   mateIn,
   onMove,
@@ -129,22 +146,49 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   onExitFullScreen,
   onUpdatePreferences,
   onAnalyzeGame,
+  postMatchSummary = null,
+  onLeaveMatch,
+  onShareOverview,
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [faceToFaceClocks, setFaceToFaceClocks] = useState(false);
   const [copiedPgn, setCopiedPgn] = useState(false);
   const notationScrollRef = useRef<HTMLDivElement | null>(null);
 
-  const turn = chess.turn();
-  const fen = chess.fen();
-  const verboseHistory = useMemo(() => chess.history({ verbose: true }), [fen]);
-  const history = useMemo(() => verboseHistory.map((m) => m.san), [verboseHistory]);
+  const turn = customState ? customState.turn : chess.turn();
+  const fen = useMemo(
+    () => (customState ? customStateToFen(customState) : chess.fen()),
+    [customState, chess],
+  );
+  const verboseHistory = useMemo(() => (customState ? [] : chess.history({ verbose: true })), [customState, fen, chess]);
+  const history = useMemo(
+    () => (customState ? customState.history.map((m) => m.san) : verboseHistory.map((m) => m.san)),
+    [customState, verboseHistory],
+  );
   const lastMove = useMemo(() => {
+    if (customState) {
+      const last = customState.history[customState.history.length - 1];
+      return last ? { from: last.from, to: last.to } : null;
+    }
     const last = verboseHistory[verboseHistory.length - 1];
     return last ? { from: last.from, to: last.to } : null;
-  }, [verboseHistory]);
+  }, [customState, verboseHistory]);
   const movePairs = useMemo(() => buildNotationMovePairs(history), [history]);
   const captures = useMemo(() => computeCapturedPieces(fen), [fen]);
+  const boardIsCheck = useMemo(() => {
+    if (isGameOver) return false;
+    if (customState) return getAttackedKingSquares(customState, customState.turn).length > 0;
+    return chess.inCheck();
+  }, [isGameOver, customState, chess]);
+  const reelContext = mode === 'ai' ? 'computer' : 'local';
+  const reelActive = isReelModeActiveForContext(prefs.reelMode, reelContext);
+  const availableBoardThemes = useMemo(() => {
+    const ownedSet = ownedShopItems ? new Set(ownedShopItems) : null;
+    return (Object.keys(BOARD_THEMES) as BoardThemeId[]).filter((id) => {
+      if (id === prefs.boardTheme || STARTER_BOARDS.has(id)) return true;
+      return ownedSet ? ownedSet.has(`board:${id}`) : true;
+    });
+  }, [ownedShopItems, prefs.boardTheme]);
 
   // Auto-scroll notation list to latest move
   useEffect(() => {
@@ -215,7 +259,11 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   ]);
 
   const handleCopyPgn = async () => {
-    const pgn = chess.pgn();
+    const pgn = customState
+      ? customState.history
+          .map((m, idx) => (idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ${m.san}` : m.san))
+          .join(' ')
+      : chess.pgn();
     if (!pgn) return;
     try {
       if (!navigator.clipboard?.writeText) {
@@ -228,6 +276,13 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
       // Clipboard can be blocked by browser permissions or an insecure context.
       setCopiedPgn(false);
     }
+  };
+
+  const cycleReelMode = () => {
+    const current = prefs.reelMode ?? 'auto';
+    const next: ReelModePreference =
+      current === 'auto' ? 'on' : current === 'on' ? 'off' : 'auto';
+    onUpdatePreferences({ reelMode: next });
   };
 
   const clocksActive =
@@ -246,12 +301,15 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
   }, [mode, humanColor]);
 
   const headerTitle = useMemo(() => {
+    if (customState) {
+      return mode === 'ai' ? `Custom vs ${botName || 'Bot'}` : 'Custom 1v1';
+    }
     if (mode === 'ai') return `Computer (${botName || 'Adaptive Bot'})`;
     if (mode === 'ai_vs_ai') {
       return `${aiWhiteName || 'White AI'} vs ${aiBlackName || 'Black AI'}`;
     }
     return 'Pass & Play 1v1';
-  }, [mode, botName, aiWhiteName, aiBlackName]);
+  }, [customState, mode, botName, aiWhiteName, aiBlackName]);
 
   return (
     <div
@@ -359,6 +417,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
           <div className="board-wrap rounded-lg ring-1 ring-white/10">
             <ChessBoard
               fen={fen}
+              customState={customState}
               orientation={orientation}
               boardTheme={prefs.boardTheme}
               pieceStyle={prefs.pieceStyle}
@@ -373,10 +432,16 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               }
               allowedColor={allowedColorProp}
               lastMove={lastMove}
-              reelContext={mode === 'local' ? 'local' : 'analysis'}
+              isCheck={boardIsCheck}
+              reelContext={reelContext}
               reelMode={prefs.reelMode}
               reelSpeed={prefs.reelSpeed}
+              reelMoveBadge={reelMoveBadge}
+              reelTextPop={reelTextPop}
               hintMove={hintMove}
+              postMatchSummary={postMatchSummary}
+              onShareOverview={onShareOverview}
+              onLeaveMatch={onLeaveMatch ?? onExitFullScreen}
               onMove={onMove}
             />
           </div>
@@ -485,8 +550,30 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
 
               {/* Single MOVE CONTROLS row (ONLY Back Move & Forward — zero duplicate!) */}
               <div className="space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#737373]">
-                  Move Controls
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#737373]">
+                    Move Controls
+                  </span>
+                  <div className="inline-flex items-center gap-1">
+                    <span className="text-[10px] font-bold uppercase text-[#9CA3AF]">Reel</span>
+                    <div className="inline-flex rounded-md border border-[#2C2C2C] bg-[#141414] p-0.5">
+                      {(['auto', 'on', 'off'] as ReelModePreference[]).map((rm) => (
+                        <button
+                          key={rm}
+                          type="button"
+                          data-testid={`fs-mobile-reel-mode-${rm}`}
+                          onClick={() => onUpdatePreferences({ reelMode: rm })}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase transition-colors ${
+                            (prefs.reelMode ?? 'auto') === rm
+                              ? 'bg-[#E8B400] text-[#0F0F0F]'
+                              : 'text-[#9CA3AF]'
+                          }`}
+                        >
+                          {rm}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -514,8 +601,8 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
           ) : (
             /* Compact Collapsed Footer Bar when Hide Sheet is active */
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="px-2.5 py-1 rounded-lg bg-[#161616] border border-[#242424] flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="px-2 py-1 rounded-lg bg-[#161616] border border-[#242424] flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-white" />
                   <Clock
                     baseTimeMs={whiteTimeMs}
@@ -525,7 +612,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     className="font-mono-num text-xs font-bold"
                   />
                 </div>
-                <div className="px-2.5 py-1 rounded-lg bg-[#161616] border border-[#242424] flex items-center gap-1.5">
+                <div className="px-2 py-1 rounded-lg bg-[#161616] border border-[#242424] flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#181818] border border-white/40" />
                   <Clock
                     baseTimeMs={blackTimeMs}
@@ -536,18 +623,31 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   />
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {mode === 'ai' && onHint && (
                   <button
                     type="button"
                     onClick={onHint}
                     disabled={isGameOver || turn !== humanColor || aiThinking}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-xs font-semibold text-[#E8B400] disabled:opacity-35"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-[#E8B400] disabled:opacity-35"
                   >
-                    <Lightbulb size={13} />
+                    <Lightbulb size={12} />
                     <span>Hint</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  data-testid="fs-mobile-reel-cycle"
+                  onClick={cycleReelMode}
+                  title="Cycle Reel FX (Auto / On / Off)"
+                  className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold uppercase ${
+                    reelActive
+                      ? 'bg-[#E8B400]/20 border-[#E8B400] text-[#E8B400]'
+                      : 'bg-[#1C1C1C] border-[#2C2C2C] text-[#9CA3AF]'
+                  }`}
+                >
+                  Reel:{prefs.reelMode ?? 'auto'}
+                </button>
                 <button
                   type="button"
                   onClick={onFlipBoard}
@@ -559,9 +659,9 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsSidebarOpen(true)}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-xs font-semibold text-white"
+                  className="px-2 py-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-white"
                 >
-                  Sheet & Moves
+                  Sheet
                 </button>
               </div>
             </div>
@@ -772,6 +872,45 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               </div>
             </div>
 
+            {/* In-Game Reel FX Selector */}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#222222]">
+              <span className="text-[11px] font-bold text-[#9CA3AF]">Reel FX</span>
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-lg border border-[#2E2E2E] bg-[#111111] p-0.5">
+                  {(['auto', 'on', 'off'] as ReelModePreference[]).map((rm) => (
+                    <button
+                      key={rm}
+                      type="button"
+                      data-testid={`fs-reel-mode-${rm}`}
+                      onClick={() => onUpdatePreferences({ reelMode: rm })}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase transition-colors ${
+                        (prefs.reelMode ?? 'auto') === rm
+                          ? 'bg-[#E8B400] text-[#0F0F0F]'
+                          : 'text-[#9CA3AF] hover:text-white'
+                      }`}
+                    >
+                      {rm}
+                    </button>
+                  ))}
+                </div>
+                {reelActive && (
+                  <button
+                    type="button"
+                    data-testid="fs-reel-speed-toggle"
+                    onClick={() =>
+                      onUpdatePreferences({
+                        reelSpeed: prefs.reelSpeed === 'cinematic' ? 'fast' : 'cinematic',
+                      })
+                    }
+                    className="px-2 py-1 rounded-md border border-[#333333] bg-[#222222] text-[10px] font-bold text-[#E8B400]"
+                    title="Toggle Reel animation speed"
+                  >
+                    {prefs.reelSpeed === 'cinematic' ? 'Cine' : 'Fast'}
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#222222]">
               <div className="flex items-center gap-1.5">
                 <button
@@ -794,9 +933,9 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   }
                   className="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#333333] text-xs font-semibold text-white focus:outline-none focus:ring-1 focus:ring-[#E8B400]"
                 >
-                  {THEMES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
+                  {availableBoardThemes.map((id) => (
+                    <option key={id} value={id}>
+                      {BOARD_THEMES[id]?.name ?? id}
                     </option>
                   ))}
                 </select>
@@ -863,11 +1002,42 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               </p>
             </div>
 
-            <div className="pt-2 flex flex-col sm:flex-row gap-2">
+            {postMatchSummary && (
+              <div className="rounded-xl bg-[#0F0F0F] border border-[#262626] p-3 text-left space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono-num">
+                  <span className="text-[#E8B400] font-bold">
+                    W {postMatchSummary.whiteAccuracy}% Acc
+                  </span>
+                  <span className="text-[#779952] font-bold">
+                    B {postMatchSummary.blackAccuracy}% Acc
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-mono-num">
+                  <div className="px-1.5 py-1 rounded bg-[#161616]">
+                    <div className="text-emerald-400 font-bold">{postMatchSummary.bestCount}</div>
+                    <div className="text-[#9CA3AF]">Best</div>
+                  </div>
+                  <div className="px-1.5 py-1 rounded bg-[#161616]">
+                    <div className="text-[#779952] font-bold">{postMatchSummary.excellentCount}</div>
+                    <div className="text-[#9CA3AF]">Excellent</div>
+                  </div>
+                  <div className="px-1.5 py-1 rounded bg-[#161616]">
+                    <div className="text-[#E8B400] font-bold">{postMatchSummary.trickyCount}</div>
+                    <div className="text-[#9CA3AF]">Tricky</div>
+                  </div>
+                  <div className="px-1.5 py-1 rounded bg-[#161616]">
+                    <div className="text-rose-400 font-bold">{postMatchSummary.blunderCount}</div>
+                    <div className="text-[#9CA3AF]">Blunder</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={onRestartGame}
-                className="flex-1 py-3 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                className="flex-1 min-w-[110px] min-h-[44px] py-2.5 px-3 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
               >
                 Play Again
               </button>
@@ -875,17 +1045,27 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 <button
                   type="button"
                   onClick={() => onAnalyzeGame(chess.pgn())}
-                  className="flex-1 py-3 rounded-xl bg-[#242424] hover:bg-[#2F2F2F] text-white text-xs font-semibold"
+                  className="flex-1 min-w-[100px] min-h-[44px] py-2.5 px-3 rounded-xl bg-[#242424] hover:bg-[#2F2F2F] text-white text-xs font-semibold"
                 >
-                  Analyze Game
+                  Analyze
+                </button>
+              )}
+              {onShareOverview && (
+                <button
+                  type="button"
+                  onClick={onShareOverview}
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[#242424] hover:bg-[#2F2F2F] text-[#E8B400] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Share2 size={13} />
+                  <span>Share</span>
                 </button>
               )}
               <button
                 type="button"
-                onClick={onExitFullScreen}
-                className="py-3 px-4 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-[#A1A1AA] hover:text-white text-xs font-semibold border border-[#2E2E2E]"
+                onClick={onLeaveMatch ?? onExitFullScreen}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-[#A1A1AA] hover:text-white text-xs font-semibold border border-[#2E2E2E]"
               >
-                Exit
+                Leave
               </button>
             </div>
           </div>

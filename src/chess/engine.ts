@@ -492,85 +492,293 @@ export function findBestMove(
   };
 }
 
-export function classifyMoveLoss(cpLoss: number, isBest: boolean): MoveClassification {
-  if (isBest || cpLoss <= 25) return 'best';
-  if (cpLoss <= 70) return 'good';
+export interface MoveClassifyContext {
+  isCheck?: boolean;
+  isCheckmate?: boolean;
+  isCapture?: boolean;
+  isPromotion?: boolean;
+  isSacrifice?: boolean;
+  ply?: number;
+}
+
+export function classifyMoveLoss(
+  cpLoss: number,
+  isBest: boolean,
+  context?: MoveClassifyContext,
+): MoveClassification {
+  if (isBest || cpLoss <= 12) {
+    if (context?.isSacrifice) return 'brilliant';
+    return 'best';
+  }
+  const isTactical = Boolean(context?.isCheck || context?.isCapture || context?.isPromotion);
+  if (cpLoss <= 25) {
+    return isTactical ? 'tricky' : 'best';
+  }
+  if (cpLoss <= 42) {
+    return isTactical ? 'tricky' : 'excellent';
+  }
+  if (cpLoss <= 70) {
+    if (isTactical && cpLoss <= 55) return 'tricky';
+    return 'good';
+  }
   if (cpLoss <= 140) return 'inaccuracy';
   if (cpLoss <= 260) return 'mistake';
   return 'blunder';
+}
+
+function fastEvaluateSinglePosition(
+  game: Chess,
+  maxDepth: number,
+  timeLimitMs: number,
+  tt: Map<string, { depth: number; score: number; bestUci: string }>,
+): { bestMoveUci: string; bestMoveSan: string; evalCpWhite: number } | null {
+  const legalMoves = game.moves({ verbose: true });
+  if (legalMoves.length === 0) {
+    return {
+      bestMoveUci: '',
+      bestMoveSan: '',
+      evalCpWhite: evaluatePositionWhiteCp(game),
+    };
+  }
+
+  const sideSign = game.turn() === 'w' ? 1 : -1;
+  const ctx: SearchContext = {
+    nodes: 0,
+    deadlineMs: Date.now() + Math.max(6, timeLimitMs),
+    aborted: false,
+    skipQuiescence: maxDepth <= 1,
+    tt,
+  };
+
+  const key = game.fen().split(' ').slice(0, 4).join(' ');
+  const ttHit = tt.get(key);
+
+  let bestMove = legalMoves[0];
+  let bestScoreSide = -Infinity;
+
+  for (let d = 1; d <= maxDepth; d++) {
+    const ordered = orderMoves(
+      [...legalMoves],
+      bestMove ? bestMove.from + bestMove.to + (bestMove.promotion ?? '') : ttHit?.bestUci,
+    );
+    let iterBestMove = ordered[0];
+    let iterBestScore = -Infinity;
+
+    for (const move of ordered) {
+      game.move(move);
+      const score = -negamax(game, d - 1, -Infinity, Infinity, 1, ctx);
+      game.undo();
+
+      if (ctx.aborted && d > 1) break;
+      if (score > iterBestScore) {
+        iterBestScore = score;
+        iterBestMove = move;
+      }
+      if (score >= MATE_SCORE - 2) break;
+    }
+
+    if (ctx.aborted && d > 1) break;
+    bestMove = iterBestMove;
+    bestScoreSide = iterBestScore;
+    if (Math.abs(bestScoreSide) >= MATE_SCORE - 20) break;
+    if (Date.now() >= ctx.deadlineMs) break;
+  }
+
+  return {
+    bestMoveUci: bestMove.from + bestMove.to + (bestMove.promotion ?? ''),
+    bestMoveSan: bestMove.san,
+    evalCpWhite: Math.round(sideSign * bestScoreSide),
+  };
 }
 
 export function analyzeGamePgn(pgn: string, depth: number = 2): {
   moves: AnalyzedMove[];
   whiteAccuracy: number;
   blackAccuracy: number;
+  countsWhite: import('./types').MoveQualityCounts;
+  countsBlack: import('./types').MoveQualityCounts;
+  countsTotal: import('./types').MoveQualityCounts;
+  bestMoment: AnalyzedMove | null;
+  biggestBlunder: AnalyzedMove | null;
+  analysisMs: number;
 } {
+  const startedMs = Date.now();
   const source = new Chess();
   source.loadPgn(pgn);
   const verbose = source.history({ verbose: true });
 
+  const emptyCounts = (): import('./types').MoveQualityCounts => ({
+    brilliant: 0,
+    best: 0,
+    excellent: 0,
+    tricky: 0,
+    good: 0,
+    inaccuracy: 0,
+    mistake: 0,
+    blunder: 0,
+  });
+
+  const countsWhite = emptyCounts();
+  const countsBlack = emptyCounts();
+  const countsTotal = emptyCounts();
+
+  if (verbose.length === 0) {
+    return {
+      moves: [],
+      whiteAccuracy: 100,
+      blackAccuracy: 100,
+      countsWhite,
+      countsBlack,
+      countsTotal,
+      bestMoment: null,
+      biggestBlunder: null,
+      analysisMs: 0,
+    };
+  }
+
+  // Adaptive budget: keep total analysis crisp (< ~700ms) while scaling depth cleanly
+  const totalBudgetMs = 680;
+  const perPlyMs = Math.max(8, Math.min(26, Math.floor(totalBudgetMs / (verbose.length + 1))));
+  const effectiveDepth = verbose.length > 56 ? 1 : Math.min(2, Math.max(1, depth));
+  const sharedTt = new Map<string, { depth: number; score: number; bestUci: string }>();
+
   const replay = new Chess();
+  const positionSnapshots: Array<{
+    fen: string;
+    bestMoveUci: string;
+    bestMoveSan: string;
+    evalCpWhite: number;
+  }> = [];
+
+  // Single-pass evaluation: evaluate P[0..N] once each instead of 2x per ply!
+  for (let i = 0; i <= verbose.length; i++) {
+    const fen = replay.fen();
+    const isBookPly = i < 6 && Boolean(OPENING_BOOK[fen.split(' ').slice(0, 4).join(' ')]);
+    const isLastOrTerminal = i === verbose.length || replay.isGameOver();
+
+    if (isBookPly && i < verbose.length) {
+      const bookMoves = OPENING_BOOK[fen.split(' ').slice(0, 4).join(' ')];
+      const nextMv = verbose[i];
+      const playedUci = nextMv.from + nextMv.to + (nextMv.promotion ?? '');
+      const matchingBookUci = bookMoves.includes(playedUci) ? playedUci : bookMoves[0];
+      const matchingBookMove = replay
+        .moves({ verbose: true })
+        .find((m) => m.from + m.to + (m.promotion ?? '') === matchingBookUci);
+      positionSnapshots.push({
+        fen,
+        bestMoveUci: matchingBookUci,
+        bestMoveSan: matchingBookMove?.san ?? nextMv.san,
+        evalCpWhite: evaluatePositionWhiteCp(replay),
+      });
+    } else if (isLastOrTerminal) {
+      positionSnapshots.push({
+        fen,
+        bestMoveUci: '',
+        bestMoveSan: '',
+        evalCpWhite: evaluatePositionWhiteCp(replay),
+      });
+    } else {
+      const posDepth = effectiveDepth > 1 && i < 8 ? 1 : effectiveDepth;
+      const evalRes = fastEvaluateSinglePosition(replay, posDepth, perPlyMs, sharedTt);
+      positionSnapshots.push({
+        fen,
+        bestMoveUci: evalRes?.bestMoveUci ?? '',
+        bestMoveSan: evalRes?.bestMoveSan ?? '',
+        evalCpWhite: evalRes?.evalCpWhite ?? evaluatePositionWhiteCp(replay),
+      });
+    }
+
+    if (i < verbose.length) {
+      replay.move(verbose[i]);
+    }
+  }
+
   const analyzed: AnalyzedMove[] = [];
   let whiteLossTotal = 0;
   let whiteCount = 0;
   let blackLossTotal = 0;
   let blackCount = 0;
+  let bestMoment: AnalyzedMove | null = null;
+  let biggestBlunder: AnalyzedMove | null = null;
 
   for (let i = 0; i < verbose.length; i++) {
     const mv = verbose[i];
-    const fenBefore = replay.fen();
-    const bestRes = findBestMove(fenBefore, {
-      maxDepth: depth,
-      timeLimitMs: 45,
-      deterministic: true,
-    });
-    const evalBeforeCp = bestRes ? bestRes.evalCpWhite : evaluatePositionWhiteCp(replay);
-
-    replay.move(mv);
-    const fenAfter = replay.fen();
-    const afterRes =
-      depth > 1
-        ? findBestMove(fenAfter, {
-            maxDepth: 1,
-            timeLimitMs: 35,
-            deterministic: true,
-          })
-        : null;
-    const evalAfterCp = afterRes ? afterRes.evalCpWhite : evaluatePositionWhiteCp(replay);
+    const before = positionSnapshots[i];
+    const after = positionSnapshots[i + 1];
 
     const playedUci = mv.from + mv.to + (mv.promotion ?? '');
-    const bestMoveUci = bestRes?.bestMoveUci ?? playedUci;
-    const bestMoveSan = bestRes?.bestMoveSan ?? mv.san;
+    const bestMoveUci = before.bestMoveUci || playedUci;
+    const bestMoveSan = before.bestMoveSan || mv.san;
     const isBest = playedUci === bestMoveUci;
 
-    // Centipawn loss from the moving player's perspective
-    const rawDelta = mv.color === 'w' ? evalBeforeCp - evalAfterCp : evalAfterCp - evalBeforeCp;
+    const rawDelta =
+      mv.color === 'w'
+        ? before.evalCpWhite - after.evalCpWhite
+        : after.evalCpWhite - before.evalCpWhite;
     const cpLoss = isBest ? 0 : Math.max(0, Math.min(1000, Math.round(rawDelta)));
-    const classification = classifyMoveLoss(cpLoss, isBest);
 
+    const pieceVal = PIECE_VALUES[mv.piece] ?? 100;
+    const capturedVal = mv.captured ? PIECE_VALUES[mv.captured] ?? 100 : 0;
+    const isSacrifice = Boolean(
+      isBest &&
+        i >= 8 &&
+        pieceVal >= 320 &&
+        (!mv.captured || capturedVal < pieceVal) &&
+        (mv.san.includes('+') || mv.san.includes('#')),
+    );
+
+    const classification = classifyMoveLoss(cpLoss, isBest, {
+      isCheck: mv.san.includes('+'),
+      isCheckmate: mv.san.includes('#'),
+      isCapture: Boolean(mv.captured),
+      isPromotion: Boolean(mv.promotion),
+      isSacrifice,
+      ply: i + 1,
+    });
+
+    countsTotal[classification] += 1;
     if (mv.color === 'w') {
+      countsWhite[classification] += 1;
       whiteLossTotal += Math.min(350, cpLoss);
       whiteCount++;
     } else {
+      countsBlack[classification] += 1;
       blackLossTotal += Math.min(350, cpLoss);
       blackCount++;
     }
 
-    analyzed.push({
+    const entry: AnalyzedMove = {
       ply: i + 1,
       moveNumber: Math.floor(i / 2) + 1,
       color: mv.color,
       san: mv.san,
       uci: playedUci,
-      fenBefore,
-      fenAfter,
-      evalBeforeCp,
-      evalAfterCp,
+      fenBefore: before.fen,
+      fenAfter: after.fen,
+      evalBeforeCp: before.evalCpWhite,
+      evalAfterCp: after.evalCpWhite,
       bestMoveUci,
       bestMoveSan,
       cpLoss,
       classification,
-    });
+    };
+    analyzed.push(entry);
+
+    if (
+      classification === 'brilliant' ||
+      (classification === 'best' && (!bestMoment || entry.san.includes('#') || (mv.captured && !bestMoment.san.includes('#')))) ||
+      (classification === 'tricky' && !bestMoment)
+    ) {
+      if (!bestMoment || classification === 'brilliant' || entry.san.includes('#')) {
+        bestMoment = entry;
+      }
+    }
+    if (
+      (classification === 'blunder' || classification === 'mistake') &&
+      (!biggestBlunder || entry.cpLoss > biggestBlunder.cpLoss)
+    ) {
+      biggestBlunder = entry;
+    }
   }
 
   const toAccuracy = (totalLoss: number, count: number) => {
@@ -583,5 +791,11 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     moves: analyzed,
     whiteAccuracy: toAccuracy(whiteLossTotal, whiteCount),
     blackAccuracy: toAccuracy(blackLossTotal, blackCount),
+    countsWhite,
+    countsBlack,
+    countsTotal,
+    bestMoment,
+    biggestBlunder,
+    analysisMs: Date.now() - startedMs,
   };
 }

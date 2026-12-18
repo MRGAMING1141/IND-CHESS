@@ -143,7 +143,7 @@ export function CustomGameModal({
             className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all ${
               activeTab === 'editor'
                 ? 'bg-[#E8B400] text-[#0F0F0F] shadow-sm'
-                : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-white'
+                : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
             }`}
           >
             <Edit3 size={14} />
@@ -155,7 +155,7 @@ export function CustomGameModal({
             className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all ${
               activeTab === 'armies'
                 ? 'bg-[#E8B400] text-[#0F0F0F] shadow-sm'
-                : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-white'
+                : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
             }`}
           >
             <Grid size={14} />
@@ -257,7 +257,7 @@ export function CustomGameModal({
             )}
 
             {/* Action Buttons for Custom Position */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
               <button
                 type="button"
                 disabled={!isCustomFenValid}
@@ -286,8 +286,17 @@ export function CustomGameModal({
               <button
                 type="button"
                 disabled={!isCustomFenValid}
+                onClick={() => onStartOffline('local', customFen, true)}
+                className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] bg-[#F8F8F6] dark:bg-[#1C1C1C] text-xs font-semibold flex items-center justify-center gap-1.5 hover:border-[#E8B400] disabled:opacity-40"
+              >
+                <Maximize size={14} className="text-[#E8B400]" />
+                <span>Fullscreen 1v1</span>
+              </button>
+              <button
+                type="button"
+                disabled={!isCustomFenValid}
                 onClick={() => onStartOffline('ai_vs_ai', customFen, false)}
-                className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-40"
+                className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-40 col-span-2 sm:col-span-1"
               >
                 Watch AI vs AI
               </button>
@@ -571,7 +580,7 @@ export function CustomGameModal({
             </div>
 
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => onStartOffline('ai')}
@@ -588,6 +597,14 @@ export function CustomGameModal({
               </button>
               <button
                 type="button"
+                onClick={() => onStartOffline('local', undefined, true)}
+                className="py-2.5 px-3 rounded-lg bg-[#1C1C1C] hover:bg-[#282828] text-white text-xs font-bold border border-[#3A3A3A] flex items-center justify-center gap-1.5"
+              >
+                <Maximize size={14} className="text-[#E8B400]" />
+                <span>Fullscreen 1v1</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => onStartOffline('ai_vs_ai')}
                 className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400]"
               >
@@ -598,7 +615,7 @@ export function CustomGameModal({
                 disabled={!isStandard}
                 onClick={onCreateOnlineRoom}
                 title={isStandard ? 'Create an online room with these clock settings' : 'Online rooms use standard pieces'}
-                className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-40"
+                className="py-2.5 px-3 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-40 col-span-2 sm:col-span-1"
               >
                 {isStandard ? 'Online Room' : 'Offline Only'}
               </button>

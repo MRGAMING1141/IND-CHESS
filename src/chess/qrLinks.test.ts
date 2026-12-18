@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildChallengeQrUrl,
   buildFriendQrUrl,
+  getVerifiedAppOrigin,
   parseQrDeepLink,
   sanitizeRoomCode,
   sanitizeUsernameHandle,
@@ -23,8 +24,19 @@ describe('qrLinks helpers', () => {
     assert.deepEqual(parsed, { kind: 'join_room', roomCode: 'AB12CD' });
   });
 
-  it('supports legacy ?room= and ?player= params', () => {
+  it('normalizes preview and unverified origins to verified https://indchess.vercel.app', () => {
+    assert.equal(getVerifiedAppOrigin('https://indchess-git-main-demo.vercel.app'), 'https://indchess.vercel.app');
+    assert.equal(getVerifiedAppOrigin('http://localhost:3000'), 'http://localhost:3000');
+    assert.equal(
+      buildChallengeQrUrl('https://indchess-preview.vercel.app', '', 'mra6zu'),
+      'https://indchess.vercel.app/?join=MRA6ZU',
+    );
+  });
+
+  it('supports legacy ?room=, path /join/CODE, hash #join=CODE, and ?player= params', () => {
     assert.deepEqual(parseQrDeepLink('?room=XYZ789'), { kind: 'join_room', roomCode: 'XYZ789' });
+    assert.deepEqual(parseQrDeepLink('', '/join/mra6zu'), { kind: 'join_room', roomCode: 'MRA6ZU' });
+    assert.deepEqual(parseQrDeepLink('', '/', '#join=k7m4p2'), { kind: 'join_room', roomCode: 'K7M4P2' });
     assert.deepEqual(parseQrDeepLink('?player=ind_player'), {
       kind: 'add_friend',
       username: 'ind_player',

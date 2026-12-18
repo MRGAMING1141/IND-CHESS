@@ -13,6 +13,7 @@ import {
   Handshake,
   Lightbulb,
   Loader2,
+  LogOut,
   Maximize,
   MessageSquare,
   Pause,
@@ -21,6 +22,7 @@ import {
   RotateCw,
   Send,
   Settings2,
+  Share2,
   ShieldAlert,
   Sparkles,
   Swords,
@@ -31,13 +33,21 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ChessBoard, type BoardGameOverBanner } from '../components/ChessBoard';
+import { ChessBoard, type BoardGameOverBanner, type BoardPostMatchSummary } from '../components/ChessBoard';
 import { Clock } from '../components/Clock';
 import { FullScreenPassAndPlay } from '../components/FullScreenPassAndPlay';
 import { CustomGameModal } from '../components/CustomGameModal';
 import { EvalBar } from '../components/EvalBar';
+import { MatchOverviewCard } from '../components/MatchOverviewCard';
 import { engineClient } from '../chess/engineClient';
 import { DIFFICULTY_CONFIG, evaluatePositionWhiteCp } from '../chess/engine';
+import {
+  buildLiveReelFeedbackForMove,
+  getReelSpeedTiming,
+  isReelModeActiveForContext,
+} from '../chess/reelLogic';
+import { buildMatchOverviewShareText } from '../chess/analysisShare';
+import { buildChallengeQrUrl, getVerifiedAppOrigin } from '../chess/qrLinks';
 import {
   applyCustomMove,
   countKingsOnBoard,
@@ -95,6 +105,7 @@ import { submitAbuseReport } from '../lib/socialService';
 import {
   TIME_CONTROLS,
   type AiDifficulty,
+  type AnalysisReportSummary,
   type ChessGameDoc,
   type GameChatMessage,
   type GameMode,
@@ -144,7 +155,9 @@ const BEGINNER_SORTED_TIME_CONTROLS = [...TIME_CONTROLS].sort((a, b) => {
 export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const {
     profile,
+    authReady,
     prefs,
+    ownedShopItems,
     botStats,
     adaptiveBot,
     updatePreferences,
@@ -162,6 +175,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     dailyHintsStatus,
     requestPaidHint,
   } = useApp();
+  const authLoading = !authReady;
 
   // Lobby vs Active Game
   const [view, setView] = useState<'lobby' | 'playing'>('lobby');
@@ -197,6 +211,16 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [isFullScreenPassAndPlay, setIsFullScreenPassAndPlay] = useState(false);
   const [offlineClockPaused, setOfflineClockPaused] = useState(false);
   const [redoStack, setRedoStack] = useState<Array<{ from: Square; to: Square; promotion?: PieceSymbol }>>([]);
+  const [reelMoveBadge, setReelMoveBadge] = useState<{
+    square: string;
+    badge: '!!' | '??';
+    key: string;
+  } | null>(null);
+  const [reelTextPop, setReelTextPop] = useState<{ text: string; key: string } | null>(null);
+  const reelClearTimerRef = useRef<number | null>(null);
+  const [postMatchReport, setPostMatchReport] = useState<AnalysisReportSummary | null>(null);
+  const postMatchAnalyzedKeyRef = useRef<string | null>(null);
+  const postMatchCardRef = useRef<HTMLDivElement | null>(null);
 
   // Online / Friend Multiplayer State
   const [onlineGame, setOnlineGame] = useState<ChessGameDoc | null>(null);
@@ -289,6 +313,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       window.removeEventListener('pagehide', cancelOnLeave);
       matchPollUnsubRef.current?.();
       matchPollUnsubRef.current = null;
+      if (reelClearTimerRef.current) {
+        window.clearTimeout(reelClearTimerRef.current);
+        reelClearTimerRef.current = null;
+      }
       cancelOnLeave();
     };
   }, []);
@@ -379,9 +407,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setBlackTimeMs(tc.initialSeconds * 1000);
       turnClockStartRef.current = Date.now();
       setManualResult(null);
+      setThinking(false);
       setMateIn(null);
       setHintMove(null);
       setRedoStack([]);
+      setReelMoveBadge(null);
+      setReelTextPop(null);
+      setPostMatchReport(null);
+      postMatchAnalyzedKeyRef.current = null;
+      if (reelClearTimerRef.current) {
+        window.clearTimeout(reelClearTimerRef.current);
+        reelClearTimerRef.current = null;
+      }
       setOfflineClockPaused(false);
       setAiVsAiRunning(nextMode === 'ai_vs_ai');
       setLocalChatMessages([
@@ -401,6 +438,47 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setView('playing');
     },
     [setActiveOnlineGameId],
+  );
+
+  const currentReelContext = useMemo(
+    () =>
+      onlineGame?.rated
+        ? ('online_rated' as const)
+        : mode === 'online' || mode === 'friend'
+          ? ('online_casual' as const)
+          : mode === 'ai'
+            ? ('computer' as const)
+            : ('local' as const),
+    [onlineGame?.rated, mode],
+  );
+  const isReelActiveNow = isReelModeActiveForContext(prefs.reelMode, currentReelContext);
+
+  const triggerLiveReelFeedback = useCallback(
+    (input: {
+      san: string;
+      to: string;
+      pieceMoved: string;
+      capturedPiece?: string;
+      isCheck?: boolean;
+      isCheckmate?: boolean;
+      moveKey: string;
+    }) => {
+      if (!isReelActiveNow) return;
+      const fx = buildLiveReelFeedbackForMove(input);
+      if (!fx.moveBadge && !fx.textPop) return;
+      if (reelClearTimerRef.current) {
+        window.clearTimeout(reelClearTimerRef.current);
+      }
+      setReelMoveBadge(fx.moveBadge);
+      setReelTextPop(fx.textPop);
+      const timing = getReelSpeedTiming(prefs.reelSpeed);
+      reelClearTimerRef.current = window.setTimeout(() => {
+        setReelMoveBadge(null);
+        setReelTextPop(null);
+        reelClearTimerRef.current = null;
+      }, timing.textPopMs + 260);
+    },
+    [isReelActiveNow, prefs.reelSpeed],
   );
 
   const handleEnterFullScreenPassAndPlay = useCallback(() => {
@@ -435,7 +513,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, [isFullScreenPassAndPlay]);
 
-  // Handle launch shortcuts from HomePage or URL ?join=CODE
+  // Handle launch shortcuts from HomePage or URL ?join=CODE / /join/CODE / #join=CODE
   useEffect(() => {
     if (!launchConfig) return;
     if (launchConfig.timeControl) {
@@ -446,42 +524,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setMode('friend');
       setView('lobby');
       setJoinCodeInput(code);
-      if (profile) {
-        setRoomActionBusy(true);
-        setJoiningByCode(true);
-        setJoiningRoomCode(code);
-        void joinRoomByCode(code, profile)
-          .then((gid) => {
-            setJoinCodeInput('');
-            setJoinPromptState(null);
-            setActiveOnlineGameId(gid);
-            notify(`Joined room ${code}!`, 'success');
-          })
-          .catch((err) => {
-            const msg = err instanceof Error ? err.message : 'Unable to join room.';
-            const isOwnRoom = err instanceof RoomJoinError && err.code === 'OWN_ROOM';
-            notify(msg, isOwnRoom ? 'info' : 'error');
-            if (
-              err instanceof RoomJoinError &&
-              err.gameId &&
-              (err.code === 'ALREADY_IN_ROOM' || err.code === 'OWN_ROOM')
-            ) {
-              setJoinPromptState({
-                type: err.code === 'OWN_ROOM' ? 'own_room' : 'already_in_room',
-                message: msg,
-                targetCode: code,
-                existingGameId: err.gameId,
-                existingRoomCode: err.roomCode || code,
-              });
-            }
-          })
-          .finally(() => {
-            setJoiningByCode(false);
-            setJoiningRoomCode(null);
-            setRoomActionBusy(false);
-          });
-      } else {
-        setPendingAutoJoinCode(code);
+      setPendingAutoJoinCode(code);
+      if (!authLoading && !profile) {
         notify(`Room code ${code} ready — sign in with Google to join.`, 'info');
       }
     } else if (launchConfig.spectateGameId) {
@@ -511,15 +555,21 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     timeControl,
     colorChoice,
     setActiveOnlineGameId,
+    authLoading,
     profile,
     notify,
   ]);
 
-  // Auto-join pending ?join=CODE once Google sign-in finishes
+  // Auto-join pending room code once auth & profile are ready
   useEffect(() => {
-    if (!profile || !pendingAutoJoinCode) return;
+    if (authLoading || !profile || !pendingAutoJoinCode) return;
     const code = normalizeRoomCode(pendingAutoJoinCode);
     setPendingAutoJoinCode(null);
+    try {
+      window.sessionStorage.removeItem('ind_pending_join_code');
+    } catch {
+      // Ignore storage errors
+    }
     setRoomActionBusy(true);
     setJoiningByCode(true);
     setJoiningRoomCode(code);
@@ -553,10 +603,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         setJoiningRoomCode(null);
         setRoomActionBusy(false);
       });
-  }, [profile, pendingAutoJoinCode, setActiveOnlineGameId, notify]);
+  }, [authLoading, profile, pendingAutoJoinCode, setActiveOnlineGameId, notify]);
 
   // Subscribe to active online Firestore game (only active game room uses realtime onSnapshot)
   useEffect(() => {
+    setPostMatchReport(null);
+    postMatchAnalyzedKeyRef.current = null;
     if (!activeOnlineGameId) {
       setOnlineGame(null);
       setChatMessages([]);
@@ -762,7 +814,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     return g;
   }, [onlineGame, chess]);
 
-  // Play crisp move/capture/castle/check sound when online moveCount advances
+  // Play crisp move/capture/castle/check sound + Reel pop when online moveCount advances
   useEffect(() => {
     if (!onlineGame) {
       prevOnlineMoveRef.current = { gameId: null, moveCount: 0 };
@@ -784,8 +836,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       } else if (lastMv?.captured) {
         chessSound.playCapture();
       }
+      if (lastMv) {
+        triggerLiveReelFeedback({
+          san: lastMv.san,
+          to: lastMv.to,
+          pieceMoved: lastMv.piece,
+          capturedPiece: lastMv.captured,
+          isCheck: displayChess.inCheck(),
+          isCheckmate: displayChess.isCheckmate(),
+          moveKey: `online-${onlineGame.id}-${onlineGame.moveCount}`,
+        });
+      }
     }
-  }, [onlineGame?.id, onlineGame?.moveCount, onlineGame?.status, displayChess]);
+  }, [onlineGame?.id, onlineGame?.moveCount, onlineGame?.status, displayChess, triggerLiveReelFeedback]);
 
   // Load open public waiting rooms when visiting Play a Friend lobby
   const loadPublicWaitingRooms = useCallback(async () => {
@@ -1241,11 +1304,17 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   // AI Engine Turn Execution (strictly in Web Worker; 180ms delay after user move so user piece lands first)
   useEffect(() => {
-    if (view !== 'playing' || isOnlineSession || isGameOver) return;
+    if (view !== 'playing' || isOnlineSession || isGameOver) {
+      setThinking(false);
+      return;
+    }
     const turnNow = customGame ? customGame.turn : chess.turn();
     const isAiTurn =
       (mode === 'ai' && turnNow !== humanColor) || (mode === 'ai_vs_ai' && aiVsAiRunning);
-    if (!isAiTurn) return;
+    if (!isAiTurn) {
+      setThinking(false);
+      return;
+    }
 
     let cancelled = false;
     setThinking(true);
@@ -1292,6 +1361,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             else chessSound.playMove();
 
             setCustomGame(applied.nextState);
+            triggerLiveReelFeedback({
+              san: applied.move.san,
+              to: applied.move.to,
+              pieceMoved: applied.move.piece,
+              capturedPiece: applied.move.captured,
+              isCheck: nextAttacked.length > 0,
+              isCheckmate: applied.nextState.result !== '*',
+              moveKey: `ai-custom-${applied.nextState.history.length}`,
+            });
             if (evalDelayTimerRef.current) window.clearTimeout(evalDelayTimerRef.current);
             evalDelayTimerRef.current = window.setTimeout(() => {
               setEvalCp(pick.evalCpWhite);
@@ -1342,6 +1420,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
           setChess(next);
           setHintMove(null);
+          triggerLiveReelFeedback({
+            san: applied.san,
+            to: applied.to,
+            pieceMoved: applied.piece,
+            capturedPiece: applied.captured,
+            isCheck: next.inCheck(),
+            isCheckmate: next.isCheckmate(),
+            moveKey: `ai-std-${next.history().length}`,
+          });
           if (evalDelayTimerRef.current) window.clearTimeout(evalDelayTimerRef.current);
           evalDelayTimerRef.current = window.setTimeout(() => {
             setEvalCp(res.evalCpWhite);
@@ -1349,13 +1436,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           }, 190);
         }
       } finally {
-        if (!cancelled) setThinking(false);
+        setThinking(false);
       }
     }, delayMs);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timeout);
+      setThinking(false);
     };
   }, [
     view,
@@ -1373,6 +1461,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     adaptiveBot,
     aiThinkMs,
     timeControl,
+    triggerLiveReelFeedback,
   ]);
 
   // Handle a player move on the board
@@ -1436,6 +1525,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       else chessSound.playMove();
 
       setCustomGame(applied.nextState);
+      triggerLiveReelFeedback({
+        san: applied.move.san,
+        to: applied.move.to,
+        pieceMoved: applied.move.piece,
+        capturedPiece: applied.move.captured,
+        isCheck: nextAttacked.length > 0,
+        isCheckmate: applied.nextState.result !== '*',
+        moveKey: `user-custom-${applied.nextState.history.length}`,
+      });
       if (mode !== 'ai') {
         if (evalDelayTimerRef.current) window.clearTimeout(evalDelayTimerRef.current);
         evalDelayTimerRef.current = window.setTimeout(() => {
@@ -1481,6 +1579,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
 
     setChess(next);
+    triggerLiveReelFeedback({
+      san: applied.san,
+      to: applied.to,
+      pieceMoved: applied.piece,
+      capturedPiece: applied.captured,
+      isCheck: next.inCheck(),
+      isCheckmate: next.isCheckmate(),
+      moveKey: `user-std-${next.history().length}`,
+    });
     if (mode !== 'ai') {
       if (evalDelayTimerRef.current) window.clearTimeout(evalDelayTimerRef.current);
       evalDelayTimerRef.current = window.setTimeout(() => {
@@ -1526,6 +1633,107 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const pgn = !customGame ? displayChess.pgn() : '';
     return pgn ? () => openGameInAnalysis(pgn) : undefined;
   }, [customGame, displayChess, openGameInAnalysis]);
+
+  const postMatchPlayers = useMemo(() => {
+    if (onlineGame) {
+      return { whiteName: onlineGame.whiteName, blackName: onlineGame.blackName };
+    }
+    if (mode === 'ai') {
+      return {
+        whiteName: humanColor === 'w' ? profile?.username || 'You' : activeBotName,
+        blackName: humanColor === 'b' ? profile?.username || 'You' : activeBotName,
+      };
+    }
+    if (mode === 'ai_vs_ai') {
+      return {
+        whiteName: `Engine (${aiWhiteLevel})`,
+        blackName: `Engine (${aiBlackLevel})`,
+      };
+    }
+    return { whiteName: 'White', blackName: 'Black' };
+  }, [onlineGame, mode, humanColor, profile?.username, activeBotName, aiWhiteLevel, aiBlackLevel]);
+
+  // Auto-run fast post-match analysis on finish so the Play screen shows the shareable Match Overview directly
+  useEffect(() => {
+    if (view !== 'playing' || !isGameOver || gameResult.result === '*' || customGame) {
+      return;
+    }
+    const pgn = displayChess.pgn();
+    const moveCount = displayChess.history().length;
+    if (!pgn || moveCount === 0) {
+      setPostMatchReport(null);
+      return;
+    }
+    const matchKey = onlineGame
+      ? `on_${onlineGame.id}_${onlineGame.moveCount}`
+      : `${currentSessionIdRef.current}_${moveCount}`;
+    if (postMatchAnalyzedKeyRef.current === matchKey) return;
+    postMatchAnalyzedKeyRef.current = matchKey;
+
+    let active = true;
+    void engineClient
+      .analyzePgn(pgn, 2)
+      .then((report) => {
+        if (active) setPostMatchReport(report);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [view, isGameOver, gameResult.result, customGame, displayChess, onlineGame]);
+
+  const boardPostMatchSummary = useMemo<BoardPostMatchSummary | null>(() => {
+    if (!postMatchReport) return null;
+    return {
+      whiteAccuracy: postMatchReport.whiteAccuracy,
+      blackAccuracy: postMatchReport.blackAccuracy,
+      bestCount: postMatchReport.countsTotal.brilliant + postMatchReport.countsTotal.best,
+      excellentCount: postMatchReport.countsTotal.excellent,
+      trickyCount: postMatchReport.countsTotal.tricky,
+      blunderCount: postMatchReport.countsTotal.blunder,
+    };
+  }, [postMatchReport]);
+
+  const handleLeaveMatch = useCallback(() => {
+    setAiVsAiRunning(false);
+    setThinking(false);
+    if (onlineGame?.status === 'waiting' && profile && onlineGame.creatorUid === profile.uid) {
+      void abortWaitingGame(onlineGame.id, onlineGame.roomCode, profile.uid);
+    }
+    clearActiveOnlineGameSession();
+    setActiveOnlineGameId(null);
+    handleExitFullScreenPassAndPlay();
+    setView('lobby');
+  }, [onlineGame, profile, setActiveOnlineGameId, handleExitFullScreenPassAndPlay]);
+
+  const handleShareOverview = useCallback(async () => {
+    if (!postMatchReport) return;
+    const text = buildMatchOverviewShareText({
+      whiteName: postMatchPlayers.whiteName,
+      blackName: postMatchPlayers.blackName,
+      result: gameResult.result,
+      resultReason: gameResult.reason,
+      timeControl: onlineGame ? onlineGame.timeControl : timeControl,
+      summary: postMatchReport,
+      appUrl: typeof window !== 'undefined' ? getVerifiedAppOrigin(window.location.origin) : undefined,
+    });
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: `IND Chess · ${gameResult.result}`,
+          text,
+        });
+        return;
+      }
+      await navigator.clipboard?.writeText(text);
+      notify('Match overview copied! Share anywhere.', 'success');
+    } catch {
+      await navigator.clipboard?.writeText(text).catch(() => {});
+      notify('Match overview copied to clipboard.', 'info');
+    } finally {
+      postMatchCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [postMatchReport, postMatchPlayers, gameResult.result, gameResult.reason, onlineGame, timeControl, notify]);
 
   async function handleHint() {
     if (isOnlineSession || isGameOver || thinking) return;
@@ -1717,13 +1925,21 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     rawCode: string,
     options?: { skipOpenRoomCheck?: boolean; source?: 'code' | 'public'; gameId?: string },
   ) {
+    const normalized = normalizeRoomCode(rawCode);
     if (!profile) {
-      notify('Sign in with Google to join a room.', 'info');
+      if (isValidNormalizedRoomCode(normalized)) {
+        setPendingAutoJoinCode(normalized);
+        try {
+          window.sessionStorage.setItem('ind_pending_join_code', normalized);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      notify('Sign in with Google to join the room automatically.', 'info');
       await handleGoogleLogin();
       return;
     }
     if (roomActionBusy) return;
-    const normalized = normalizeRoomCode(rawCode);
     setJoinPromptState(null);
     setRoomActionBusy(true);
     setJoiningByCode(options?.source !== 'public');
@@ -2355,6 +2571,43 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   </p>
                 </div>
 
+                {!authLoading && !profile && pendingAutoJoinCode && (
+                  <div
+                    data-testid="pending-join-signin-banner"
+                    className="rounded-xl border border-[#E8B400]/60 bg-[#E8B400]/10 p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#B58900] dark:text-[#E8B400]">
+                        Room Invite Ready · {pendingAutoJoinCode}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingAutoJoinCode(null);
+                          try {
+                            window.sessionStorage.removeItem('ind_pending_join_code');
+                          } catch {
+                            // Ignore
+                          }
+                        }}
+                        className="text-[11px] font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:underline"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#141518] dark:text-[#E5E7EB]">
+                      Sign in with Google once and you will enter Room <strong className="font-mono-num">{pendingAutoJoinCode}</strong> automatically.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleGoogleLogin()}
+                      className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                    >
+                      Sign in with Google &amp; Join {pendingAutoJoinCode}
+                    </button>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
@@ -2748,14 +3001,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => {
-            setAiVsAiRunning(false);
-            if (onlineGame?.status === 'waiting' && profile && onlineGame.creatorUid === profile.uid) {
-              void abortWaitingGame(onlineGame.id, onlineGame.roomCode, profile.uid);
-            }
-            setActiveOnlineGameId(null);
-            setView('lobby');
-          }}
+          onClick={handleLeaveMatch}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white transition-colors"
         >
           <ArrowLeft size={15} />
@@ -2782,7 +3028,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               <button
                 type="button"
                 onClick={() => {
-                  const shareUrl = `${window.location.origin}${window.location.pathname}?join=${onlineGame.roomCode}`;
+                  const shareUrl = buildChallengeQrUrl(window.location.origin, '/', onlineGame.roomCode);
                   void navigator.clipboard?.writeText(shareUrl);
                   setCopiedCode(true);
                   notify(`Copied invite link for room ${onlineGame.roomCode}`, 'success');
@@ -2844,16 +3090,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   />
                 )}
               </div>
-              <button
-                type="button"
-                data-testid="top-right-fullscreen-btn"
-                onClick={handleEnterFullScreenPassAndPlay}
-                title="Fullscreen Board Mode"
-                className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-white dark:bg-[#1C1C1C] hover:border-[#E8B400] text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-[#E8B400] transition-colors flex items-center gap-1.5 text-xs font-semibold shadow-xs"
-              >
-                <Maximize size={15} />
-                <span className="hidden sm:inline">Fullscreen</span>
-              </button>
+              {!isOnlineSession && (
+                <button
+                  type="button"
+                  data-testid="top-right-fullscreen-btn"
+                  onClick={handleEnterFullScreenPassAndPlay}
+                  title="Fullscreen Board Mode"
+                  className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-white dark:bg-[#1C1C1C] hover:border-[#E8B400] text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-[#E8B400] transition-colors flex items-center gap-1.5 text-xs font-semibold shadow-xs"
+                >
+                  <Maximize size={15} />
+                  <span className="hidden sm:inline">Fullscreen</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -2872,25 +3120,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 animationStyle={prefs.pieceAnimation}
                 animationPack={prefs.animationPack}
                 showCoordinates={prefs.showCoordinates}
+                showHintArrows={prefs.showHintArrows}
                 interactive={boardInteractive}
                 allowedColor={allowedColor}
                 lastMove={lastMove}
                 hintMove={hintMove}
+                reelMoveBadge={reelMoveBadge}
+                reelTextPop={reelTextPop}
                 isCheck={boardIsCheck}
-                reelContext={
-                  onlineGame?.rated
-                    ? 'online_rated'
-                    : mode === 'online' || mode === 'friend'
-                      ? 'online_casual'
-                      : mode === 'ai'
-                        ? 'computer'
-                        : 'local'
-                }
+                reelContext={currentReelContext}
                 reelMode={prefs.reelMode}
                 reelSpeed={prefs.reelSpeed}
                 gameOverBanner={boardResultBanner}
+                postMatchSummary={boardPostMatchSummary}
                 onPlayAgain={stableOnPlayAgain}
                 onAnalyzeGame={stableOnAnalyzeGame}
+                onShareOverview={postMatchReport ? () => void handleShareOverview() : undefined}
+                onLeaveMatch={handleLeaveMatch}
                 onMove={stableOnMove}
               />
             </div>
@@ -2966,6 +3212,54 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               </div>
             )}
 
+          {/* Waiting Room Host Invite Card */}
+          {onlineGame &&
+            profile &&
+            onlineGame.status === 'waiting' &&
+            onlineGame.creatorUid === profile.uid && (
+              <div
+                data-testid="waiting-room-invite-card"
+                className="rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#B58900] dark:text-[#E8B400]">
+                    Waiting for Opponent
+                  </span>
+                  <span className="font-mono-num text-sm font-extrabold text-[#141518] dark:text-white">
+                    Code: {onlineGame.roomCode}
+                  </span>
+                </div>
+                <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                  Share the 6-character code or invite link below — the match begins automatically when your friend joins.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(onlineGame.roomCode);
+                      notify(`Copied room code ${onlineGame.roomCode}`, 'success');
+                    }}
+                    className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#303030] text-xs font-bold text-[#141518] dark:text-white inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Copy size={13} />
+                    <span>Copy Code ({onlineGame.roomCode})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shareUrl = buildChallengeQrUrl(window.location.origin, '/', onlineGame.roomCode);
+                      void navigator.clipboard?.writeText(shareUrl);
+                      notify(`Copied verified invite link for ${onlineGame.roomCode}`, 'success');
+                    }}
+                    className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-xs font-bold text-[#0F0F0F] inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Share2 size={13} />
+                    <span>Copy Invite Link</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
           {/* Online Draw Offer Banner */}
           {onlineGame &&
             profile &&
@@ -3004,9 +3298,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               </div>
             )}
 
-          {/* Game Over Summary */}
+          {/* Game Over Summary + Shareable Match Overview */}
           {isGameOver && (
-            <div className="rounded-xl border border-[#E8B400]/50 bg-white dark:bg-[#161616] p-4 space-y-3">
+            <div
+              ref={postMatchCardRef}
+              data-testid="play-game-over-summary"
+              className="rounded-xl border border-[#E8B400]/50 bg-white dark:bg-[#161616] p-4 space-y-3"
+            >
               <div>
                 <div className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400]">
                   Match finished · {gameResult.result}
@@ -3018,29 +3316,58 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 </div>
                 {mode === 'ai' && adaptiveBotEnabled && !customGame && (
                   <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
-                    Next game bot: <strong className="font-mono-num text-[#B58900] dark:text-[#E8B400]">{adaptiveBot.targetElo} ELO</strong> · {adaptiveBot.streakStatus}
+                    Next game bot:{' '}
+                    <strong className="font-mono-num text-[#B58900] dark:text-[#E8B400]">
+                      {adaptiveBot.targetElo} ELO
+                    </strong>{' '}
+                    · {adaptiveBot.streakStatus}
                   </div>
                 )}
               </div>
+
+              {!customGame && displayChess.history().length > 0 && (
+                postMatchReport ? (
+                  <MatchOverviewCard
+                    compact
+                    whiteName={postMatchPlayers.whiteName}
+                    blackName={postMatchPlayers.blackName}
+                    result={gameResult.result}
+                    resultReason={gameResult.reason}
+                    timeControl={onlineGame ? onlineGame.timeControl : timeControl}
+                    summary={postMatchReport}
+                    onNotify={notify}
+                  />
+                ) : (
+                  <div className="px-3 py-2 rounded-lg bg-[#0F0F0F] border border-[#242424] text-xs text-[#9CA3AF] inline-flex items-center gap-2">
+                    <Loader2 size={13} className="animate-spin text-[#E8B400]" />
+                    <span>Computing match overview...</span>
+                  </div>
+                )
+              )}
+
               <div className="flex flex-wrap gap-2">
                 {!isOnlineSession ? (
                   <button
                     type="button"
+                    data-testid="play-again-btn"
                     onClick={() =>
                       startOfflineMatch(
                         mode,
                         timeControl,
                         colorChoice,
                         customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
+                        undefined,
+                        lastCustomFenRef.current ?? undefined,
                       )
                     }
-                    className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
                   >
                     Play again
                   </button>
                 ) : (
                   <button
                     type="button"
+                    data-testid="rematch-room-btn"
                     disabled={actionBusy}
                     onClick={() => {
                       if (!profile || !onlineGame) return;
@@ -3050,7 +3377,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         notify(`Rematch room ${created.roomCode} created & opponent invited!`, 'success');
                       });
                     }}
-                    className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
                   >
                     Rematch room
                   </button>
@@ -3058,13 +3385,33 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 {!customGame && (
                   <button
                     type="button"
+                    data-testid="analyze-game-btn"
                     onClick={() => openGameInAnalysis(displayChess.pgn())}
                     disabled={!displayChess.pgn()}
-                    className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] text-xs font-semibold disabled:opacity-40"
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-xs font-semibold disabled:opacity-40"
                   >
                     Analyze game
                   </button>
                 )}
+                {postMatchReport && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareOverview()}
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Share2 size={13} />
+                    <span>Share</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="leave-match-btn"
+                  onClick={handleLeaveMatch}
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <LogOut size={13} />
+                  <span>Leave</span>
+                </button>
               </div>
             </div>
           )}
@@ -3274,6 +3621,51 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     {aiVsAiRunning ? 'Pause' : 'Resume'}
                   </button>
                 )}
+
+                {/* In-Game Reel Mode Selector in Toolbox */}
+                <div
+                  data-testid="in-game-reel-toolbox"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] border border-[#DFDFD9] dark:border-[#2C2C2C] text-[11px]"
+                >
+                  <Sparkles
+                    size={12}
+                    className={isReelActiveNow ? 'text-[#E8B400]' : 'text-[#52555E] dark:text-[#9CA3AF]'}
+                  />
+                  <span className="font-semibold text-[#52555E] dark:text-[#CBD5E1] mr-0.5">Reel:</span>
+                  {(['auto', 'on', 'off'] as const).map((opt) => {
+                    const selected = prefs.reelMode === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        data-testid={`reel-mode-${opt}`}
+                        onClick={() => updatePreferences({ reelMode: opt })}
+                        className={`px-2 py-1 rounded-md font-bold capitalize transition-colors ${
+                          selected
+                            ? 'bg-[#E8B400] text-[#0F0F0F]'
+                            : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                  {isReelActiveNow && (
+                    <button
+                      type="button"
+                      data-testid="reel-speed-toggle"
+                      onClick={() =>
+                        updatePreferences({
+                          reelSpeed: prefs.reelSpeed === 'fast' ? 'cinematic' : 'fast',
+                        })
+                      }
+                      title="Toggle Reel speed (Fast vs Cinematic)"
+                      className="ml-0.5 px-2 py-1 rounded-md bg-white/80 dark:bg-[#141414] border border-[#D8D8D4] dark:border-[#323232] text-[#B58900] dark:text-[#E8B400] font-bold"
+                    >
+                      {prefs.reelSpeed === 'cinematic' ? 'Cine' : 'Fast'}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Primary Match Actions Row */}
@@ -3490,6 +3882,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       {isFullScreenPassAndPlay && view === 'playing' && (
         <FullScreenPassAndPlay
           chess={displayChess}
+          customState={customGame}
           orientation={orientation}
           whiteTimeMs={whiteTimeMs}
           blackTimeMs={blackTimeMs}
@@ -3497,6 +3890,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           timeControl={timeControl}
           autoFlip={autoFlipLocal}
           prefs={prefs}
+          ownedShopItems={ownedShopItems}
           isClockPaused={offlineClockPaused}
           isGameOver={isGameOver}
           gameResult={gameResult}
@@ -3531,6 +3925,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           onToggleAiVsAiRunning={() => setAiVsAiRunning((r) => !r)}
           onHint={() => void handleHint()}
           hintMove={hintMove}
+          reelMoveBadge={reelMoveBadge}
+          reelTextPop={reelTextPop}
           evalCp={evalCp}
           mateIn={mateIn}
           onMove={stableOnMove}
@@ -3546,6 +3942,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             setOfflineClockPaused(false);
             if (lastCustomFenRef.current) {
               startOfflineMatch(mode, timeControl, colorChoice, null, undefined, lastCustomFenRef.current);
+            } else if (customGame) {
+              startOfflineMatch(mode, timeControl, colorChoice, {
+                white: customGame.whiteArmy,
+                black: customGame.blackArmy,
+              });
             } else {
               startOfflineMatch(mode, timeControl, colorChoice);
             }
@@ -3572,6 +3973,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 }
               : undefined
           }
+          postMatchSummary={boardPostMatchSummary}
+          onShareOverview={postMatchReport ? () => void handleShareOverview() : undefined}
+          onLeaveMatch={handleLeaveMatch}
         />
       )}
     </div>

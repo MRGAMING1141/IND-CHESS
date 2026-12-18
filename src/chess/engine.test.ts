@@ -44,8 +44,10 @@ test('position evaluation favors side with extra queen', () => {
   assert.ok(evaluatePositionWhiteCp(whiteUpQueen) > 800);
 });
 
-test('move classification and PGN analysis produce valid accuracy scores', () => {
+test('move classification and PGN analysis produce valid accuracy scores and 8-tier counts', () => {
   assert.equal(classifyMoveLoss(0, true), 'best');
+  assert.equal(classifyMoveLoss(28, false), 'excellent');
+  assert.equal(classifyMoveLoss(28, false, { isCheck: true }), 'tricky');
   assert.equal(classifyMoveLoss(50, false), 'good');
   assert.equal(classifyMoveLoss(110, false), 'inaccuracy');
   assert.equal(classifyMoveLoss(210, false), 'mistake');
@@ -56,4 +58,12 @@ test('move classification and PGN analysis produce valid accuracy scores', () =>
   assert.equal(report.moves.length, 8);
   assert.ok(report.whiteAccuracy >= 10 && report.whiteAccuracy <= 100);
   assert.ok(report.blackAccuracy >= 10 && report.blackAccuracy <= 100);
+  assert.ok(typeof report.analysisMs === 'number' && report.analysisMs < 1500);
+
+  const whiteSum = Object.values(report.countsWhite).reduce((a, b) => a + b, 0);
+  const blackSum = Object.values(report.countsBlack).reduce((a, b) => a + b, 0);
+  const totalSum = Object.values(report.countsTotal).reduce((a, b) => a + b, 0);
+  assert.equal(whiteSum, 4);
+  assert.equal(blackSum, 4);
+  assert.equal(totalSum, 8);
 });

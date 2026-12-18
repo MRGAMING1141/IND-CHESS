@@ -118,9 +118,9 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Presets & Controls Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
-          <label htmlFor="preset-select" className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] flex items-center gap-1">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
+          <label htmlFor="preset-select" className="shrink-0 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] flex items-center gap-1">
             <Wand2 size={13} className="text-[#E8B400]" />
             <span>Load Setup:</span>
           </label>
@@ -132,7 +132,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
               if (p) handleLoadPreset(p.fen, p.turn);
               e.target.value = '';
             }}
-            className="px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-[#F8F8F6] dark:bg-[#181818] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:ring-1 focus:ring-[#E8B400]"
+            className="min-w-0 flex-1 w-full max-w-full px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-[#F8F8F6] dark:bg-[#181818] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:ring-1 focus:ring-[#E8B400]"
           >
             <option value="" disabled>
               Select Hard Position / Study...
@@ -243,7 +243,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedBrush(null)}
-                className="py-1.5 px-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#282828] text-xs font-semibold text-[#8E93A0] hover:text-white"
+                className="py-1.5 px-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#282828] text-xs font-semibold text-[#52555E] dark:text-[#8E93A0] hover:text-[#141518] dark:hover:text-white"
               >
                 Deselect
               </button>

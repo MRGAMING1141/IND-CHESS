@@ -21,6 +21,7 @@ import {
 } from '../chess/types';
 import { useApp } from '../context/AppContext';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 
@@ -253,6 +254,7 @@ export function LeaderboardPage() {
                               <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1 group-hover:underline truncate">
                                 <span className="truncate">@{p.username}</span>
                                 {p.verified && <VerifiedBadge size={14} />}
+                                {p.creatorTick && <CreatorBadge size={14} />}
                                 {isMe && <span className="text-[11px] text-[#E8B400]">(You)</span>}
                               </div>
                             </div>

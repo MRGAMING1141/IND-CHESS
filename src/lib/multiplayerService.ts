@@ -379,34 +379,44 @@ async function resolveGameIdFromCode(
   }
 
   // Fallback query directly against games collection (supports rooms without roomCodes doc)
+  const pickBestDoc = (docs: { id: string; data: () => unknown }[]) => {
+    const sorted = [...docs].sort((a, b) => {
+      const da = a.data() as ChessGameDoc;
+      const dbData = b.data() as ChessGameDoc;
+      const rank = (s?: string) => (s === 'waiting' ? 0 : s === 'active' ? 1 : 2);
+      const rankDiff = rank(da.status) - rank(dbData.status);
+      if (rankDiff !== 0) return rankDiff;
+      return timestampToMs(dbData.updatedAt) - timestampToMs(da.updatedAt);
+    });
+    const best = sorted[0];
+    const data = best.data() as ChessGameDoc;
+    return {
+      gameId: best.id,
+      lookupStatus: data.status ?? null,
+      lookupCreatorUid: data.creatorUid ?? null,
+    };
+  };
+
   try {
     const gamesSnap = await getDocs(
-      query(collection(db, 'games'), where('roomCode', '==', normalizedCode), limit(1)),
+      query(collection(db, 'games'), where('roomCode', '==', normalizedCode), limit(5)),
     );
     if (!gamesSnap.empty) {
-      const first = gamesSnap.docs[0];
-      const data = first.data() as ChessGameDoc;
-      return {
-        gameId: first.id,
-        lookupStatus: data.status ?? null,
-        lookupCreatorUid: data.creatorUid ?? null,
-      };
+      return pickBestDoc(gamesSnap.docs);
     }
   } catch {
     // Try roomCodeLower fallback before bubbling error
   }
 
-  const gamesLowerSnap = await getDocs(
-    query(collection(db, 'games'), where('roomCodeLower', '==', normalizedCode.toLowerCase()), limit(1)),
-  );
-  if (!gamesLowerSnap.empty) {
-    const first = gamesLowerSnap.docs[0];
-    const data = first.data() as ChessGameDoc;
-    return {
-      gameId: first.id,
-      lookupStatus: data.status ?? null,
-      lookupCreatorUid: data.creatorUid ?? null,
-    };
+  try {
+    const gamesLowerSnap = await getDocs(
+      query(collection(db, 'games'), where('roomCodeLower', '==', normalizedCode.toLowerCase()), limit(5)),
+    );
+    if (!gamesLowerSnap.empty) {
+      return pickBestDoc(gamesLowerSnap.docs);
+    }
+  } catch {
+    // Non-fatal fallback
   }
 
   return { gameId: null, lookupStatus: null, lookupCreatorUid: null };

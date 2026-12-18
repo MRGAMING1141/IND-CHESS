@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildLiveReelFeedbackForMove,
   classifyReelMoveEvent,
   findBestAttackArrowForSelectedSquare,
   getReelSpeedTiming,
@@ -56,7 +57,7 @@ test('Reel Mode timings keep regular animations <300ms and checkmate at 800ms', 
   }
 });
 
-test('Reel Mode classifies meme pop texts and finds SVG AttackArrow for puzzle selection', () => {
+test('Reel Mode classifies meme pop texts, live move pops, and finds SVG AttackArrow for puzzle selection', () => {
   assert.deepEqual(
     classifyReelMoveEvent({ san: 'Nxf7+', pieceMoved: 'n', isSacrifice: true, isCheck: true }),
     { text: '*knight sac*', badge: '!!' },
@@ -65,6 +66,29 @@ test('Reel Mode classifies meme pop texts and finds SVG AttackArrow for puzzle s
     classifyReelMoveEvent({ san: 'Qh7#', isCheckmate: true, classification: 'best' }),
     { text: '*CHECKMATE #*', badge: '!!' },
   );
+  assert.deepEqual(
+    classifyReelMoveEvent({ san: 'Nd5', pieceMoved: 'n', classification: 'tricky' }),
+    { text: '*tricky!*', badge: '!!' },
+  );
+
+  const liveQueen = buildLiveReelFeedbackForMove({
+    san: 'Qxd5',
+    to: 'd5',
+    pieceMoved: 'q',
+    capturedPiece: 'q',
+    moveKey: 'm1',
+  });
+  assert.equal(liveQueen.moveBadge?.badge, '!!');
+  assert.equal(liveQueen.textPop?.text, '*free queen*');
+
+  const liveQuiet = buildLiveReelFeedbackForMove({
+    san: 'e4',
+    to: 'e4',
+    pieceMoved: 'p',
+    moveKey: 'm2',
+  });
+  assert.equal(liveQuiet.moveBadge, null);
+  assert.equal(liveQuiet.textPop, null);
 
   // Mate in 1 Scholar's mate square test
   const fen = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';

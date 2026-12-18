@@ -22,10 +22,13 @@ import {
 } from '../chess/validation';
 import { calculateWinRate } from '../chess/elo';
 import { AVATAR_PRESETS, COUNTRIES, type AvatarModerationStatus } from '../chess/types';
+import { canClaimCreatorMonthlyStipend, getNextCreatorClaimDateText } from '../chess/creatorTick';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { CreatorBadge } from '../components/CreatorBadge';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { QrCodeCard } from '../components/QrCodeCard';
+import { buildFriendQrUrl } from '../chess/qrLinks';
 
 export function ProfilePage() {
   const {
@@ -39,6 +42,7 @@ export function ProfilePage() {
     pendingFriendReqCount,
     handleGoogleLogin,
     refreshProfile,
+    claimCreatorStipend,
     notify,
     setPage,
     openGameInAnalysis,
@@ -51,6 +55,7 @@ export function ProfilePage() {
   );
   const [country, setCountry] = useState(profile?.country ?? 'IN');
   const [bio, setBio] = useState(profile?.bio ?? '');
+  const [claimingCreator, setClaimingCreator] = useState(false);
   const [showFriendsPublicly, setShowFriendsPublicly] = useState(profile?.showFriendsPublicly ?? true);
   const [allowChallenges, setAllowChallenges] = useState(profile?.allowChallenges ?? true);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -259,6 +264,7 @@ export function ProfilePage() {
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2 flex-wrap">
                 <span>{profile.displayName}</span>
                 {profile.verified && <VerifiedBadge size={22} />}
+                {profile.creatorTick && <CreatorBadge size={22} />}
               </h1>
               <div className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span className="font-mono-num inline-flex items-center gap-1">
@@ -322,6 +328,66 @@ export function ProfilePage() {
           </div>
         </div>
       </section>
+
+      {/* Gold Content Creator Tick & Monthly 40k Coins / 3k Gems Perks */}
+      {profile.creatorTick && (() => {
+        const lastClaimMs =
+          (profile.lastCreatorClaimAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+        const canClaimNow = canClaimCreatorMonthlyStipend({
+          creatorTick: true,
+          lastCreatorClaimMonth: profile.lastCreatorClaimMonth,
+          lastCreatorClaimAtMs: lastClaimMs,
+        });
+        const nextClaimDate = getNextCreatorClaimDateText({
+          lastCreatorClaimMonth: profile.lastCreatorClaimMonth,
+          lastCreatorClaimAtMs: lastClaimMs,
+        });
+        return (
+          <section
+            data-testid="profile-creator-perks-card"
+            className="rounded-2xl border border-[#E8B400]/60 bg-white dark:bg-[#161616] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+          >
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <CreatorBadge size={18} />
+                <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                  IND Chess Content Creator Perks
+                </h2>
+              </div>
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                Monthly creator stipend: <strong className="text-[#B58900] dark:text-[#E8B400]">+40,000 Coins</strong> &amp;{' '}
+                <strong className="text-[#B58900] dark:text-[#E8B400]">+3,000 Gems</strong> per month.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 shrink-0">
+              <div>
+                <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">Next reward</div>
+                <div className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+                  {nextClaimDate}
+                </div>
+              </div>
+              {canClaimNow && (
+                <button
+                  type="button"
+                  data-testid="claim-creator-stipend-btn"
+                  disabled={claimingCreator}
+                  onClick={async () => {
+                    setClaimingCreator(true);
+                    try {
+                      await claimCreatorStipend();
+                    } finally {
+                      setClaimingCreator(false);
+                    }
+                  }}
+                  className="min-h-[42px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+                >
+                  {claimingCreator ? 'Claiming...' : 'Claim 40k Coins & 3k Gems'}
+                </button>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Daily Puzzle Streak & Bonus Dashboard Section */}
       <section
@@ -531,7 +597,7 @@ export function ProfilePage() {
           <QrCodeCard
             title="My Friend QR Code"
             subtitle="Friends can scan this QR or open your link to add you instantly."
-            value={`${window.location.origin}${window.location.pathname}?addFriend=${encodeURIComponent(profile.username)}`}
+            value={buildFriendQrUrl(window.location.origin, '/', profile.username)}
             badgeText={`@${profile.username}`}
             compact
             onCopied={() => notify('Copied your friend profile link!', 'success')}

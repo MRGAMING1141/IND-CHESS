@@ -9,6 +9,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   startAfter,
   Timestamp,
@@ -21,6 +22,12 @@ import {
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { getLeaderboardWindowStartMs, isPlayerOnline } from '../chess/hardening';
 import { DEFAULT_EVENTS_CONFIG } from '../chess/shop';
+import {
+  CREATOR_MONTHLY_COINS,
+  CREATOR_MONTHLY_GEMS,
+  canClaimCreatorMonthlyStipend,
+  getCurrentUtcMonthKey,
+} from '../chess/creatorTick';
 import type {
   ActiveEventsConfig,
   AdminLogDoc,
@@ -873,6 +880,223 @@ export async function adminSetUserVerified(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${targetUid}`);
+  }
+}
+
+export async function adminSetUserCreatorTick(
+  adminUid: string,
+  adminName: string,
+  targetUid: string,
+  enabled: boolean,
+): Promise<{ coinsGranted: number; gemsGranted: number }> {
+  const now = serverTimestamp();
+  const nowMs = Date.now();
+  const currentMonth = getCurrentUtcMonthKey(nowMs);
+  let coinsGranted = 0;
+  let gemsGranted = 0;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const userRef = doc(db, 'users', targetUid);
+      const privRef = doc(db, 'userPrivate', targetUid);
+      const [userSnap, privSnap] = await Promise.all([tx.get(userRef), tx.get(privRef)]);
+      if (!userSnap.exists()) {
+        throw new Error('Target player profile not found.');
+      }
+
+      const userData = userSnap.data() as UserPublicProfile;
+      const privData = privSnap.exists() ? (privSnap.data() as { walletCoins?: number; walletGems?: number }) : null;
+      const prevClaimAtMs =
+        (userData.lastCreatorClaimAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+
+      const shouldGrantInitial =
+        enabled &&
+        canClaimCreatorMonthlyStipend({
+          creatorTick: true,
+          lastCreatorClaimMonth: userData.lastCreatorClaimMonth,
+          lastCreatorClaimAtMs: prevClaimAtMs,
+          nowMs,
+        });
+
+      const baseUserCoins = typeof userData.coins === 'number' ? userData.coins : 0;
+      const baseUserGems = typeof userData.gems === 'number' ? userData.gems : 0;
+      const basePrivCoins = typeof privData?.walletCoins === 'number' ? privData.walletCoins : 0;
+      const basePrivGems = typeof privData?.walletGems === 'number' ? privData.walletGems : 0;
+
+      if (shouldGrantInitial) {
+        coinsGranted = CREATOR_MONTHLY_COINS;
+        gemsGranted = CREATOR_MONTHLY_GEMS;
+        const nextUserCoins = Math.min(10_000_000, Math.max(baseUserCoins, basePrivCoins) + CREATOR_MONTHLY_COINS);
+        const nextUserGems = Math.min(1_000_000, Math.max(baseUserGems, basePrivGems) + CREATOR_MONTHLY_GEMS);
+
+        tx.update(userRef, {
+          creatorTick: true,
+          creatorTickGrantedAt: userData.creatorTickGrantedAt ?? now,
+          lastCreatorClaimMonth: currentMonth,
+          lastCreatorClaimAt: now,
+          coins: nextUserCoins,
+          gems: nextUserGems,
+          lastEconomyUpdate: now,
+          updatedAt: now,
+        });
+
+        if (privSnap.exists()) {
+          tx.update(privRef, {
+            walletCoins: nextUserCoins,
+            walletGems: nextUserGems,
+            updatedAt: now,
+          });
+        }
+
+        if (targetUid !== adminUid) {
+          const cleanAdminName = (adminName || 'Admin').slice(0, 60);
+          tx.set(doc(collection(db, 'economy_logs')), {
+            adminId: adminUid,
+            adminName: cleanAdminName,
+            targetUid,
+            targetUsername: userData.username,
+            type: 'coins',
+            action: 'add',
+            amount: CREATOR_MONTHLY_COINS,
+            reason: `Content Creator Tick monthly stipend (${currentMonth})`,
+            oldBalance: baseUserCoins,
+            newBalance: nextUserCoins,
+            createdAt: now,
+          });
+          tx.set(doc(collection(db, 'economy_logs')), {
+            adminId: adminUid,
+            adminName: cleanAdminName,
+            targetUid,
+            targetUsername: userData.username,
+            type: 'gems',
+            action: 'add',
+            amount: CREATOR_MONTHLY_GEMS,
+            reason: `Content Creator Tick monthly stipend (${currentMonth})`,
+            oldBalance: baseUserGems,
+            newBalance: nextUserGems,
+            createdAt: now,
+          });
+          tx.set(doc(collection(db, `users/${targetUid}/economyLog`)), {
+            adminId: adminUid,
+            adminName: cleanAdminName,
+            targetUid,
+            targetUsername: userData.username,
+            type: 'coins',
+            action: 'add',
+            amount: CREATOR_MONTHLY_COINS,
+            reason: `Content Creator Tick stipend (${currentMonth})`,
+            oldBalance: baseUserCoins,
+            newBalance: nextUserCoins,
+            createdAt: now,
+          });
+          tx.set(doc(collection(db, 'notifications')), {
+            toUid: targetUid,
+            fromUid: adminUid,
+            type: 'announcement',
+            title: 'Content Creator Tick Unlocked!',
+            body: 'You received the Gold Creator Tick + 40,000 Coins & 3,000 Gems!',
+            linkGameId: '',
+            read: false,
+            createdAt: now,
+          });
+        }
+      } else {
+        tx.update(userRef, {
+          creatorTick: enabled,
+          creatorTickGrantedAt: enabled ? (userData.creatorTickGrantedAt ?? now) : null,
+          updatedAt: now,
+        });
+      }
+
+      tx.set(doc(collection(db, 'adminLogs')), {
+        adminUid,
+        action: enabled ? 'CREATOR_TICK_GRANTED' : 'CREATOR_TICK_REVOKED',
+        targetId: targetUid,
+        summary: enabled
+          ? `Granted Gold Content Creator tick to @${userData.username}${shouldGrantInitial ? ' (+40k Coins, +3k Gems)' : ''}.`
+          : `Removed Content Creator tick from @${userData.username}.`,
+        createdAt: now,
+      });
+    });
+
+    return { coinsGranted, gemsGranted };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${targetUid}`);
+  }
+}
+
+export async function claimCreatorMonthlyStipend(uid: string): Promise<{
+  claimed: boolean;
+  coins?: number;
+  gems?: number;
+  nextCoins?: number;
+  nextGems?: number;
+  lastCreatorClaimMonth?: string;
+}> {
+  const now = serverTimestamp();
+  const nowMs = Date.now();
+  const currentMonth = getCurrentUtcMonthKey(nowMs);
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const userRef = doc(db, 'users', uid);
+      const privRef = doc(db, 'userPrivate', uid);
+      const [userSnap, privSnap] = await Promise.all([tx.get(userRef), tx.get(privRef)]);
+      if (!userSnap.exists()) return { claimed: false };
+
+      const userData = userSnap.data() as UserPublicProfile;
+      const prevClaimAtMs =
+        (userData.lastCreatorClaimAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+
+      if (
+        !canClaimCreatorMonthlyStipend({
+          creatorTick: userData.creatorTick,
+          lastCreatorClaimMonth: userData.lastCreatorClaimMonth,
+          lastCreatorClaimAtMs: prevClaimAtMs,
+          nowMs,
+        })
+      ) {
+        return { claimed: false };
+      }
+
+      const baseUserCoins = typeof userData.coins === 'number' ? userData.coins : 0;
+      const baseUserGems = typeof userData.gems === 'number' ? userData.gems : 0;
+      const nextUserCoins = baseUserCoins + CREATOR_MONTHLY_COINS;
+      const nextUserGems = baseUserGems + CREATOR_MONTHLY_GEMS;
+
+      tx.update(userRef, {
+        coins: nextUserCoins,
+        gems: nextUserGems,
+        lastCreatorClaimMonth: currentMonth,
+        lastCreatorClaimAt: now,
+        lastEconomyUpdate: now,
+        updatedAt: now,
+      });
+
+      let walletCoinsAfter = nextUserCoins;
+      let walletGemsAfter = nextUserGems;
+      if (privSnap.exists()) {
+        const privData = privSnap.data() as { walletCoins?: number; walletGems?: number };
+        walletCoinsAfter = Math.max(privData.walletCoins ?? 0, baseUserCoins) + CREATOR_MONTHLY_COINS;
+        walletGemsAfter = Math.max(privData.walletGems ?? 0, baseUserGems) + CREATOR_MONTHLY_GEMS;
+        tx.update(privRef, {
+          walletCoins: walletCoinsAfter,
+          walletGems: walletGemsAfter,
+          updatedAt: now,
+        });
+      }
+
+      return {
+        claimed: true,
+        coins: CREATOR_MONTHLY_COINS,
+        gems: CREATOR_MONTHLY_GEMS,
+        nextCoins: walletCoinsAfter,
+        nextGems: walletGemsAfter,
+        lastCreatorClaimMonth: currentMonth,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
   }
 }
 

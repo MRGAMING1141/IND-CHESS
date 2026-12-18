@@ -14,6 +14,7 @@ import {
   type CustomGameState,
 } from '../chess/customRules';
 import {
+  buildPieceFlightKeyframes,
   computeMoveDeltaSquares,
   detectCapturedPieceForMove,
   getCastlingRookCompanionMove,
@@ -26,12 +27,14 @@ import type {
   ReelSpeedMode,
 } from '../chess/types';
 import {
+  findBestAttackArrowForSelectedSquare,
   getReelSpeedTiming,
   shouldDisableReelAnimations,
   type ReelGameContext,
 } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import {
+  ReelAttackArrow,
   ReelBoardFrame,
   ReelCapturePop,
   ReelCheckmateKingSkull,
@@ -67,6 +70,15 @@ export interface BoardGameOverBanner {
   subtitle: string;
 }
 
+export interface BoardPostMatchSummary {
+  whiteAccuracy: number;
+  blackAccuracy: number;
+  bestCount: number;
+  excellentCount: number;
+  trickyCount: number;
+  blunderCount: number;
+}
+
 interface ChessBoardProps {
   fen: string;
   customState?: CustomGameState | null;
@@ -82,13 +94,18 @@ interface ChessBoardProps {
   hintMove?: { from: string; to: string } | null;
   isCheck?: boolean;
   gameOverBanner?: BoardGameOverBanner | null;
+  postMatchSummary?: BoardPostMatchSummary | null;
   reelContext?: ReelGameContext;
   reelMode?: ReelModePreference;
   reelSpeed?: ReelSpeedMode;
   reelMoveBadge?: { square: string; badge: '!!' | '??'; key: string } | null;
   reelTextPop?: { text: string; key: string | number } | null;
+  expectedMoveUci?: string | null;
+  showHintArrows?: boolean;
   onPlayAgain?: () => void;
   onAnalyzeGame?: () => void;
+  onShareOverview?: () => void;
+  onLeaveMatch?: () => void;
   onMove: (from: Square, to: Square, promotion?: PieceSymbol) => void;
 }
 
@@ -274,13 +291,18 @@ export const ChessBoard = React.memo(function ChessBoard({
   hintMove = null,
   isCheck = false,
   gameOverBanner = null,
+  postMatchSummary = null,
   reelContext = 'local',
   reelMode = 'auto',
   reelSpeed = 'fast',
   reelMoveBadge = null,
   reelTextPop = null,
+  expectedMoveUci = null,
+  showHintArrows = false,
   onPlayAgain,
   onAnalyzeGame,
+  onShareOverview,
+  onLeaveMatch,
   onMove,
 }: ChessBoardProps) {
   const [selected, setSelected] = useState<Square | null>(null);
@@ -312,6 +334,7 @@ export const ChessBoard = React.memo(function ChessBoard({
     pieces: Map<string, BoardPieceSnapshot>;
   } | null>(null);
   const captureTimerRef = useRef<number | null>(null);
+  const suppressTimerRef = useRef<number | null>(null);
   const justDraggedMoveRef = useRef<{ from: Square; to: Square } | null>(null);
   const suppressNextClickRef = useRef<boolean>(false);
 
@@ -416,6 +439,7 @@ export const ChessBoard = React.memo(function ChessBoard({
   useEffect(() => {
     return () => {
       if (captureTimerRef.current) window.clearTimeout(captureTimerRef.current);
+      if (suppressTimerRef.current) window.clearTimeout(suppressTimerRef.current);
     };
   }, []);
 
@@ -423,6 +447,7 @@ export const ChessBoard = React.memo(function ChessBoard({
     setSelected(null);
     setActiveDragPiece(null);
     pointerDragRef.current = null;
+    suppressNextClickRef.current = false;
   }, [currentBoardKey]);
 
   // Position drag layer right when dragPiece activates without waiting for another pointermove
@@ -479,17 +504,21 @@ export const ChessBoard = React.memo(function ChessBoard({
         }, reelTiming.capturePopMs);
       }
 
-      if (isCheck || (chess && chess.inCheck())) {
+      const inCheckNow =
+        isCheck ||
+        Boolean(chess && chess.inCheck()) ||
+        Boolean(customState && getAttackedKingSquares(customState, customState.turn).length > 0);
+      if (inCheckNow) {
         setReelCheckShakeKey((k) => k + 1);
       }
     }
 
-    const flightsToRun: Array<{ moveFrom: string; moveTo: string }> = [
-      { moveFrom: from, moveTo: to },
+    const flightsToRun: Array<{ moveFrom: string; moveTo: string; type: PieceSymbol }> = [
+      { moveFrom: from, moveTo: to, type: movedPiece.type },
     ];
     const rookCompanion = getCastlingRookCompanionMove(from, to, movedPiece.type);
     if (rookCompanion && currentSnapshot.get(rookCompanion.to)?.type === 'r') {
-      flightsToRun.push({ moveFrom: rookCompanion.from, moveTo: rookCompanion.to });
+      flightsToRun.push({ moveFrom: rookCompanion.from, moveTo: rookCompanion.to, type: 'r' });
     }
 
     for (const item of flightsToRun) {
@@ -505,19 +534,22 @@ export const ChessBoard = React.memo(function ChessBoard({
         }
       }
 
+      const flight = buildPieceFlightKeyframes({
+        dxSquares: delta.dxSquares,
+        dySquares: delta.dySquares,
+        style: animationStyle,
+        pieceType: item.type,
+      });
+      const baseMs = reelEnabled ? reelTiming.moveMs : 180;
+      const durationMs = Math.min(260, Math.max(150, animationStyle === 'jump' ? baseMs + 35 : baseMs));
+
       el.style.zIndex = '25';
       try {
-        const anim = el.animate(
-          [
-            { transform: `translate3d(${delta.dxSquares * 100}%, ${delta.dySquares * 100}%, 0)` },
-            { transform: 'translate3d(0, 0, 0)' },
-          ],
-          {
-            duration: 180,
-            easing: 'cubic-bezier(0.2, 0, 0.2, 1)',
-            fill: 'none',
-          },
-        );
+        const anim = el.animate(flight.keyframes, {
+          duration: durationMs,
+          easing: flight.easing,
+          fill: 'none',
+        });
         anim.onfinish = () => {
           el.style.zIndex = '';
         };
@@ -536,8 +568,10 @@ export const ChessBoard = React.memo(function ChessBoard({
     animationStyle,
     reelEnabled,
     reelTiming.capturePopMs,
+    reelTiming.moveMs,
     isCheck,
     chess,
+    customState,
   ]);
 
   const registerPieceRef = useCallback((sq: string, node: HTMLDivElement | null) => {
@@ -588,6 +622,33 @@ export const ChessBoard = React.memo(function ChessBoard({
     }
     return new Set<Square>();
   }, [chess, customState]);
+
+  const attackArrow = useMemo(() => {
+    if (
+      !reelEnabled ||
+      !selected ||
+      activeDragPiece ||
+      customState ||
+      !chess ||
+      (reelContext !== 'puzzles' &&
+        reelContext !== 'lessons' &&
+        reelContext !== 'analysis' &&
+        !showHintArrows)
+    ) {
+      return null;
+    }
+    return findBestAttackArrowForSelectedSquare(fen, selected, expectedMoveUci);
+  }, [
+    reelEnabled,
+    selected,
+    activeDragPiece,
+    customState,
+    chess,
+    reelContext,
+    showHintArrows,
+    fen,
+    expectedMoveUci,
+  ]);
 
   const attemptMove = useCallback(
     (from: Square, to: Square, viaDrag = false) => {
@@ -662,6 +723,10 @@ export const ChessBoard = React.memo(function ChessBoard({
       if (!interactive || isBoardGameOver) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
 
+      // Clear any leftover drag/click suppression state before starting a fresh gesture
+      setActiveDragPiece(null);
+      suppressNextClickRef.current = false;
+
       const grid = boardGridRef.current;
       if (!grid) return;
       const rect = grid.getBoundingClientRect();
@@ -696,7 +761,8 @@ export const ChessBoard = React.memo(function ChessBoard({
 
     if (!drag.activeDrag) {
       const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
-      if (dist < 4) return;
+      const dragThreshold = e.pointerType === 'touch' ? 9 : 4;
+      if (dist < dragThreshold) return;
       drag.activeDrag = true;
       const grid = boardGridRef.current;
       if (grid) {
@@ -745,7 +811,8 @@ export const ChessBoard = React.memo(function ChessBoard({
 
       if (drag.activeDrag) {
         suppressNextClickRef.current = true;
-        window.setTimeout(() => {
+        if (suppressTimerRef.current) window.clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = window.setTimeout(() => {
           suppressNextClickRef.current = false;
         }, 60);
         setActiveDragPiece(null);
@@ -801,6 +868,7 @@ export const ChessBoard = React.memo(function ChessBoard({
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishPointerDrag(e, false)}
           onPointerCancel={(e) => finishPointerDrag(e, true)}
+          onLostPointerCapture={(e) => finishPointerDrag(e, true)}
           onTouchMove={(e) => {
             if (pointerDragRef.current) {
               e.preventDefault();
@@ -882,6 +950,14 @@ export const ChessBoard = React.memo(function ChessBoard({
               className="w-[88%] h-[88%]"
             />
           </div>
+        )}
+
+        {attackArrow && (
+          <ReelAttackArrow
+            from={attackArrow.from}
+            to={attackArrow.to}
+            orientation={orientation}
+          />
         )}
 
         {reelEnabled && reelTextPop && (
@@ -1002,10 +1078,31 @@ export const ChessBoard = React.memo(function ChessBoard({
                   {gameOverBanner.subtitle}
                 </p>
               </div>
+              {postMatchSummary && (
+                <div className="rounded-xl bg-[#F4F5F0] dark:bg-[#101010] border border-[#E5E5E2] dark:border-[#262626] p-2.5 text-[11px] space-y-1.5">
+                  <div className="flex items-center justify-between font-mono-num font-bold">
+                    <span className="text-[#B58900] dark:text-[#E8B400]">
+                      W: {postMatchSummary.whiteAccuracy}%
+                    </span>
+                    <span className="text-[#779952]">
+                      B: {postMatchSummary.blackAccuracy}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1 font-mono-num text-[10px] text-[#52555E] dark:text-[#9CA3AF]">
+                    <span>Best {postMatchSummary.bestCount}</span>
+                    <span>Exc {postMatchSummary.excellentCount}</span>
+                    <span>Tricky {postMatchSummary.trickyCount}</span>
+                    <span className="text-rose-500 font-semibold">
+                      Blund {postMatchSummary.blunderCount}
+                    </span>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 {onPlayAgain && (
                   <button
                     type="button"
+                    data-testid="banner-play-again-btn"
                     onClick={onPlayAgain}
                     className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
                   >
@@ -1015,10 +1112,31 @@ export const ChessBoard = React.memo(function ChessBoard({
                 {onAnalyzeGame && (
                   <button
                     type="button"
+                    data-testid="banner-analyze-btn"
                     onClick={onAnalyzeGame}
                     className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#303030] text-xs font-semibold"
                   >
                     Analyze
+                  </button>
+                )}
+                {onShareOverview && (
+                  <button
+                    type="button"
+                    data-testid="banner-share-btn"
+                    onClick={onShareOverview}
+                    className="px-3.5 py-2 rounded-lg bg-[#779952] hover:bg-[#6A8A48] text-white text-xs font-semibold"
+                  >
+                    Share
+                  </button>
+                )}
+                {onLeaveMatch && (
+                  <button
+                    type="button"
+                    data-testid="banner-leave-btn"
+                    onClick={onLeaveMatch}
+                    className="px-3.5 py-2 rounded-lg border border-rose-500/35 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-semibold"
+                  >
+                    Leave
                   </button>
                 )}
                 <button

@@ -79,6 +79,7 @@ export function AnimationPreviewBoard({
   const [banner, setBanner] = useState<BoardGameOverBanner | null>(null);
   const [isCheck, setIsCheck] = useState(false);
   const [activePreset, setActivePreset] = useState<DemoPresetId>('slide');
+  const [demoRunId, setDemoRunId] = useState(0);
   const [statusNote, setStatusNote] = useState('Click any button below to test animations and sound.');
 
   const timerRef = useRef<number | null>(null);
@@ -99,6 +100,7 @@ export function AnimationPreviewBoard({
       }
 
       setActivePreset(id);
+      setDemoRunId((r) => r + 1);
       setBanner(null);
       setIsCheck(false);
       setLastMove(null);
@@ -180,9 +182,9 @@ export function AnimationPreviewBoard({
             reelSpeed={reelSpeed}
             reelTextPop={
               activePreset === 'checkmate' && banner
-                ? { text: '*CHECKMATE #*', key: `preview-mate-${autoTriggerSeq}` }
+                ? { text: '*CHECKMATE #*', key: `preview-mate-${demoRunId}` }
                 : activePreset === 'capture' && lastMove
-                  ? { text: '*knight sac*', key: `preview-sac-${autoTriggerSeq}` }
+                  ? { text: '*knight sac*', key: `preview-sac-${demoRunId}` }
                   : null
             }
             interactive={false}

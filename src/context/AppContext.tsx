@@ -72,11 +72,13 @@ import {
   SHOP_ITEMS,
 } from '../chess/shop';
 import {
+  claimCreatorMonthlyStipend,
   cleanupStaleChallengeNotifications,
   fetchActiveEvents,
   fetchNotifications,
   fetchSocialCounts,
 } from '../lib/socialService';
+import { canClaimCreatorMonthlyStipend } from '../chess/creatorTick';
 import { fetchGameById } from '../lib/multiplayerService';
 import {
   formatReadableError,
@@ -203,6 +205,7 @@ interface AppContextValue {
   equipShopItem: (itemId: string) => void;
   grantReward: (reward: RewardGrant) => void;
   claimDailyReward: () => boolean;
+  claimCreatorStipend: () => Promise<boolean>;
   toast: ToastMessage | null;
   notify: (text: string, tone?: 'info' | 'success' | 'error') => void;
   handleGoogleLogin: () => Promise<void>;
@@ -448,6 +451,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         checkIsAdmin(user),
       ]);
       setIsAdmin(adminFlag);
+      let effectivePub: UserPublicProfile | null = null;
+      let effectivePriv: UserPrivateSettings | null = priv;
+
       if (pub) {
         const suspendUntilMs =
           (pub.statusUntil as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
@@ -456,7 +462,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? { ...pub, status: 'active', statusReason: null, statusUntil: null }
             : pub;
         const verifiedProfile = await ensureOfficialVerifiedBadge(user, normalizedPub);
-        setProfile(verifiedProfile);
+        effectivePub = verifiedProfile;
+
+        if (verifiedProfile.creatorTick) {
+          const prevClaimAtMs =
+            (verifiedProfile.lastCreatorClaimAt as { toMillis?: () => number } | undefined)?.toMillis?.() ??
+            0;
+          if (
+            canClaimCreatorMonthlyStipend({
+              creatorTick: true,
+              lastCreatorClaimMonth: verifiedProfile.lastCreatorClaimMonth,
+              lastCreatorClaimAtMs: prevClaimAtMs,
+            })
+          ) {
+            try {
+              const claimRes = await claimCreatorMonthlyStipend(user.uid);
+              if (claimRes.claimed) {
+                effectivePub = {
+                  ...verifiedProfile,
+                  coins: (verifiedProfile.coins ?? 0) + (claimRes.coins ?? 0),
+                  gems: (verifiedProfile.gems ?? 0) + (claimRes.gems ?? 0),
+                  lastCreatorClaimMonth: claimRes.lastCreatorClaimMonth,
+                };
+                if (effectivePriv) {
+                  effectivePriv = {
+                    ...effectivePriv,
+                    walletCoins: claimRes.nextCoins ?? effectivePriv.walletCoins,
+                    walletGems: claimRes.nextGems ?? effectivePriv.walletGems,
+                  };
+                }
+                notify(
+                  'Content Creator monthly reward claimed: +40,000 Coins & +3,000 Gems!',
+                  'success',
+                );
+              }
+            } catch {
+              // Claim retry will succeed on next profile load / manual claim button
+            }
+          }
+        }
+
+        setProfile(effectivePub);
         setNeedsOnboarding(false);
         const onlineNow = typeof navigator !== 'undefined' ? navigator.onLine : true;
         void updateUserProfile(user.uid, { isOnline: onlineNow }).catch(() => {});
@@ -481,61 +527,72 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setNeedsOnboarding(true);
       }
-      if (priv) {
-        setPrivateSettings(priv);
+      if (effectivePriv) {
+        setPrivateSettings(effectivePriv);
         setPrefs((curr) => ({
-          theme: priv.theme === 'light' ? 'light' : 'dark',
-          boardTheme: VALID_BOARDS.has(priv.boardTheme) ? priv.boardTheme : curr.boardTheme,
+          theme: effectivePriv.theme === 'light' ? 'light' : 'dark',
+          boardTheme: VALID_BOARDS.has(effectivePriv.boardTheme) ? effectivePriv.boardTheme : curr.boardTheme,
           pieceStyle:
-            priv.pieceStyle && VALID_PIECE_STYLES.has(priv.pieceStyle)
-              ? priv.pieceStyle
+            effectivePriv.pieceStyle && VALID_PIECE_STYLES.has(effectivePriv.pieceStyle)
+              ? effectivePriv.pieceStyle
               : curr.pieceStyle,
           soundPack:
-            priv.soundPack && VALID_SOUND_PACKS.has(priv.soundPack)
-              ? priv.soundPack
+            effectivePriv.soundPack && VALID_SOUND_PACKS.has(effectivePriv.soundPack)
+              ? effectivePriv.soundPack
               : curr.soundPack,
           animationPack:
-            priv.animationPack && VALID_ANIMATION_PACKS.has(priv.animationPack)
-              ? priv.animationPack
+            effectivePriv.animationPack && VALID_ANIMATION_PACKS.has(effectivePriv.animationPack)
+              ? effectivePriv.animationPack
               : curr.animationPack,
           reelMode:
-            priv.reelMode === 'on' || priv.reelMode === 'off' || priv.reelMode === 'auto'
-              ? priv.reelMode
+            effectivePriv.reelMode === 'on' ||
+            effectivePriv.reelMode === 'off' ||
+            effectivePriv.reelMode === 'auto'
+              ? effectivePriv.reelMode
               : curr.reelMode,
           reelSpeed:
-            priv.reelSpeed === 'fast' || priv.reelSpeed === 'cinematic'
-              ? priv.reelSpeed
+            effectivePriv.reelSpeed === 'fast' || effectivePriv.reelSpeed === 'cinematic'
+              ? effectivePriv.reelSpeed
               : curr.reelSpeed,
-          soundEnabled: priv.soundEnabled,
+          soundEnabled: effectivePriv.soundEnabled,
           soundVolume:
-            typeof priv.soundVolume === 'number' && Number.isFinite(priv.soundVolume)
-              ? Math.min(1, Math.max(0, priv.soundVolume))
+            typeof effectivePriv.soundVolume === 'number' && Number.isFinite(effectivePriv.soundVolume)
+              ? Math.min(1, Math.max(0, effectivePriv.soundVolume))
               : curr.soundVolume,
           pieceAnimation:
-            priv.pieceAnimation && VALID_ANIMATIONS.has(priv.pieceAnimation)
-              ? priv.pieceAnimation
+            effectivePriv.pieceAnimation && VALID_ANIMATIONS.has(effectivePriv.pieceAnimation)
+              ? effectivePriv.pieceAnimation
               : curr.pieceAnimation,
-          showCoordinates: priv.showCoordinates,
+          showCoordinates: effectivePriv.showCoordinates,
           showHintArrows:
-            typeof priv.showHintArrows === 'boolean' ? priv.showHintArrows : curr.showHintArrows,
+            typeof effectivePriv.showHintArrows === 'boolean'
+              ? effectivePriv.showHintArrows
+              : curr.showHintArrows,
         }));
 
-        if (pub) {
+        if (effectivePub) {
           const baseline = estimateBaselineExpFromStats({
-            gamesPlayed: pub.gamesPlayed,
-            wins: pub.wins,
-            puzzlesSolved: pub.puzzlesSolved,
+            gamesPlayed: effectivePub.gamesPlayed,
+            wins: effectivePub.wins,
+            puzzlesSolved: effectivePub.puzzlesSolved,
             lessonsCompleted: loadCompletedLessons().length,
           });
           const localW = loadPlayerWallet(user.uid, baseline);
           const effectiveCloudPriv =
-            pub.lastEconomyUpdate && (typeof pub.coins === 'number' || typeof pub.gems === 'number')
+            effectivePub.lastEconomyUpdate &&
+            (typeof effectivePub.coins === 'number' || typeof effectivePub.gems === 'number')
               ? {
-                  ...priv,
-                  walletCoins: typeof pub.coins === 'number' ? pub.coins : priv.walletCoins,
-                  walletGems: typeof pub.gems === 'number' ? pub.gems : priv.walletGems,
+                  ...effectivePriv,
+                  walletCoins:
+                    typeof effectivePub.coins === 'number'
+                      ? Math.max(effectivePub.coins, effectivePriv.walletCoins ?? 0)
+                      : effectivePriv.walletCoins,
+                  walletGems:
+                    typeof effectivePub.gems === 'number'
+                      ? Math.max(effectivePub.gems, effectivePriv.walletGems ?? 0)
+                      : effectivePriv.walletGems,
                 }
-              : priv;
+              : effectivePriv;
           const merged = mergeCloudAndLocalWallet(localW, effectiveCloudPriv, baseline);
           walletRef.current = merged.wallet;
           setWallet(merged.wallet);
@@ -545,13 +602,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             new Set([
               ...DEFAULT_OWNED_SHOP_ITEMS,
               ...loadOwnedShopItems(user.uid),
-              ...(Array.isArray(priv.ownedShopItems) ? priv.ownedShopItems : []),
+              ...(Array.isArray(effectivePriv.ownedShopItems) ? effectivePriv.ownedShopItems : []),
             ]),
           );
           setOwnedShopItems(mergedOwned);
           saveOwnedShopItems(mergedOwned, user.uid);
 
-          if (merged.needsCloudBackfill || !Array.isArray(priv.ownedShopItems)) {
+          if (merged.needsCloudBackfill || !Array.isArray(effectivePriv.ownedShopItems)) {
             void updateUserPrivateSettings(user.uid, {
               lastDailyClaimDate: merged.wallet.lastDailyClaimDate,
               walletCoins: merged.wallet.coins,
@@ -716,12 +773,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [activeOnlineGameId, uid]);
 
   const handleGoogleLogin = useCallback(async () => {
+    if (typeof window !== 'undefined' && window.self === window.top) {
+      const host = window.location.hostname.toLowerCase();
+      if (host !== 'indchess.vercel.app' && host !== 'localhost' && host !== '127.0.0.1') {
+        notify('Redirecting to verified domain https://indchess.vercel.app for Google Sign-In...', 'info');
+        window.location.href = `https://indchess.vercel.app${window.location.pathname}${window.location.search}${window.location.hash}`;
+        return;
+      }
+    }
     try {
       await signInWithGoogle();
       notify('Signed in with Google.', 'success');
     } catch (err) {
+      const code = (err as { code?: unknown } | null)?.code;
       const msg = err instanceof Error ? err.message : 'Google Sign-In failed.';
-      if (!msg.includes('popup-closed-by-user')) {
+      if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+        notify(
+          'Google Sign-In is only verified on https://indchess.vercel.app. Open https://indchess.vercel.app to sign in.',
+          'error',
+        );
+      } else if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        notify(
+          'Sign-in popup was blocked. Allow popups or open https://indchess.vercel.app in Chrome/Safari.',
+          'error',
+        );
+      } else if (!msg.includes('popup-closed-by-user') && code !== 'auth/popup-closed-by-user') {
         notify(msg, 'error');
       }
     }
@@ -942,6 +1018,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [firebaseUser, profile, notify, activeEvents]);
 
+  const claimCreatorStipend = useCallback(async () => {
+    if (!firebaseUser || !profile?.creatorTick) return false;
+    try {
+      const res = await claimCreatorMonthlyStipend(firebaseUser.uid);
+      if (!res.claimed) {
+        notify('Monthly Content Creator stipend was already claimed for this cycle.', 'info');
+        return false;
+      }
+      chessSound.playUiClick();
+      notify('Content Creator monthly reward claimed: +40,000 Coins & +3,000 Gems!', 'success');
+      await loadUserRecords(firebaseUser);
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to claim Content Creator stipend.', 'error');
+      return false;
+    }
+  }, [firebaseUser, profile?.creatorTick, notify, loadUserRecords]);
+
+
   const requestPaidHint = useCallback((): { ok: boolean; reason?: string; hintsRemainingAfter?: number } => {
     const userUid = profile?.uid ?? null;
     const stored = loadDailyHints(userUid);
@@ -1030,7 +1125,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const effectiveUserElo = profile ? profile.rating : botStats.practiceElo;
-  const adaptiveBot = computeAdaptiveBotProfile(effectiveUserElo, botStats);
+  const adaptiveBot = useMemo(
+    () => computeAdaptiveBotProfile(effectiveUserElo, botStats),
+    [effectiveUserElo, botStats],
+  );
   const levelInfo = useMemo(() => computePlayerLevel(wallet.exp), [wallet.exp]);
   const dailyClaimAvailable = canClaimDailyReward(wallet.lastDailyClaimDate);
   const dailyPuzzleStatus = useMemo(() => {
@@ -1094,6 +1192,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         equipShopItem,
         grantReward,
         claimDailyReward,
+        claimCreatorStipend,
         toast,
         notify,
         handleGoogleLogin,

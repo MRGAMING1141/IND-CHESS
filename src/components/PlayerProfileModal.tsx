@@ -13,6 +13,7 @@ import { COUNTRIES, type FriendRequestDoc, type FriendshipDoc, type UserPublicPr
 import { calculateWinRate } from '../chess/elo';
 import { isPlayerOnline } from '../chess/hardening';
 import { VerifiedBadge } from './VerifiedBadge';
+import { CreatorBadge } from './CreatorBadge';
 import { AvatarDisplay } from './AvatarDisplay';
 
 const CHALLENGE_PRESETS = ['1+0', '3+0', '5+0', '10+0', '15+10', '∞'] as const;
@@ -92,6 +93,7 @@ export function PlayerProfileModal({
                   {player.displayName}
                 </h2>
                 {player.verified && <VerifiedBadge size={18} />}
+                {player.creatorTick && <CreatorBadge size={18} />}
               </div>
               <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span className="font-mono-num">@{player.username}</span>

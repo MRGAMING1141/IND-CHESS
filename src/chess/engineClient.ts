@@ -97,20 +97,46 @@ class ChessEngineClient {
         ? { ...overrides, maxDepth: budget.maxDepth }
         : undefined;
 
-    const worker = this.getWorker();
-    if (!worker) {
-      return findBestMove(fen, {
+    const runSync = () =>
+      findBestMove(fen, {
         ...effectiveOverrides,
         difficulty,
         timeLimitMs: budget.timeLimitMs,
         deterministic,
       });
+
+    const worker = this.getWorker();
+    if (!worker) {
+      return runSync();
     }
     const id = this.nextId++;
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
+      const timeoutMs = Math.max(2500, budget.timeLimitMs + 2800);
+      const timer = window.setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        this.worker?.terminate();
+        this.worker = null;
+        try {
+          resolve(runSync());
+        } catch {
+          resolve(null);
+        }
+      }, timeoutMs);
+
       this.pending.set(id, {
-        resolve: (v) => resolve(v as EngineSearchResult | null),
-        reject,
+        resolve: (v) => {
+          window.clearTimeout(timer);
+          resolve(v as EngineSearchResult | null);
+        },
+        reject: () => {
+          window.clearTimeout(timer);
+          try {
+            resolve(runSync());
+          } catch {
+            resolve(null);
+          }
+        },
       });
       worker.postMessage({
         id,
@@ -137,15 +163,39 @@ class ChessEngineClient {
       hints.memoryGb,
       hints.isTouchMobile,
     );
+    const runSync = () => chooseCustomAiMove(state, difficulty, budget.timeLimitMs);
     const worker = this.getWorker();
     if (!worker) {
-      return chooseCustomAiMove(state, difficulty, budget.timeLimitMs);
+      return runSync();
     }
     const id = this.nextId++;
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
+      const timeoutMs = Math.max(2500, budget.timeLimitMs + 2800);
+      const timer = window.setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        this.worker?.terminate();
+        this.worker = null;
+        try {
+          resolve(runSync());
+        } catch {
+          resolve(null);
+        }
+      }, timeoutMs);
+
       this.pending.set(id, {
-        resolve: (v) => resolve(v as { move: CustomMove; evalCpWhite: number } | null),
-        reject,
+        resolve: (v) => {
+          window.clearTimeout(timer);
+          resolve(v as { move: CustomMove; evalCpWhite: number } | null);
+        },
+        reject: () => {
+          window.clearTimeout(timer);
+          try {
+            resolve(runSync());
+          } catch {
+            resolve(null);
+          }
+        },
       });
       worker.postMessage({
         id,
@@ -160,7 +210,7 @@ class ChessEngineClient {
   async analyzePgn(
     pgn: string,
     depth: number = 2,
-  ): Promise<{ moves: AnalyzedMove[]; whiteAccuracy: number; blackAccuracy: number }> {
+  ): Promise<ReturnType<typeof analyzeGamePgn>> {
     const hints = getDeviceHints();
     const safeDepth = hints.isTouchMobile ? Math.min(depth, 2) : depth;
     const worker = this.getWorker();
@@ -169,10 +219,27 @@ class ChessEngineClient {
     }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        this.worker?.terminate();
+        this.worker = null;
+        try {
+          resolve(analyzeGamePgn(pgn, 1));
+        } catch (err) {
+          reject(err instanceof Error ? err : new Error('Analysis timeout'));
+        }
+      }, 6500);
+
       this.pending.set(id, {
-        resolve: (v) =>
-          resolve(v as { moves: AnalyzedMove[]; whiteAccuracy: number; blackAccuracy: number }),
-        reject,
+        resolve: (v) => {
+          window.clearTimeout(timer);
+          resolve(v as ReturnType<typeof analyzeGamePgn>);
+        },
+        reject: (err) => {
+          window.clearTimeout(timer);
+          reject(err);
+        },
       });
       worker.postMessage({ id, type: 'analyze', pgn, depth: safeDepth });
     });

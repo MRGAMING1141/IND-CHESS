@@ -26,9 +26,11 @@ import {
 import { fetchUserProfile } from '../lib/authService';
 import { createOnlineRoom } from '../lib/multiplayerService';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { QrCodeCard } from '../components/QrCodeCard';
+import { buildChallengeQrUrl, buildFriendQrUrl } from '../chess/qrLinks';
 import { isPlayerOnline } from '../chess/hardening';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
@@ -266,6 +268,7 @@ export function FriendsPage() {
             <div className="flex items-center gap-1.5 text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
               <span className="truncate">{u.displayName}</span>
               {u.verified && <VerifiedBadge size={15} />}
+              {u.creatorTick && <CreatorBadge size={15} />}
               <span className="font-mono-num text-xs font-normal text-[#52555E] dark:text-[#9CA3AF]">
                 @{u.username}
               </span>
@@ -419,7 +422,7 @@ export function FriendsPage() {
             <QrCodeCard
               title="Share Friend QR"
               subtitle="Ask your friend to scan this QR code or open the link to connect."
-              value={`${window.location.origin}${window.location.pathname}?addFriend=${encodeURIComponent(profile.username)}`}
+              value={buildFriendQrUrl(window.location.origin, '/', profile.username)}
               badgeText={`@${profile.username}`}
               compact
               onCopied={() => notify('Copied your friend add link!', 'success')}
@@ -430,7 +433,7 @@ export function FriendsPage() {
               <QrCodeCard
                 title={`1v1 Custom Challenge (${qrChallengeRoom.tc})`}
                 subtitle="Scan with a second phone or share the link to launch the 1v1 match immediately."
-                value={`${window.location.origin}${window.location.pathname}?join=${qrChallengeRoom.roomCode}`}
+                value={buildChallengeQrUrl(window.location.origin, '/', qrChallengeRoom.roomCode)}
                 badgeText={`Code ${qrChallengeRoom.roomCode}`}
                 compact
                 onCopied={() => notify('Copied 1v1 match invite link!', 'success')}
@@ -565,6 +568,7 @@ export function FriendsPage() {
                               {peer?.displayName || peerName}
                             </span>
                             {peer?.verified && <VerifiedBadge size={15} />}
+                            {peer?.creatorTick && <CreatorBadge size={15} />}
                             <span className="font-mono-num text-xs font-normal text-[#52555E] dark:text-[#9CA3AF]">
                               @{peerName}
                             </span>

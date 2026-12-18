@@ -129,6 +129,10 @@ export interface UserPublicProfile {
   ticketBanUntil?: unknown;
   isOnline: boolean;
   verified?: boolean;
+  creatorTick?: boolean;
+  creatorTickGrantedAt?: unknown;
+  lastCreatorClaimMonth?: string;
+  lastCreatorClaimAt?: unknown;
   lastRatedGameId?: string;
   lastRatedAt?: unknown;
   lastSeenAt: unknown;
@@ -332,7 +336,26 @@ export interface ChessLesson {
   successMessage: string;
 }
 
-export type MoveClassification = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+export type MoveClassification =
+  | 'brilliant'
+  | 'best'
+  | 'excellent'
+  | 'tricky'
+  | 'good'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'blunder';
+
+export interface MoveQualityCounts {
+  brilliant: number;
+  best: number;
+  excellent: number;
+  tricky: number;
+  good: number;
+  inaccuracy: number;
+  mistake: number;
+  blunder: number;
+}
 
 export interface AnalyzedMove {
   ply: number;
@@ -348,6 +371,18 @@ export interface AnalyzedMove {
   bestMoveSan: string;
   cpLoss: number;
   classification: MoveClassification;
+}
+
+export interface AnalysisReportSummary {
+  moves: AnalyzedMove[];
+  whiteAccuracy: number;
+  blackAccuracy: number;
+  countsWhite: MoveQualityCounts;
+  countsBlack: MoveQualityCounts;
+  countsTotal: MoveQualityCounts;
+  bestMoment?: AnalyzedMove | null;
+  biggestBlunder?: AnalyzedMove | null;
+  analysisMs?: number;
 }
 
 export const BOARD_THEMES: Record<

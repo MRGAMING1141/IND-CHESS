@@ -15,6 +15,7 @@ import { ChessBoard } from '../components/ChessBoard';
 import { getDailyPuzzle } from '../chess/puzzles';
 import { computeDailyPuzzleStreakUpdate } from '../chess/progression';
 import { loadCachedPuzzles } from '../lib/localStore';
+import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import { recordPuzzleAttemptToCloud } from '../lib/socialService';
 import type { ChessPuzzle } from '../chess/types';
@@ -92,6 +93,7 @@ export function PuzzlesPage() {
   } | null>(null);
   const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
   const replyTimerRef = useRef<number | null>(null);
+  const reelClearTimerRef = useRef<number | null>(null);
 
   const categories = [
     'All',
@@ -128,6 +130,22 @@ export function PuzzlesPage() {
     [sortedPuzzles, categoryFilter, difficultyFilter, dailyPuzzle.id],
   );
 
+  function clearReelFeedbackTimers() {
+    if (reelClearTimerRef.current) {
+      window.clearTimeout(reelClearTimerRef.current);
+      reelClearTimerRef.current = null;
+    }
+  }
+
+  function scheduleReelFeedbackClear() {
+    clearReelFeedbackTimers();
+    const timing = getReelSpeedTiming(prefs.reelSpeed);
+    reelClearTimerRef.current = window.setTimeout(() => {
+      setReelMoveBadge(null);
+      setReelTextPop(null);
+    }, Math.max(timing.badgeMs, timing.textPopMs) + 250);
+  }
+
   function clearPendingReply() {
     if (replyTimerRef.current) {
       window.clearTimeout(replyTimerRef.current);
@@ -138,6 +156,7 @@ export function PuzzlesPage() {
 
   function loadPuzzle(p: ChessPuzzle) {
     clearPendingReply();
+    clearReelFeedbackTimers();
     setActivePuzzle(p);
     setChess(new Chess(p.fen));
     setStepIndex(0);
@@ -163,6 +182,10 @@ export function PuzzlesPage() {
       if (replyTimerRef.current) {
         window.clearTimeout(replyTimerRef.current);
         replyTimerRef.current = null;
+      }
+      if (reelClearTimerRef.current) {
+        window.clearTimeout(reelClearTimerRef.current);
+        reelClearTimerRef.current = null;
       }
     };
   }, []);
@@ -272,6 +295,7 @@ export function PuzzlesPage() {
       setStatus('wrong');
       setReelMoveBadge({ square: to, badge: '??', key: `wrong-${Date.now()}` });
       setReelTextPop({ text: '*oops ??*', key: Date.now() });
+      scheduleReelFeedbackClear();
       chessSound.playCapture();
       recordResult(false);
       notify('Not the strongest continuation. Try again or use a hint.', 'error');
@@ -297,6 +321,7 @@ export function PuzzlesPage() {
         text: next.isCheckmate() ? '*CHECKMATE #*' : isSacText ? '*knight sac*' : '*BRILLIANT !!*',
         key: Date.now(),
       });
+      scheduleReelFeedbackClear();
       chessSound.playCheckmate(true);
       recordResult(true);
       if (activePuzzle.id !== dailyPuzzle.id || dailyPuzzleStatus.completedToday) {
@@ -312,6 +337,7 @@ export function PuzzlesPage() {
       text: isSacText ? '*knight sac*' : mv.captured === 'q' ? '*free queen*' : '*clean !!*',
       key: Date.now(),
     });
+    scheduleReelFeedbackClear();
     if (mv.captured) chessSound.playCapture();
     else chessSound.playMove();
 
@@ -511,6 +537,8 @@ export function PuzzlesPage() {
             reelSpeed={prefs.reelSpeed}
             reelMoveBadge={reelMoveBadge}
             reelTextPop={reelTextPop}
+            expectedMoveUci={status !== 'solved' ? activePuzzle.solution[stepIndex] : null}
+            showHintArrows={prefs.showHintArrows}
             showCoordinates={prefs.showCoordinates}
             interactive={status !== 'solved' && !awaitingReply}
             allowedColor={chess.turn()}

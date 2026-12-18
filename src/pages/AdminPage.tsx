@@ -22,6 +22,7 @@ import { useApp } from '../context/AppContext';
 import {
   adminPublishAnnouncement,
   adminResolveReport,
+  adminSetUserCreatorTick,
   adminSetUserVerified,
   adminUpdateActiveEvents,
   cancelFriendRequest,
@@ -39,6 +40,7 @@ import {
 } from '../lib/economyModerationService';
 import { createOnlineRoom } from '../lib/multiplayerService';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AdminEconomy } from './AdminEconomy';
 import { AdminTickets } from './AdminTickets';
@@ -243,6 +245,34 @@ export function AdminPage() {
       await loadData();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to update verified badge.', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleCreatorTick(target: UserPublicProfile) {
+    if (!firebaseUser) return;
+    setBusyId(`creator_${target.uid}`);
+    try {
+      const next = !target.creatorTick;
+      const res = await adminSetUserCreatorTick(
+        firebaseUser.uid,
+        profile?.username || firebaseUser.email || 'Admin',
+        target.uid,
+        next,
+      );
+      if (next) {
+        const rewardNote =
+          res.coinsGranted > 0
+            ? ` (+${res.coinsGranted.toLocaleString()} Coins & +${res.gemsGranted.toLocaleString()} Gems)`
+            : '';
+        notify(`Content Creator tick granted to @${target.username}${rewardNote}.`, 'success');
+      } else {
+        notify(`Removed Content Creator tick from @${target.username}.`, 'success');
+      }
+      await loadData();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update Content Creator tick.', 'error');
     } finally {
       setBusyId(null);
     }
@@ -673,6 +703,7 @@ export function AdminPage() {
                     <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5 flex-wrap">
                       <span>{u.displayName}</span>
                       {u.verified && <VerifiedBadge size={16} />}
+                      {u.creatorTick && <CreatorBadge size={16} />}
                       <span className="font-mono-num font-normal text-xs text-[#52555E] dark:text-[#9CA3AF]">
                         @{u.username}
                       </span>
@@ -731,6 +762,38 @@ export function AdminPage() {
                     >
                       <BadgeCheck size={13} />
                       {u.verified ? 'Verified' : 'Verify tick'}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid={`admin-creator-tick-${u.uid}`}
+                      disabled={busyId === `creator_${u.uid}`}
+                      onClick={() => void handleToggleCreatorTick(u)}
+                      title="Grant/revoke Gold Content Creator tick (+40k Coins & +3k Gems/month)"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
+                        u.creatorTick
+                          ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
+                          : 'border-[#D8D8D4] dark:border-[#2C303C]'
+                      }`}
+                    >
+                      <Sparkles size={13} />
+                      {u.creatorTick ? 'Creator ✓' : 'Creator tick'}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid={`admin-creator-tick-${u.uid}`}
+                      disabled={busyId === `creator_${u.uid}`}
+                      onClick={() => void handleToggleCreatorTick(u)}
+                      title="Grant/revoke Gold Content Creator tick (+40k Coins & +3k Gems/month)"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
+                        u.creatorTick
+                          ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
+                          : 'border-[#D8D8D4] dark:border-[#2C303C]'
+                      }`}
+                    >
+                      <Sparkles size={13} />
+                      {u.creatorTick ? 'Creator ✓' : 'Creator tick'}
                     </button>
 
                     <button

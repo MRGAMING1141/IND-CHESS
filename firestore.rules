@@ -79,6 +79,7 @@ service cloud.firestore {
         'statusReason', 'statusUntil', 'bannedAt', 'bannedBy', 'role',
         'coins', 'gems', 'lastEconomyUpdate', 'ticketBanUntil',
         'isOnline', 'verified',
+        'creatorTick', 'creatorTickGrantedAt', 'lastCreatorClaimMonth', 'lastCreatorClaimAt',
         'lastRatedGameId', 'lastRatedAt',
         'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
       ])
@@ -122,6 +123,10 @@ service cloud.firestore {
       && (!('ticketBanUntil' in data) || data.ticketBanUntil == null || data.ticketBanUntil is timestamp)
       && data.isOnline is bool
       && (!('verified' in data) || data.verified is bool)
+      && (!('creatorTick' in data) || data.creatorTick is bool)
+      && (!('creatorTickGrantedAt' in data) || data.creatorTickGrantedAt == null || data.creatorTickGrantedAt is timestamp)
+      && (!('lastCreatorClaimMonth' in data) || (data.lastCreatorClaimMonth is string && data.lastCreatorClaimMonth.size() <= 7 && (data.lastCreatorClaimMonth == '' || data.lastCreatorClaimMonth.matches('^\\d{4}-\\d{2}$'))))
+      && (!('lastCreatorClaimAt' in data) || data.lastCreatorClaimAt == null || data.lastCreatorClaimAt is timestamp)
       && (!('lastRatedGameId' in data) || (data.lastRatedGameId is string && data.lastRatedGameId.size() <= 128))
       && (!('lastRatedAt' in data) || data.lastRatedAt is timestamp)
       && data.lastSeenAt is timestamp
@@ -528,6 +533,10 @@ service cloud.firestore {
         && incoming().lastSeenAt == request.time
         && incoming().usernameChangedAt == request.time
         && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
+        && (!('creatorTick' in incoming()) || incoming().creatorTick == false || isAdmin())
+        && (!('creatorTickGrantedAt' in incoming()) || incoming().creatorTickGrantedAt == null || isAdmin())
+        && (!('lastCreatorClaimMonth' in incoming()) || incoming().lastCreatorClaimMonth == '' || isAdmin())
+        && (!('lastCreatorClaimAt' in incoming()) || incoming().lastCreatorClaimAt == null || isAdmin())
         && (incoming().usernameLower != 'ind_chess' || isAdmin())
         && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower));
       allow update: if isVerifiedUser()
@@ -544,6 +553,8 @@ service cloud.firestore {
             && incoming().status == existing().status
             && (!('role' in incoming()) || incoming().role == 'user' || ('role' in existing() && incoming().role == existing().role))
             && (!('verified' in incoming()) || ('verified' in existing() && incoming().verified == existing().verified))
+            && (!('creatorTick' in incoming()) || ('creatorTick' in existing() && incoming().creatorTick == existing().creatorTick))
+            && (!('creatorTickGrantedAt' in incoming()) || ('creatorTickGrantedAt' in existing() && incoming().creatorTickGrantedAt == existing().creatorTickGrantedAt))
             && (
               // Branch A: Profile metadata & avatar update (no ELO, no username, no admin status)
               (
@@ -601,6 +612,25 @@ service cloud.firestore {
                   existing().rating + getAfter(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId)).data.delta
                 )
                 && incoming().highestRating == (incoming().rating > existing().highestRating ? incoming().rating : existing().highestRating)
+              )
+              // Branch E: Monthly Content Creator Stipend (+40,000 Coins & +3,000 Gems once per month)
+              || (
+                'creatorTick' in existing()
+                && existing().creatorTick == true
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'coins', 'gems', 'lastCreatorClaimMonth', 'lastCreatorClaimAt', 'lastEconomyUpdate', 'updatedAt'
+                ])
+                && 'lastCreatorClaimMonth' in incoming()
+                && incoming().lastCreatorClaimMonth is string
+                && incoming().lastCreatorClaimMonth.matches('^\\d{4}-\\d{2}$')
+                && (!('lastCreatorClaimMonth' in existing()) || incoming().lastCreatorClaimMonth != existing().lastCreatorClaimMonth)
+                && 'lastCreatorClaimAt' in incoming()
+                && incoming().lastCreatorClaimAt == request.time
+                && 'lastEconomyUpdate' in incoming()
+                && incoming().lastEconomyUpdate == request.time
+                && (!('lastCreatorClaimAt' in existing()) || existing().lastCreatorClaimAt == null || request.time >= existing().lastCreatorClaimAt + duration.value(28, 'd'))
+                && incoming().coins == (('coins' in existing() && existing().coins is number ? existing().coins : 0) + 40000)
+                && incoming().gems == (('gems' in existing() && existing().gems is number ? existing().gems : 0) + 3000)
               )
             )
           )

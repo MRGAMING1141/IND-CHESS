@@ -96,7 +96,7 @@ export function classifyReelMoveEvent(input: {
   if (input.isCheckmate || input.san.includes('#')) {
     return {
       text: '*CHECKMATE #*',
-      badge: input.classification === 'best' ? '!!' : null,
+      badge: input.classification === 'best' || input.classification === 'brilliant' ? '!!' : null,
     };
   }
   if (input.classification === 'blunder' || input.classification === 'mistake') {
@@ -105,19 +105,34 @@ export function classifyReelMoveEvent(input: {
       badge: '??',
     };
   }
+  if (input.classification === 'brilliant') {
+    return {
+      text: input.pieceMoved === 'n' ? '*knight sac*' : '*BRILLIANT !!*',
+      badge: '!!',
+    };
+  }
   if (input.isSacrifice && input.pieceMoved === 'n') {
     return {
       text: '*knight sac*',
       badge: '!!',
     };
   }
-  if (input.capturedPiece === 'q' && input.classification === 'best') {
+  if (
+    input.capturedPiece === 'q' &&
+    (input.classification === 'best' || input.classification === 'excellent' || input.classification === 'tricky')
+  ) {
     return {
       text: '*free queen*',
       badge: '!!',
     };
   }
-  if (input.classification === 'best') {
+  if (input.classification === 'tricky') {
+    return {
+      text: input.isCheck ? '*tricky check!*' : '*tricky!*',
+      badge: '!!',
+    };
+  }
+  if (input.classification === 'best' || input.classification === 'excellent') {
     return {
       text: input.isCheck ? '*check!!*' : null,
       badge: '!!',
@@ -168,4 +183,49 @@ export function findBestAttackArrowForSelectedSquare(
   } catch {
     return null;
   }
+}
+
+export interface LiveReelFeedback {
+  moveBadge: { square: string; badge: '!!' | '??'; key: string } | null;
+  textPop: { text: string; key: string } | null;
+}
+
+/**
+ * Generates punchy Reel Mode badge + meme text feedback for live moves (AI, Local, Custom, Online).
+ */
+export function buildLiveReelFeedbackForMove(input: {
+  san: string;
+  to: string;
+  pieceMoved: string;
+  capturedPiece?: string;
+  isCheck?: boolean;
+  isCheckmate?: boolean;
+  moveKey: string;
+}): LiveReelFeedback {
+  if (input.isCheckmate || input.san.includes('#')) {
+    return {
+      moveBadge: { square: input.to, badge: '!!', key: `mate-${input.moveKey}` },
+      textPop: { text: '*CHECKMATE #*', key: `mate-pop-${input.moveKey}` },
+    };
+  }
+  if (input.capturedPiece === 'q') {
+    return {
+      moveBadge: { square: input.to, badge: '!!', key: `q-${input.moveKey}` },
+      textPop: { text: '*free queen*', key: `q-pop-${input.moveKey}` },
+    };
+  }
+  const isCheck = Boolean(input.isCheck || input.san.includes('+'));
+  if (isCheck && input.pieceMoved === 'n' && input.capturedPiece) {
+    return {
+      moveBadge: { square: input.to, badge: '!!', key: `nsac-${input.moveKey}` },
+      textPop: { text: '*knight sac*', key: `nsac-pop-${input.moveKey}` },
+    };
+  }
+  if (isCheck) {
+    return {
+      moveBadge: { square: input.to, badge: '!!', key: `chk-${input.moveKey}` },
+      textPop: { text: '*check!!*', key: `chk-pop-${input.moveKey}` },
+    };
+  }
+  return { moveBadge: null, textPop: null };
 }
