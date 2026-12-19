@@ -548,8 +548,8 @@ export const ChessBoard = React.memo(function ChessBoard({
         style: animationStyle,
         pieceType: item.type,
       });
-      const baseMs = reelEnabled ? reelTiming.moveMs : 180;
-      const durationMs = Math.min(260, Math.max(150, animationStyle === 'jump' ? baseMs + 35 : baseMs));
+      const baseMs = reelEnabled ? Math.min(reelTiming.moveMs, 130) : 110;
+      const durationMs = Math.min(150, Math.max(90, animationStyle === 'jump' ? baseMs + 25 : baseMs));
 
       el.style.zIndex = '25';
       try {
@@ -807,8 +807,8 @@ export const ChessBoard = React.memo(function ChessBoard({
       if (!interactive || isBoardGameOver) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
 
-      // Clear any leftover drag/click suppression state before starting a fresh gesture
-      setActiveDragPiece(null);
+      // Clear any leftover drag/click suppression state without triggering redundant re-renders
+      setActiveDragPiece((curr) => (curr ? null : curr));
       suppressNextClickRef.current = false;
 
       const grid = boardGridRef.current;

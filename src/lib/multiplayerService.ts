@@ -1801,19 +1801,52 @@ export function subscribeToGameMessages(
   onMessages: (messages: GameChatMessage[]) => void,
   onError?: (error: unknown) => void,
 ): Unsubscribe {
-  const q = query(
-    collection(db, 'games', gameId, 'messages'),
-    orderBy('createdAt', 'asc'),
-    limit(60),
-  );
-  return onSnapshot(
-    q,
+  const colRef = collection(db, 'games', gameId, 'messages');
+  let activeUnsub: Unsubscribe | null = null;
+  let cancelled = false;
+  let usedFallback = false;
+
+  const mapDocs = (snapDocs: { id: string; data: () => unknown }[]) => {
+    const mapped = snapDocs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<GameChatMessage, 'id'>),
+    }));
+    mapped.sort((a, b) => {
+      const ta = timestampToMs(a.createdAt) || Number.MAX_SAFE_INTEGER;
+      const tb = timestampToMs(b.createdAt) || Number.MAX_SAFE_INTEGER;
+      return ta - tb;
+    });
+    return mapped;
+  };
+
+  const attachFallback = () => {
+    if (cancelled || usedFallback) return;
+    usedFallback = true;
+    const fallbackQ = query(colRef, limit(60));
+    activeUnsub = onSnapshot(
+      fallbackQ,
+      (snap) => onMessages(mapDocs(snap.docs)),
+      (error) => {
+        if (onError) {
+          onError(error);
+          return;
+        }
+        handleFirestoreError(error, OperationType.LIST, `games/${gameId}/messages`);
+      },
+    );
+  };
+
+  const orderedQ = query(colRef, orderBy('createdAt', 'desc'), limit(60));
+  activeUnsub = onSnapshot(
+    orderedQ,
     (snap) => {
-      onMessages(
-        snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GameChatMessage, 'id'>) })),
-      );
+      onMessages(mapDocs(snap.docs));
     },
     (error) => {
+      if (!usedFallback) {
+        attachFallback();
+        return;
+      }
       if (onError) {
         onError(error);
         return;
@@ -1821,6 +1854,11 @@ export function subscribeToGameMessages(
       handleFirestoreError(error, OperationType.LIST, `games/${gameId}/messages`);
     },
   );
+
+  return () => {
+    cancelled = true;
+    if (activeUnsub) activeUnsub();
+  };
 }
 
 export async function sendGameChatMessage(

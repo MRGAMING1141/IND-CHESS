@@ -230,10 +230,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [searchingOnline, setSearchingOnline] = useState(false);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [chatMessages, setChatMessages] = useState<GameChatMessage[]>([]);
+  const [pendingChatMessages, setPendingChatMessages] = useState<GameChatMessage[]>([]);
   const [localChatMessages, setLocalChatMessages] = useState<LocalChatEntry[]>([
     { id: 'init', senderName: 'IND Bot', text: 'Ready for a match! Send a quick message anytime.', isBot: true },
   ]);
   const [chatInput, setChatInput] = useState('');
+  const [optimisticOnlineMove, setOptimisticOnlineMove] = useState<{
+    gameId: string;
+    baseMoveCount: number;
+    fen: string;
+    pgn: string;
+    from: Square;
+    to: Square;
+  } | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState<'cheating' | 'chat_abuse' | 'harassment' | 'other'>('cheating');
@@ -697,11 +707,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   useEffect(() => {
     if (!onlineGame?.id || !canReadOnlineChat) {
       setChatMessages([]);
+      setPendingChatMessages([]);
       return;
     }
     const unsubMsg = subscribeToGameMessages(
       onlineGame.id,
-      setChatMessages,
+      (msgs) => {
+        setChatMessages(msgs);
+        setPendingChatMessages((prev) =>
+          prev.filter(
+            (p) => !msgs.some((m) => m.senderUid === p.senderUid && m.text === p.text),
+          ),
+        );
+      },
       (err) => {
         notify(
           err instanceof Error ? err.message : 'Unable to sync match chat.',
@@ -713,6 +731,34 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       unsubMsg();
     };
   }, [onlineGame?.id, canReadOnlineChat, notify]);
+
+  // Clear optimistic online move once server state catches up or match changes
+  useEffect(() => {
+    if (!optimisticOnlineMove) return;
+    if (
+      !onlineGame ||
+      onlineGame.id !== optimisticOnlineMove.gameId ||
+      onlineGame.status !== 'active' ||
+      onlineGame.moveCount > optimisticOnlineMove.baseMoveCount
+    ) {
+      setOptimisticOnlineMove(null);
+    }
+  }, [onlineGame, optimisticOnlineMove]);
+
+  const displayedOnlineChat = useMemo(() => {
+    if (!onlineGame) return [];
+    return pendingChatMessages.length > 0
+      ? [...chatMessages, ...pendingChatMessages]
+      : chatMessages;
+  }, [onlineGame, chatMessages, pendingChatMessages]);
+
+  // Always keep newest chat message visible
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [displayedOnlineChat.length, localChatMessages.length]);
 
   // 5-second serverTimestamp heartbeat while participating in an active online game (paused while offline)
   useEffect(() => {
@@ -804,21 +850,27 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
   }, [onlineGame, profile, saveLocalGame, refreshProfile, grantReward]);
 
-  // Active board instance (either synced online game or local chess state)
+  // Active board instance (either synced online game with instant optimistic move or local chess state)
   const displayChess = useMemo(() => {
     if (!onlineGame) return chess;
     const g = new Chess();
-    if (onlineGame.pgn) {
+    const useOptimistic =
+      optimisticOnlineMove &&
+      optimisticOnlineMove.gameId === onlineGame.id &&
+      optimisticOnlineMove.baseMoveCount === onlineGame.moveCount;
+    const pgnSource = useOptimistic ? optimisticOnlineMove.pgn : onlineGame.pgn;
+    const fenSource = useOptimistic ? optimisticOnlineMove.fen : onlineGame.fen;
+    if (pgnSource) {
       try {
-        g.loadPgn(onlineGame.pgn);
+        g.loadPgn(pgnSource);
         return g;
       } catch {
         // Fallback to FEN
       }
     }
-    g.load(onlineGame.fen);
+    g.load(fenSource);
     return g;
-  }, [onlineGame, chess]);
+  }, [onlineGame, optimisticOnlineMove, chess]);
 
   // Play crisp move/capture/castle/check sound + Reel pop when online moveCount advances
   useEffect(() => {
@@ -886,6 +938,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     if (customGame) {
       return lastCustomMove ? { from: lastCustomMove.from, to: lastCustomMove.to } : null;
     }
+    if (
+      optimisticOnlineMove &&
+      onlineGame &&
+      optimisticOnlineMove.gameId === onlineGame.id &&
+      optimisticOnlineMove.baseMoveCount === onlineGame.moveCount
+    ) {
+      return { from: optimisticOnlineMove.from, to: optimisticOnlineMove.to };
+    }
     if (lastVerbose) {
       return { from: lastVerbose.from, to: lastVerbose.to };
     }
@@ -896,7 +956,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       };
     }
     return null;
-  }, [customGame, lastCustomMove, lastVerbose, onlineGame?.lastMoveUci]);
+  }, [customGame, lastCustomMove, optimisticOnlineMove, onlineGame, lastVerbose]);
 
   const isGameOver = onlineGame
     ? onlineGame.status === 'completed' || onlineGame.status === 'aborted'
@@ -1485,16 +1545,71 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             : null;
       if (!myColor || onlineGame.turn !== myColor) return;
 
+      // Apply move optimistically on local board (0ms lag) before Firestore confirms
+      const localCheck = new Chess();
+      if (onlineGame.pgn) {
+        try {
+          localCheck.loadPgn(onlineGame.pgn);
+        } catch {
+          localCheck.load(onlineGame.fen);
+        }
+      } else {
+        localCheck.load(onlineGame.fen);
+      }
+      const appliedLocal = localCheck.move({ from, to, promotion });
+      if (!appliedLocal) return;
+
+      const baseMoveCount = onlineGame.moveCount;
+      prevOnlineMoveRef.current = { gameId: onlineGame.id, moveCount: baseMoveCount + 1 };
+      setOptimisticOnlineMove({
+        gameId: onlineGame.id,
+        baseMoveCount,
+        fen: localCheck.fen(),
+        pgn: localCheck.pgn(),
+        from,
+        to,
+      });
+
+      if (onlineGame.status === 'active') {
+        if (localCheck.inCheck()) chessSound.playCheck();
+        else if (appliedLocal.captured) chessSound.playCapture();
+        else if (appliedLocal.san.startsWith('O-O')) chessSound.playCastle();
+        else chessSound.playMove();
+      }
+      triggerLiveReelFeedback({
+        san: appliedLocal.san,
+        to: appliedLocal.to,
+        pieceMoved: appliedLocal.piece,
+        capturedPiece: appliedLocal.captured,
+        isCheck: localCheck.inCheck(),
+        isCheckmate: localCheck.isCheckmate(),
+        moveKey: `online-${onlineGame.id}-${baseMoveCount + 1}`,
+      });
+
       onlineMovePendingRef.current = true;
       try {
-        await submitOnlineMove(
+        const ok = await submitOnlineMove(
           onlineGame.id,
           from,
           to,
           promotion,
           profile,
         );
+        if (!ok) {
+          setOptimisticOnlineMove((curr) =>
+            curr && curr.gameId === onlineGame.id && curr.baseMoveCount === baseMoveCount
+              ? null
+              : curr,
+          );
+          prevOnlineMoveRef.current = { gameId: onlineGame.id, moveCount: baseMoveCount };
+        }
       } catch (err) {
+        setOptimisticOnlineMove((curr) =>
+          curr && curr.gameId === onlineGame.id && curr.baseMoveCount === baseMoveCount
+            ? null
+            : curr,
+        );
+        prevOnlineMoveRef.current = { gameId: onlineGame.id, moveCount: baseMoveCount };
         notify(err instanceof Error ? err.message : 'Move could not be saved.', 'error');
       } finally {
         onlineMovePendingRef.current = false;
@@ -2103,10 +2218,21 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         notify('Sign in to send messages in online rooms.', 'info');
         return;
       }
+      const tempId = `pending_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const pendingMsg: GameChatMessage = {
+        id: tempId,
+        senderUid: profile.uid,
+        senderName: profile.username,
+        text: clean,
+        createdAt: { seconds: Math.floor(Date.now() / 1000) },
+      };
+      setPendingChatMessages((prev) => [...prev.slice(-19), pendingMsg]);
+      setChatInput('');
       try {
         await sendGameChatMessage(onlineGame.id, profile, clean);
-        setChatInput('');
       } catch (err) {
+        setPendingChatMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setChatInput(clean);
         notify(err instanceof Error ? err.message : 'Could not send message.', 'error');
       }
       return;
@@ -3512,14 +3638,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               </span>
             </div>
 
-            <div className="max-h-24 overflow-y-auto space-y-1.5 pr-1">
-              {(onlineGame ? chatMessages : localChatMessages).length === 0 ? (
+            <div ref={chatScrollRef} className="max-h-28 overflow-y-auto space-y-1.5 pr-1">
+              {(onlineGame ? displayedOnlineChat : localChatMessages).length === 0 ? (
                 <p className="text-xs text-[#52555E] dark:text-[#8E93A0]">
                   Say hello or good luck. Links and spam are automatically blocked.
                 </p>
               ) : onlineGame ? (
-                chatMessages.map((m) => (
-                  <div key={m.id} className="text-xs leading-snug">
+                displayedOnlineChat.map((m) => (
+                  <div key={m.id} className={`text-xs leading-snug ${m.id.startsWith('pending_') ? 'opacity-65' : ''}`}>
                     <span className="font-semibold text-[#B58900] dark:text-[#E8B400] mr-1.5">
                       {m.senderName}:
                     </span>

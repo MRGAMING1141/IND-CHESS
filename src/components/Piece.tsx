@@ -33,9 +33,16 @@ export const Piece = React.memo(function Piece({
   blunderShake = false,
   registerPieceRef,
 }: PieceProps) {
+  const handleRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (registerPieceRef) registerPieceRef(square, node);
+    },
+    [registerPieceRef, square],
+  );
+
   return (
     <div
-      ref={registerPieceRef ? (node) => registerPieceRef(square, node) : undefined}
+      ref={registerPieceRef ? handleRef : undefined}
       style={isHidden ? { opacity: 0 } : undefined}
       className={`w-full h-full flex items-center justify-center piece-gpu pointer-events-none select-none ${
         isAnimating ? 'z-20' : 'z-[1]'
