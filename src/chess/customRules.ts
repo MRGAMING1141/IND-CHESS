@@ -28,6 +28,7 @@ export interface CustomMove {
 
 export interface CustomGameState {
   board: (CustomPiece | null)[][]; // [rankIdx 0..7 where 0=rank 8, 7=rank 1][fileIdx 0..7 where 0=a, 7=h]
+  initialFen?: string;
   turn: PieceColor;
   enPassantTarget: Square | null;
   halfMoveClock: number;
@@ -263,6 +264,7 @@ export function createCustomGame(white: CustomArmyCounts, black: CustomArmyCount
     result: '*',
     resultReason: '',
   };
+  state.initialFen = customStateToFen(state);
   return state;
 }
 
@@ -586,6 +588,7 @@ export function applyCustomMove(
     fullMoveNumber: state.turn === 'b' ? state.fullMoveNumber + 1 : state.fullMoveNumber,
     history: [...state.history, chosen],
     startingMultiKing: state.startingMultiKing,
+    initialFen: state.initialFen,
     whiteArmy: state.whiteArmy,
     blackArmy: state.blackArmy,
     result: '*',
@@ -657,12 +660,49 @@ function scoreMoveOrder(move: CustomMove): number {
   return s;
 }
 
+function quiescenceCustom(
+  state: CustomGameState,
+  alpha: number,
+  beta: number,
+  deadlineMs: number,
+  qDepth: number,
+): number {
+  if (state.result !== '*') {
+    if (state.result === '1/2-1/2') return 0;
+    const whiteWins = state.result === '1-0';
+    const sideWins = (whiteWins && state.turn === 'w') || (!whiteWins && state.turn === 'b');
+    return sideWins ? 50000 : -50000;
+  }
+
+  const cp = evaluateCustomPositionWhiteCp(state);
+  const standPat = state.turn === 'w' ? cp : -cp;
+  if (standPat >= beta) return beta;
+  let a = Math.max(alpha, standPat);
+  if (qDepth <= 0 || Date.now() > deadlineMs) return a;
+
+  const captures = getCustomLegalMoves(state).filter((m) => m.captured || m.promotion);
+  if (captures.length === 0) return a;
+  captures.sort((aMv, bMv) => scoreMoveOrder(bMv) - scoreMoveOrder(aMv));
+
+  const limit = Math.min(captures.length, 16);
+  for (let i = 0; i < limit; i++) {
+    const applied = applyCustomMove(state, captures[i].from, captures[i].to, captures[i].promotion);
+    if (!applied) continue;
+    const score = -quiescenceCustom(applied.nextState, -beta, -a, deadlineMs, qDepth - 1);
+    if (score >= beta) return beta;
+    if (score > a) a = score;
+    if (Date.now() > deadlineMs) break;
+  }
+  return a;
+}
+
 function negamaxCustom(
   state: CustomGameState,
   depth: number,
   alpha: number,
   beta: number,
   deadlineMs: number,
+  enableQ: boolean,
 ): number {
   if (state.result !== '*') {
     if (state.result === '1/2-1/2') return 0;
@@ -672,6 +712,9 @@ function negamaxCustom(
   }
 
   if (depth === 0 || Date.now() > deadlineMs) {
+    if (enableQ && Date.now() <= deadlineMs) {
+      return quiescenceCustom(state, alpha, beta, deadlineMs, 2);
+    }
     const cp = evaluateCustomPositionWhiteCp(state);
     return state.turn === 'w' ? cp : -cp;
   }
@@ -688,7 +731,7 @@ function negamaxCustom(
   for (let i = 0; i < maxBranch; i++) {
     const applied = applyCustomMove(state, moves[i].from, moves[i].to, moves[i].promotion);
     if (!applied) continue;
-    const val = -negamaxCustom(applied.nextState, depth - 1, -beta, -a, deadlineMs);
+    const val = -negamaxCustom(applied.nextState, depth - 1, -beta, -a, deadlineMs, enableQ);
     if (val > best) best = val;
     if (val > a) a = val;
     if (a >= beta) break;
@@ -719,7 +762,8 @@ export function chooseCustomAiMove(
   }
 
   const depth = difficulty === 'Easy' ? 1 : difficulty === 'Medium' ? 2 : 3;
-  const deadlineMs = Date.now() + Math.max(120, Math.min(800, budgetMs));
+  const enableQ = difficulty !== 'Easy';
+  const deadlineMs = Date.now() + Math.max(150, Math.min(1100, budgetMs));
 
   let bestMove = moves[0];
   let bestScore = -Infinity;
@@ -727,7 +771,7 @@ export function chooseCustomAiMove(
   for (const move of moves) {
     const applied = applyCustomMove(state, move.from, move.to, move.promotion);
     if (!applied) continue;
-    let score = -negamaxCustom(applied.nextState, depth - 1, -Infinity, Infinity, deadlineMs);
+    let score = -negamaxCustom(applied.nextState, depth - 1, -Infinity, Infinity, deadlineMs, enableQ);
     if (difficulty === 'Easy') {
       score += Math.random() * 80 - 40;
     }
@@ -766,4 +810,13 @@ export function customStateToFen(state: CustomGameState): string {
     rows.push(rowStr);
   }
   return `${rows.join('/')} ${state.turn} - ${state.enPassantTarget ?? '-'} ${state.halfMoveClock} ${state.fullMoveNumber}`;
+}
+
+export function customGameToPgn(state: CustomGameState): string {
+  const startFen = state.initialFen || customStateToFen(state);
+  const moves = state.history
+    .map((m, idx) => (idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ${m.san}` : m.san))
+    .join(' ');
+  const resultTag = state.result && state.result !== '*' ? state.result : '*';
+  return `[Event "IND Chess Custom Match"]\n[SetUp "1"]\n[FEN "${startFen}"]\n[Result "${resultTag}"]\n\n${moves}${moves && resultTag !== '*' ? ` ${resultTag}` : resultTag !== '*' ? resultTag : ''}`;
 }

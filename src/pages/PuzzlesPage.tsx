@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
+import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
 import { getDailyPuzzle } from '../chess/puzzles';
 import { computeDailyPuzzleStreakUpdate } from '../chess/progression';
 import { loadCachedPuzzles } from '../lib/localStore';
@@ -94,6 +95,7 @@ export function PuzzlesPage() {
   const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
   const replyTimerRef = useRef<number | null>(null);
   const reelClearTimerRef = useRef<number | null>(null);
+  const missedCurrentStepRef = useRef<boolean>(false);
 
   const categories = [
     'All',
@@ -157,6 +159,7 @@ export function PuzzlesPage() {
   function loadPuzzle(p: ChessPuzzle) {
     clearPendingReply();
     clearReelFeedbackTimers();
+    missedCurrentStepRef.current = false;
     setActivePuzzle(p);
     setChess(new Chess(p.fen));
     setStepIndex(0);
@@ -172,6 +175,7 @@ export function PuzzlesPage() {
   useEffect(() => {
     if (dailyPuzzleRequested) {
       setCategoryFilter('Daily');
+      setDifficultyFilter('All');
       loadPuzzle(dailyPuzzle);
       consumeDailyPuzzleRequest();
     }
@@ -297,7 +301,10 @@ export function PuzzlesPage() {
       setReelTextPop({ text: '*oops ??*', key: Date.now() });
       scheduleReelFeedbackClear();
       chessSound.playCapture();
-      recordResult(false);
+      if (!missedCurrentStepRef.current) {
+        missedCurrentStepRef.current = true;
+        recordResult(false);
+      }
       notify('Not the strongest continuation. Try again or use a hint.', 'error');
       return;
     }
@@ -306,6 +313,7 @@ export function PuzzlesPage() {
     const mv = next.move({ from, to, promotion });
     if (!mv) return;
 
+    missedCurrentStepRef.current = false;
     setLastMove({ from, to });
     setHintMove(null);
     setStatus('solving');
@@ -376,6 +384,17 @@ export function PuzzlesPage() {
   }
 
   function goToNextPuzzle() {
+    if (categoryFilter === 'Daily') {
+      setCategoryFilter('All');
+      setDifficultyFilter('All');
+      const nextUnsolved = sortedPuzzles.find(
+        (p) => p.id !== activePuzzle.id && !puzzleProgress.solvedIds.includes(p.id),
+      );
+      const fallbackIdx = sortedPuzzles.findIndex((p) => p.id === activePuzzle.id);
+      const next = nextUnsolved ?? sortedPuzzles[(fallbackIdx + 1) % sortedPuzzles.length];
+      loadPuzzle(next);
+      return;
+    }
     const list = filteredPuzzles.length > 0 ? filteredPuzzles : sortedPuzzles;
     const idx = list.findIndex((p) => p.id === activePuzzle.id);
     const next = list[(idx + 1) % list.length];
@@ -387,18 +406,18 @@ export function PuzzlesPage() {
   const isViewingDaily = activePuzzle.id === dailyPuzzle.id;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#1E2128] pb-5">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E5E5E2] dark:border-[#1E2128] pb-3.5">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
             Tactical Puzzles
           </h1>
-          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+          <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
             Sorted easiest to hardest so beginners build pattern recognition step by step.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 text-xs">
+        <div className="flex flex-wrap items-center gap-5 text-xs">
           <div>
             <span className="text-[#52555E] dark:text-[#8E93A0] block">Rating</span>
             <span className="font-mono-num text-lg font-bold">{displayRating}</span>
@@ -430,7 +449,7 @@ export function PuzzlesPage() {
       {/* Daily Puzzle Streak & Escalating Reward Bonus Banner */}
       <section
         data-testid="daily-puzzle-streak-card"
-        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3"
       >
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -446,8 +465,8 @@ export function PuzzlesPage() {
             {dailyPuzzleStatus.completedToday
               ? `Today's Daily Puzzle (${dailyPuzzle.title}) is complete. Come back tomorrow UTC to extend your streak.`
               : dailyPuzzleStatus.atRisk
-                ? `Streak at risk! Solve today's Daily Puzzle (${dailyPuzzle.title}) before UTC midnight to reach ${dailyPuzzleStatus.nextStreakIfSolvedToday} days.`
-                : `Solve today's Daily Puzzle (${dailyPuzzle.title}) to earn a streak bonus and build daily momentum.`}
+                ? `Streak at risk! Solve today's ${dailyPuzzle.difficulty} Daily Puzzle (${dailyPuzzle.rating}) before UTC midnight to reach ${dailyPuzzleStatus.nextStreakIfSolvedToday} days.`
+                : `Solve today's ${dailyPuzzle.difficulty} Daily Puzzle (${dailyPuzzle.rating}) to earn a streak bonus and build daily momentum.`}
           </p>
         </div>
 
@@ -456,8 +475,16 @@ export function PuzzlesPage() {
             <div className="text-[11px] font-medium text-[#52555E] dark:text-[#8E93A0]">
               {dailyPuzzleStatus.completedToday ? 'Earned Today' : `Day ${dailyPuzzleStatus.nextStreakIfSolvedToday} Bonus`}
             </div>
-            <div className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
-              +{dailyPuzzleStatus.nextBonus.coins} Coins · +{dailyPuzzleStatus.nextBonus.gems} Gems · +{dailyPuzzleStatus.nextBonus.exp} EXP
+            <div className="flex flex-wrap items-center gap-2 font-mono-num text-xs font-bold mt-0.5">
+              <span className="inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]">
+                <CoinIcon size={13} /> +{dailyPuzzleStatus.nextBonus.coins}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#38BDF8]">
+                <GemIcon size={13} /> +{dailyPuzzleStatus.nextBonus.gems}
+              </span>
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <ExpIcon size={13} /> +{dailyPuzzleStatus.nextBonus.exp}
+              </span>
             </div>
           </div>
 
@@ -490,9 +517,9 @@ export function PuzzlesPage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Interactive Puzzle Board */}
-        <div className="lg:col-span-7 max-w-[580px] w-full mx-auto lg:mx-0 space-y-3">
+        <div className="lg:col-span-7 max-w-[480px] xl:max-w-[500px] w-full mx-auto lg:mx-0 space-y-2.5">
           {/* Spotlight banner when viewing today's challenge */}
           {isViewingDaily && (
             <div
@@ -518,10 +545,12 @@ export function PuzzlesPage() {
                   DAILY
                 </span>
               )}
-              {activePuzzle.title}
+              {status === 'solved' ? activePuzzle.title : isViewingDaily ? "Today's Challenge" : 'Find the Best Move'}
             </span>
             <span className="font-mono-num shrink-0">
-              {activePuzzle.difficulty} · {activePuzzle.category} · {activePuzzle.rating}
+              {status === 'solved'
+                ? `${activePuzzle.difficulty} · ${activePuzzle.category} · ${activePuzzle.rating}`
+                : `${activePuzzle.difficulty} · ${activePuzzle.rating}`}
             </span>
           </div>
 
@@ -537,8 +566,8 @@ export function PuzzlesPage() {
             reelSpeed={prefs.reelSpeed}
             reelMoveBadge={reelMoveBadge}
             reelTextPop={reelTextPop}
-            expectedMoveUci={status !== 'solved' ? activePuzzle.solution[stepIndex] : null}
-            showHintArrows={prefs.showHintArrows}
+            expectedMoveUci={status !== 'solved' && hintMove ? activePuzzle.solution[stepIndex] : null}
+            showHintArrows={prefs.showHintArrows && Boolean(hintMove)}
             showCoordinates={prefs.showCoordinates}
             interactive={status !== 'solved' && !awaitingReply}
             allowedColor={chess.turn()}
@@ -625,8 +654,16 @@ export function PuzzlesPage() {
                       : 'Reward Earned'}
                   </span>
                 </div>
-                <div className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400]">
-                  +{lastEarnedReward.coins} Coins · +{lastEarnedReward.gems} Gems · +{lastEarnedReward.exp} EXP
+                <div className="flex flex-wrap items-center gap-2.5 font-mono-num font-bold">
+                  <span className="inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]">
+                    <CoinIcon size={13} /> +{lastEarnedReward.coins}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#38BDF8]">
+                    <GemIcon size={13} /> +{lastEarnedReward.gems}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                    <ExpIcon size={13} /> +{lastEarnedReward.exp} EXP
+                  </span>
                 </div>
               </div>
             )}
@@ -645,6 +682,7 @@ export function PuzzlesPage() {
                 onClick={() => {
                   chessSound.playUiClick();
                   setCategoryFilter('Daily');
+                  setDifficultyFilter('All');
                   loadPuzzle(dailyPuzzle);
                 }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
@@ -655,7 +693,7 @@ export function PuzzlesPage() {
             </div>
 
             {/* Quick Category Filter Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin">
+            <div className="flex flex-wrap items-center gap-1.5">
               {categories.map((c) => {
                 const active = categoryFilter === c;
                 const count = categoryCounts[c] ?? 0;
@@ -666,6 +704,10 @@ export function PuzzlesPage() {
                     onClick={() => {
                       chessSound.playUiClick();
                       setCategoryFilter(c);
+                      if (c === 'Daily') {
+                        setDifficultyFilter('All');
+                        loadPuzzle(dailyPuzzle);
+                      }
                     }}
                     className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                       active
@@ -697,8 +739,9 @@ export function PuzzlesPage() {
                 <select
                   id="puz-diff"
                   value={difficultyFilter}
+                  disabled={categoryFilter === 'Daily'}
                   onChange={(e) => setDifficultyFilter(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] text-xs"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] text-xs disabled:opacity-50"
                 >
                   {difficulties.map((d) => (
                     <option key={d} value={d}>
@@ -714,7 +757,14 @@ export function PuzzlesPage() {
                 <select
                   id="puz-cat"
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCategoryFilter(val);
+                    if (val === 'Daily') {
+                      setDifficultyFilter('All');
+                      loadPuzzle(dailyPuzzle);
+                    }
+                  }}
                   className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] text-xs"
                 >
                   {categories.map((c) => (
@@ -728,9 +778,11 @@ export function PuzzlesPage() {
 
             <div className="max-h-96 overflow-y-auto divide-y divide-[#E5E5E2] dark:divide-[#1E2128] border-t border-[#E5E5E2] dark:border-[#1E2128]">
               {filteredPuzzles.map((p, idx) => {
-                const isSolved = puzzleProgress.solvedIds.includes(p.id);
-                const isCurrent = p.id === activePuzzle.id;
                 const isDaily = p.id === dailyPuzzle.id;
+                const isSolved =
+                  puzzleProgress.solvedIds.includes(p.id) ||
+                  (isDaily && dailyPuzzleStatus.completedToday);
+                const isCurrent = p.id === activePuzzle.id;
                 return (
                   <button
                     key={p.id}

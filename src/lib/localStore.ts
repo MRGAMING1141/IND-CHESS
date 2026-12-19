@@ -421,6 +421,8 @@ export function saveBotStreakStats(stats: BotStreakStats): void {
   }
 }
 
+let memoryEphemeralDeviceId: string | null = null;
+
 /** Persistent per-device identifier used to prevent same-device rated self-farming */
 export function getOrCreateDeviceId(): string {
   try {
@@ -436,7 +438,14 @@ export function getOrCreateDeviceId(): string {
     localStorage.setItem(KEYS.deviceId, next);
     return next;
   } catch {
-    return 'dev_ephemeral';
+    if (!memoryEphemeralDeviceId) {
+      const randomPart =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID().replace(/-/g, '')
+          : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+      memoryEphemeralDeviceId = `dev_eph_${randomPart.slice(0, 28)}`;
+    }
+    return memoryEphemeralDeviceId;
   }
 }
 

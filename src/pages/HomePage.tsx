@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
+import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
 import { applyEventMultipliers } from '../chess/shop';
 import { chessSound } from '../chess/sound';
 import { getDailyPuzzle } from '../chess/puzzles';
@@ -367,10 +368,20 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                 <Gift size={18} />
                 {dailyClaimAvailable ? 'Claim Daily Reward' : 'Daily Reward Claimed'}
               </span>
-              <span className="font-mono-num text-xs font-semibold">
-                {dailyClaimAvailable
-                  ? `+${dailyPreview.coins} Coins · +${dailyPreview.gems} Gems`
-                  : 'Come back tomorrow'}
+              <span className="font-mono-num text-xs font-semibold inline-flex items-center gap-1.5">
+                {dailyClaimAvailable ? (
+                  <>
+                    <span className="inline-flex items-center gap-1">
+                      <CoinIcon size={13} /> +{dailyPreview.coins}
+                    </span>
+                    <span className="opacity-70">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <GemIcon size={13} /> +{dailyPreview.gems}
+                    </span>
+                  </>
+                ) : (
+                  'Come back tomorrow'
+                )}
               </span>
             </button>
           </div>
@@ -431,10 +442,25 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                       {dailyPuzzleStatus.completedToday ? 'Solved' : 'Active'}
                     </span>
                   </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate mt-0.5">
-                    {dailyPuzzleStatus.completedToday
-                      ? `Streak maintained (${dailyPuzzleStatus.effectiveStreak}d) · Next bonus tomorrow`
-                      : `${todayPuzzle.title} · +${dailyPuzzleStatus.nextBonus.coins}C +${dailyPuzzleStatus.nextBonus.gems}G +${dailyPuzzleStatus.nextBonus.exp}EXP`}
+                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    {dailyPuzzleStatus.completedToday ? (
+                      <span className="truncate">
+                        Streak maintained ({dailyPuzzleStatus.effectiveStreak}d) · Next bonus tomorrow
+                      </span>
+                    ) : (
+                      <>
+                        <span>{todayPuzzle.difficulty} · {todayPuzzle.rating}</span>
+                        <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400]">
+                          <CoinIcon size={12} />+{dailyPuzzleStatus.nextBonus.coins}
+                        </span>
+                        <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                          <GemIcon size={12} />+{dailyPuzzleStatus.nextBonus.gems}
+                        </span>
+                        <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
+                          <ExpIcon size={12} />+{dailyPuzzleStatus.nextBonus.exp}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

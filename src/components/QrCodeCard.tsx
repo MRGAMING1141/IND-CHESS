@@ -8,6 +8,8 @@ interface QrCodeCardProps {
   subtitle: string;
   value: string;
   badgeText?: string;
+  copyLabel?: string;
+  copiedLabel?: string;
   compact?: boolean;
   onCopied?: () => void;
 }
@@ -17,6 +19,8 @@ export function QrCodeCard({
   subtitle,
   value,
   badgeText,
+  copyLabel = 'Copy code',
+  copiedLabel = 'Code copied',
   compact = false,
   onCopied,
 }: QrCodeCardProps) {
@@ -100,7 +104,7 @@ export function QrCodeCard({
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold transition-colors"
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
-            {copied ? 'Link copied' : 'Copy share link'}
+            {copied ? copiedLabel : copyLabel}
           </button>
         </div>
       </div>

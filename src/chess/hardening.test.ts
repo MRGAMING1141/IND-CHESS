@@ -170,6 +170,12 @@ test('formatReadableError strips raw Firestore auth JSON blobs into user-friendl
   assert.equal(msg.includes('userId'), false);
   assert.match(msg, /permissions/i);
   assert.equal(formatReadableError('Room code not found.'), 'Room code not found.');
+  const joinDiag =
+    'Join blocked by Firestore (permission-denied · room=waiting · rated=no · seat=black · auth=ok).';
+  assert.equal(formatReadableError(joinDiag), joinDiag);
+  const authExpired =
+    'Could not join room: your sign-in session expired. Please sign out and sign in again.';
+  assert.equal(formatReadableError(authExpired), authExpired);
 });
 
 test('computeMatchEloDeltas applies gamesPlayed K-factor to caller actual color', () => {

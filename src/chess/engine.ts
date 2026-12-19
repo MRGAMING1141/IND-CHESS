@@ -97,47 +97,101 @@ const PST_MAP: Record<PieceSymbol, number[]> = {
   k: KING_MG_PST,
 };
 
-// Small classical opening book keyed by first 4 FEN fields
+// Expanded classical opening book keyed by first 4 FEN fields for authentic 1000–2200+ ELO openings
 const OPENING_BOOK: Record<string, string[]> = {
+  // Starting position
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -': ['e2e4', 'd2d4', 'c2c4', 'g1f3'],
+  // vs 1. e4
   'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -': ['e7e5', 'c7c5', 'e7e6', 'c7c6'],
-  'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -': ['d7d5', 'g8f6', 'e7e6'],
   'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -': ['g1f3', 'f1c4', 'b1c3'],
   'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -': ['b8c6', 'g8f6'],
+  // Ruy Lopez & Italian & Scotch
   'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -': ['f1b5', 'f1c4', 'd2d4'],
+  'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq -': ['a7a6', 'g8f6'],
+  'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq -': ['b5a4', 'b5c6'],
+  'r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq -': ['g8f6', 'd7d6'],
+  'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -': ['f8c5', 'g8f6'],
+  'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -': ['c2c3', 'd2d3', 'e1g1'],
+  'r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq -': ['e5d4'],
+  // Sicilian
   'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -': ['g1f3', 'b1c3', 'c2c3'],
+  'rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -': ['d7d6', 'b8c6', 'e7e6'],
+  'rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -': ['d2d4', 'f1b5'],
+  'rnbqkbnr/pp2pppp/3p4/2p5/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq -': ['c5d4'],
+  'rnbqkbnr/pp2pppp/3p4/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq -': ['f3d4'],
+  // French & Caro-Kann
+  'rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -': ['d2d4', 'd2d3'],
+  'rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq -': ['d7d5'],
+  'rnbqkbnr/ppp2ppp/4p3/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq -': ['b1c3', 'b1d2', 'e4e5'],
+  'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -': ['d2d4', 'b1c3'],
+  'rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq -': ['d7d5'],
+  // vs 1. d4 (Queen's Gambit, London, KID)
+  'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -': ['d7d5', 'g8f6', 'e7e6'],
   'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -': ['c2c4', 'g1f3', 'c1f4'],
+  'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq -': ['e7e6', 'c7c6', 'd5c4'],
+  'rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq -': ['b1c3', 'g1f3'],
+  'rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq -': ['g1f3', 'b1c3'],
+  'rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -': ['c2c4', 'g1f3', 'c1f4'],
+  'rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq -': ['e7e6', 'g7g6', 'c7c5'],
+  'rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq -': ['b1c3', 'g1f3'],
+  // vs 1. c4 / 1. Nf3
+  'rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq -': ['e7e5', 'g8f6', 'e7e6'],
+  'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq -': ['d7d5', 'g8f6', 'c7c5'],
 };
 
 const MATE_SCORE = 100000;
 
 /**
- * Static board evaluation in centipawns from White's perspective (+ = White better, - = Black better).
+ * Fast static evaluation without triggering full legal move generation (checkmate/stalemate).
+ * Used at search leaves and quiescence stand-pat for 3x–5x search throughput.
  */
-export function evaluatePositionWhiteCp(game: Chess): number {
-  if (game.isCheckmate()) {
-    return game.turn() === 'w' ? -MATE_SCORE : MATE_SCORE;
-  }
-  if (game.isDraw() || game.isStalemate() || game.isThreefoldRepetition() || game.isInsufficientMaterial()) {
-    return 0;
-  }
-
+function evaluateStaticWhiteCp(game: Chess): number {
   const board = game.board();
   let whiteMaterial = 0;
   let blackMaterial = 0;
   let whiteBishops = 0;
   let blackBishops = 0;
+  let whiteQueens = 0;
+  let blackQueens = 0;
+
+  const whitePawnsPerFile = [0, 0, 0, 0, 0, 0, 0, 0];
+  const blackPawnsPerFile = [0, 0, 0, 0, 0, 0, 0, 0];
+  const whitePawnRanks: { r: number; c: number }[] = [];
+  const blackPawnRanks: { r: number; c: number }[] = [];
+  const whiteRooks: { r: number; c: number }[] = [];
+  const blackRooks: { r: number; c: number }[] = [];
+  let whiteKing: { r: number; c: number } | null = null;
+  let blackKing: { r: number; c: number } | null = null;
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const piece = board[r][c];
-      if (!piece || piece.type === 'k') continue;
+      if (!piece) continue;
+      if (piece.type === 'k') {
+        if (piece.color === 'w') whiteKing = { r, c };
+        else blackKing = { r, c };
+        continue;
+      }
       if (piece.color === 'w') {
         whiteMaterial += PIECE_VALUES[piece.type];
         if (piece.type === 'b') whiteBishops++;
+        else if (piece.type === 'q') whiteQueens++;
+        else if (piece.type === 'p') {
+          whitePawnsPerFile[c]++;
+          whitePawnRanks.push({ r, c });
+        } else if (piece.type === 'r') {
+          whiteRooks.push({ r, c });
+        }
       } else {
         blackMaterial += PIECE_VALUES[piece.type];
         if (piece.type === 'b') blackBishops++;
+        else if (piece.type === 'q') blackQueens++;
+        else if (piece.type === 'p') {
+          blackPawnsPerFile[c]++;
+          blackPawnRanks.push({ r, c });
+        } else if (piece.type === 'r') {
+          blackRooks.push({ r, c });
+        }
       }
     }
   }
@@ -157,29 +211,131 @@ export function evaluatePositionWhiteCp(game: Chess): number {
   }
 
   // Bishop pair bonus
-  if (whiteBishops >= 2) score += 30;
-  if (blackBishops >= 2) score -= 30;
+  if (whiteBishops >= 2) score += 32;
+  if (blackBishops >= 2) score -= 32;
+
+  // Pawn structure: doubled, isolated, and passed pawns
+  for (let c = 0; c < 8; c++) {
+    if (whitePawnsPerFile[c] > 1) score -= (whitePawnsPerFile[c] - 1) * 14;
+    if (blackPawnsPerFile[c] > 1) score += (blackPawnsPerFile[c] - 1) * 14;
+  }
+
+  for (const p of whitePawnRanks) {
+    const hasLeft = p.c > 0 && whitePawnsPerFile[p.c - 1] > 0;
+    const hasRight = p.c < 7 && whitePawnsPerFile[p.c + 1] > 0;
+    if (!hasLeft && !hasRight) score -= 12;
+
+    // Passed pawn check
+    let blocked = false;
+    for (const ep of blackPawnRanks) {
+      if (Math.abs(ep.c - p.c) <= 1 && ep.r < p.r) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) {
+      const advance = 6 - p.r; // 0..5
+      score += (isEndgame ? 22 : 12) + advance * advance * (isEndgame ? 4 : 2);
+    }
+  }
+
+  for (const p of blackPawnRanks) {
+    const hasLeft = p.c > 0 && blackPawnsPerFile[p.c - 1] > 0;
+    const hasRight = p.c < 7 && blackPawnsPerFile[p.c + 1] > 0;
+    if (!hasLeft && !hasRight) score += 12;
+
+    let blocked = false;
+    for (const ep of whitePawnRanks) {
+      if (Math.abs(ep.c - p.c) <= 1 && ep.r > p.r) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) {
+      const advance = p.r - 1; // 0..5
+      score -= (isEndgame ? 22 : 12) + advance * advance * (isEndgame ? 4 : 2);
+    }
+  }
+
+  // Rooks on open / semi-open files and 7th rank
+  for (const rk of whiteRooks) {
+    if (whitePawnsPerFile[rk.c] === 0) {
+      score += blackPawnsPerFile[rk.c] === 0 ? 22 : 11;
+    }
+    if (rk.r === 1) score += 24;
+  }
+  for (const rk of blackRooks) {
+    if (blackPawnsPerFile[rk.c] === 0) {
+      score -= whitePawnsPerFile[rk.c] === 0 ? 22 : 11;
+    }
+    if (rk.r === 6) score -= 24;
+  }
+
+  // Middlegame King safety (pawn shield vs exposed center king)
+  if (!isEndgame) {
+    if (whiteKing && blackQueens > 0) {
+      if (whiteKing.r === 7 && (whiteKing.c <= 2 || whiteKing.c >= 5)) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const sc = whiteKing.c + dc;
+          if (sc >= 0 && sc < 8) {
+            if (board[6][sc]?.type === 'p' && board[6][sc]?.color === 'w') score += 12;
+            else if (board[5][sc]?.type === 'p' && board[5][sc]?.color === 'w') score += 5;
+          }
+        }
+      } else if (whiteKing.c >= 3 && whiteKing.c <= 4) {
+        score -= 24;
+      }
+    }
+    if (blackKing && whiteQueens > 0) {
+      if (blackKing.r === 0 && (blackKing.c <= 2 || blackKing.c >= 5)) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const sc = blackKing.c + dc;
+          if (sc >= 0 && sc < 8) {
+            if (board[1][sc]?.type === 'p' && board[1][sc]?.color === 'b') score -= 12;
+            else if (board[2][sc]?.type === 'p' && board[2][sc]?.color === 'b') score -= 5;
+          }
+        }
+      } else if (blackKing.c >= 3 && blackKing.c <= 4) {
+        score += 24;
+      }
+    }
+  }
+
+  // Light tempo bonus for side to move
+  score += game.turn() === 'w' ? 8 : -8;
 
   return score;
 }
 
-function orderMoves(moves: Move[], ttBestUci?: string): Move[] {
-  return moves.sort((a, b) => scoreMove(b, ttBestUci) - scoreMove(a, ttBestUci));
+/**
+ * Static board evaluation in centipawns from White's perspective (+ = White better, - = Black better).
+ */
+export function evaluatePositionWhiteCp(game: Chess): number {
+  if (game.isCheckmate()) {
+    return game.turn() === 'w' ? -MATE_SCORE : MATE_SCORE;
+  }
+  if (game.isDraw() || game.isStalemate() || game.isThreefoldRepetition() || game.isInsufficientMaterial()) {
+    return 0;
+  }
+  if (
+    game.board().every((row) =>
+      row.every(
+        (sq) => !sq || sq.type === 'k',
+      ),
+    )
+  ) {
+    return 0;
+  }
+  return evaluateStaticWhiteCp(game) - (game.turn() === 'w' ? 8 : -8);
 }
 
-function scoreMove(move: Move, ttBestUci?: string): number {
-  const uci = move.from + move.to + (move.promotion ?? '');
-  if (ttBestUci && uci === ttBestUci) return 100000;
-  let score = 0;
-  if (move.captured) {
-    score += 10 * PIECE_VALUES[move.captured] - PIECE_VALUES[move.piece] + 1000;
-  }
-  if (move.promotion) {
-    score += PIECE_VALUES[move.promotion] + 800;
-  }
-  if (move.san.includes('+')) score += 60;
-  if (move.san === 'O-O' || move.san === 'O-O-O') score += 45;
-  return score;
+type TTFlag = 0 | 1 | 2; // 0 = EXACT, 1 = LOWER (beta cutoff), 2 = UPPER (fail low)
+
+interface TTEntry {
+  depth: number;
+  score: number;
+  flag: TTFlag;
+  bestUci: string;
 }
 
 interface SearchContext {
@@ -187,28 +343,89 @@ interface SearchContext {
   deadlineMs: number;
   aborted: boolean;
   skipQuiescence: boolean;
-  tt: Map<string, { depth: number; score: number; bestUci: string }>;
+  tt: Map<string, TTEntry>;
+  killers: string[][];
+  history: Map<string, number>;
 }
 
-function quiescence(game: Chess, alpha: number, beta: number, ctx: SearchContext, qDepth: number): number {
+function moveUci(move: Move): string {
+  return move.from + move.to + (move.promotion ?? '');
+}
+
+function scoreMove(move: Move, ttBestUci: string | undefined, killers: string[], ctx: SearchContext): number {
+  const uci = moveUci(move);
+  if (ttBestUci && uci === ttBestUci) return 1_000_000;
+  let score = 0;
+  if (move.captured) {
+    score += 100_000 + 10 * PIECE_VALUES[move.captured] - PIECE_VALUES[move.piece];
+  }
+  if (move.promotion) {
+    score += 90_000 + PIECE_VALUES[move.promotion];
+  }
+  if (!move.captured && killers.includes(uci)) {
+    score += 50_000;
+  }
+  if (move.san.includes('+')) score += 450;
+  if (move.san === 'O-O' || move.san === 'O-O-O') score += 320;
+  score += Math.min(25_000, ctx.history.get(uci) ?? 0);
+  return score;
+}
+
+function orderMoves(moves: Move[], ttBestUci: string | undefined, ply: number, ctx: SearchContext): Move[] {
+  const killers = ctx.killers[ply] ?? [];
+  return moves.sort((a, b) => scoreMove(b, ttBestUci, killers, ctx) - scoreMove(a, ttBestUci, killers, ctx));
+}
+
+function quiescence(
+  game: Chess,
+  alpha: number,
+  beta: number,
+  ply: number,
+  ctx: SearchContext,
+  qDepth: number,
+): number {
   ctx.nodes++;
-  if ((ctx.nodes & 511) === 0 && Date.now() >= ctx.deadlineMs) {
+  if ((ctx.nodes & 255) === 0 && Date.now() >= ctx.deadlineMs) {
     ctx.aborted = true;
     return 0;
   }
 
+  const inCheck = game.inCheck();
   const sideSign = game.turn() === 'w' ? 1 : -1;
-  const standPat = sideSign * evaluatePositionWhiteCp(game);
-  if (standPat >= beta) return beta;
-  if (standPat > alpha) alpha = standPat;
-  if (qDepth <= 0) return alpha;
 
-  const captures = game.moves({ verbose: true }).filter((m) => m.captured || m.promotion);
-  orderMoves(captures);
+  if (!inCheck) {
+    const standPat = sideSign * evaluateStaticWhiteCp(game);
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+    if (qDepth <= 0) return alpha;
 
-  for (const move of captures) {
+    const captures = game.moves({ verbose: true }).filter((m) => m.captured || m.promotion);
+    if (captures.length === 0) return alpha;
+    captures.sort((a, b) => scoreMove(b, undefined, [], ctx) - scoreMove(a, undefined, [], ctx));
+
+    for (const move of captures) {
+      game.move(move);
+      const score = -quiescence(game, -beta, -alpha, ply + 1, ctx, qDepth - 1);
+      game.undo();
+      if (ctx.aborted) return 0;
+      if (score >= beta) return beta;
+      if (score > alpha) alpha = score;
+    }
+    return alpha;
+  }
+
+  // When in check at horizon, must check ALL legal evasions (prevents missed mates / bogus stand-pat)
+  const evasions = orderMoves(game.moves({ verbose: true }), undefined, ply, ctx);
+  if (evasions.length === 0) {
+    return -(MATE_SCORE - ply);
+  }
+  if (qDepth <= -2) {
+    return sideSign * evaluateStaticWhiteCp(game);
+  }
+
+  for (const move of evasions) {
     game.move(move);
-    const score = -quiescence(game, -beta, -alpha, ctx, qDepth - 1);
+    const score = -quiescence(game, -beta, -alpha, ply + 1, ctx, qDepth - 1);
     game.undo();
     if (ctx.aborted) return 0;
     if (score >= beta) return beta;
@@ -227,58 +444,75 @@ function negamax(
   ctx: SearchContext,
 ): number {
   ctx.nodes++;
-  if ((ctx.nodes & 511) === 0 && Date.now() >= ctx.deadlineMs) {
+  if ((ctx.nodes & 255) === 0 && Date.now() >= ctx.deadlineMs) {
     ctx.aborted = true;
     return 0;
   }
 
-  if (game.isCheckmate()) {
-    return -(MATE_SCORE - ply);
-  }
-  if (game.isDraw() || game.isStalemate() || game.isThreefoldRepetition() || game.isInsufficientMaterial()) {
+  if (game.isThreefoldRepetition() || game.isInsufficientMaterial() || game.isDrawByFiftyMoves?.()) {
     return 0;
   }
-  if (depth <= 0) {
-    if (ctx.skipQuiescence) {
-      const sideSign = game.turn() === 'w' ? 1 : -1;
-      return sideSign * evaluatePositionWhiteCp(game);
-    }
-    return quiescence(game, alpha, beta, ctx, 4);
-  }
 
+  const origAlpha = alpha;
   const key = game.fen().split(' ').slice(0, 4).join(' ');
   const cached = ctx.tt.get(key);
   if (cached && cached.depth >= depth) {
-    return cached.score;
+    if (cached.flag === 0) return cached.score;
+    if (cached.flag === 1 && cached.score >= beta) return cached.score;
+    if (cached.flag === 2 && cached.score <= alpha) return cached.score;
+    if (cached.flag === 1 && cached.score > alpha) alpha = cached.score;
+    else if (cached.flag === 2 && cached.score < beta) beta = cached.score;
+    if (alpha >= beta) return cached.score;
   }
 
-  const moves = orderMoves(game.moves({ verbose: true }), cached?.bestUci);
-  if (moves.length === 0) return 0;
+  const inCheck = game.inCheck();
+  if (depth <= 0 && !inCheck) {
+    if (ctx.skipQuiescence) {
+      const sideSign = game.turn() === 'w' ? 1 : -1;
+      return sideSign * evaluateStaticWhiteCp(game);
+    }
+    return quiescence(game, alpha, beta, ply, ctx, 6);
+  }
+
+  const effectiveDepth = inCheck && ply < 10 ? Math.max(1, depth) : depth;
+  const moves = orderMoves(game.moves({ verbose: true }), cached?.bestUci, ply, ctx);
+  if (moves.length === 0) {
+    return inCheck ? -(MATE_SCORE - ply) : 0;
+  }
 
   let bestScore = -Infinity;
-  let bestUci = '';
+  let bestUci = moveUci(moves[0]);
 
   for (const move of moves) {
     game.move(move);
-    const score = -negamax(game, depth - 1, -beta, -alpha, ply + 1, ctx);
+    const score = -negamax(game, effectiveDepth - 1, -beta, -alpha, ply + 1, ctx);
     game.undo();
 
     if (ctx.aborted) return 0;
 
     if (score > bestScore) {
       bestScore = score;
-      bestUci = move.from + move.to + (move.promotion ?? '');
+      bestUci = moveUci(move);
     }
     if (score > alpha) {
       alpha = score;
     }
     if (alpha >= beta) {
+      if (!move.captured) {
+        const killers = (ctx.killers[ply] ??= []);
+        if (killers[0] !== bestUci) {
+          killers[1] = killers[0];
+          killers[0] = bestUci;
+        }
+        ctx.history.set(bestUci, (ctx.history.get(bestUci) ?? 0) + depth * depth);
+      }
       break;
     }
   }
 
-  if (ctx.tt.size < 25000) {
-    ctx.tt.set(key, { depth, score: bestScore, bestUci });
+  if (!ctx.aborted && ctx.tt.size < 40000) {
+    const flag: TTFlag = bestScore <= origAlpha ? 2 : bestScore >= beta ? 1 : 0;
+    ctx.tt.set(key, { depth: effectiveDepth, score: bestScore, flag, bestUci });
   }
   return bestScore;
 }
@@ -318,34 +552,34 @@ export const DIFFICULTY_CONFIG: Record<
   Beginner: {
     maxDepth: 1,
     defaultTimeMs: 160,
-    noiseCp: 430,
-    blunderRate: 0.36,
+    noiseCp: 380,
+    blunderRate: 0.34,
     skipQuiescence: true,
     useBook: false,
     estimatedElo: 400,
   },
   Easy: {
-    maxDepth: 1,
-    defaultTimeMs: 260,
-    noiseCp: 200,
-    blunderRate: 0.14,
+    maxDepth: 2,
+    defaultTimeMs: 280,
+    noiseCp: 145,
+    blunderRate: 0.12,
     skipQuiescence: false,
     useBook: false,
     estimatedElo: 750,
   },
   Medium: {
     maxDepth: 2,
-    defaultTimeMs: 420,
-    noiseCp: 85,
-    blunderRate: 0.04,
+    defaultTimeMs: 460,
+    noiseCp: 45,
+    blunderRate: 0.03,
     skipQuiescence: false,
     useBook: true,
     estimatedElo: 1100,
   },
   Hard: {
     maxDepth: 3,
-    defaultTimeMs: 850,
-    noiseCp: 14,
+    defaultTimeMs: 900,
+    noiseCp: 6,
     blunderRate: 0,
     skipQuiescence: false,
     useBook: true,
@@ -353,7 +587,7 @@ export const DIFFICULTY_CONFIG: Record<
   },
   Expert: {
     maxDepth: 4,
-    defaultTimeMs: 1450,
+    defaultTimeMs: 1500,
     noiseCp: 0,
     blunderRate: 0,
     skipQuiescence: false,
@@ -394,7 +628,7 @@ export function findBestMove(
     const bookMoves = OPENING_BOOK[bookKey];
     if (bookMoves && bookMoves.length > 0) {
       const chosenUci = bookMoves[Math.floor(Math.random() * bookMoves.length)];
-      const match = legalMoves.find((m) => m.from + m.to + (m.promotion ?? '') === chosenUci);
+      const match = legalMoves.find((m) => moveUci(m) === chosenUci);
       if (match) {
         return {
           bestMoveUci: chosenUci,
@@ -415,6 +649,8 @@ export function findBestMove(
     aborted: false,
     skipQuiescence,
     tt: new Map(),
+    killers: [],
+    history: new Map(),
   };
 
   let bestMove = legalMoves[0];
@@ -423,7 +659,7 @@ export function findBestMove(
 
   // Iterative deepening
   for (let depth = 1; depth <= targetDepth; depth++) {
-    const ordered = orderMoves([...legalMoves], bestMove.from + bestMove.to + (bestMove.promotion ?? ''));
+    const ordered = orderMoves([...legalMoves], moveUci(bestMove), 0, ctx);
     let iterBestMove = ordered[0];
     let iterBestScore = -Infinity;
     const moveScores: { move: Move; score: number }[] = [];
@@ -449,16 +685,18 @@ export function findBestMove(
     if (ctx.aborted && depth > 1) break;
 
     depthReached = depth;
-    if (blunderRate > 0 && moveScores.length > 2 && Math.random() < blunderRate) {
-      // Simulate realistic low-ELO beginner oversight by choosing from top-to-mid candidate moves
-      const sorted = [...moveScores].sort((a, b) => b.score - a.score);
-      const poolEnd = Math.min(sorted.length, Math.max(3, Math.ceil(sorted.length * 0.65)));
-      const pickIdx = 1 + Math.floor(Math.random() * Math.max(1, poolEnd - 1));
-      const picked = sorted[Math.min(pickIdx, sorted.length - 1)];
+    const sorted = [...moveScores].sort((a, b) => b.score - a.score);
+    if (blunderRate > 0 && sorted.length > 2 && iterBestScore < MATE_SCORE - 10 && Math.random() < blunderRate) {
+      // Bounded ELO-matched oversight: pick from top plausible imperfect moves rather than total random hangs
+      const maxDropCp = Math.max(120, Math.min(480, noiseCp + 120));
+      const plausible = sorted.filter((m, idx) => idx > 0 && iterBestScore - m.score <= maxDropCp);
+      const fallbackPool = sorted.slice(1, Math.min(sorted.length, 4));
+      const pool = plausible.length > 0 ? plausible : fallbackPool;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
       bestMove = picked.move;
       bestScoreSide = picked.score;
-    } else if (noiseCp > 0 && moveScores.length > 1 && iterBestScore < MATE_SCORE - 10) {
-      const noisy = moveScores.map((item) => ({
+    } else if (noiseCp > 0 && sorted.length > 1 && iterBestScore < MATE_SCORE - 10) {
+      const noisy = sorted.map((item) => ({
         move: item.move,
         score: item.score,
         noisyScore: item.score + (Math.random() * 2 - 1) * noiseCp,
@@ -483,7 +721,7 @@ export function findBestMove(
   }
 
   return {
-    bestMoveUci: bestMove.from + bestMove.to + (bestMove.promotion ?? ''),
+    bestMoveUci: moveUci(bestMove),
     bestMoveSan: bestMove.san,
     evalCpWhite,
     mateIn,
@@ -530,7 +768,7 @@ function fastEvaluateSinglePosition(
   game: Chess,
   maxDepth: number,
   timeLimitMs: number,
-  tt: Map<string, { depth: number; score: number; bestUci: string }>,
+  tt: Map<string, TTEntry>,
 ): { bestMoveUci: string; bestMoveSan: string; evalCpWhite: number } | null {
   const legalMoves = game.moves({ verbose: true });
   if (legalMoves.length === 0) {
@@ -548,6 +786,8 @@ function fastEvaluateSinglePosition(
     aborted: false,
     skipQuiescence: maxDepth <= 1,
     tt,
+    killers: [],
+    history: new Map(),
   };
 
   const key = game.fen().split(' ').slice(0, 4).join(' ');
@@ -559,7 +799,9 @@ function fastEvaluateSinglePosition(
   for (let d = 1; d <= maxDepth; d++) {
     const ordered = orderMoves(
       [...legalMoves],
-      bestMove ? bestMove.from + bestMove.to + (bestMove.promotion ?? '') : ttHit?.bestUci,
+      bestMove ? moveUci(bestMove) : ttHit?.bestUci,
+      0,
+      ctx,
     );
     let iterBestMove = ordered[0];
     let iterBestScore = -Infinity;
@@ -620,7 +862,7 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
 
   const source = new Chess();
   try {
-    source.loadPgn(pgn);
+    source.loadPgn(pgn, { strict: false });
   } catch {
     // If PGN format has syntax errors, return empty result gracefully
     return {
@@ -655,10 +897,15 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
   const totalBudgetMs = 680;
   const perPlyMs = Math.max(8, Math.min(26, Math.floor(totalBudgetMs / (verbose.length + 1))));
   const effectiveDepth = verbose.length > 56 ? 1 : Math.min(2, Math.max(1, depth));
-  const sharedTt = new Map<string, { depth: number; score: number; bestUci: string }>();
+  const sharedTt = new Map<string, TTEntry>();
 
   const initialFen = source.header().FEN || (verbose[0] ? verbose[0].before : new Chess().fen());
-  const replay = new Chess(initialFen);
+  let replay: Chess;
+  try {
+    replay = new Chess(initialFen);
+  } catch {
+    replay = new Chess();
+  }
   const positionSnapshots: Array<{
     fen: string;
     bestMoveUci: string;
@@ -705,15 +952,20 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     }
 
     if (i < verbose.length) {
+      const nextMv = verbose[i];
       try {
-        replay.move(verbose[i]);
+        replay.move({
+          from: nextMv.from,
+          to: nextMv.to,
+          promotion: nextMv.promotion,
+        });
       } catch {
         try {
-          if (verbose[i]?.after) {
-            replay.load(verbose[i].after);
+          if (nextMv?.after) {
+            replay.load(nextMv.after);
           }
         } catch {
-          // Fallback to maintain analysis continuity
+          // Fallback to maintain analysis continuity on custom variant boards
         }
       }
     }

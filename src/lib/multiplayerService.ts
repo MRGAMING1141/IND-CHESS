@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -20,7 +21,7 @@ import {
   type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import type { ChessGameDoc, GameChatMessage, GameMode, UserPublicProfile } from '../chess/types';
 import { generateRoomCode, parseTimeControl, sanitizeChatMessage } from '../chess/validation';
 import {
@@ -259,18 +260,27 @@ export async function createOnlineRoom(
   profile: UserPublicProfile,
   options: CreateRoomOptions,
 ): Promise<{ gameId: string; roomCode: string; reused?: boolean }> {
-  // Expire only genuinely stale rooms. Never abort a fresh waiting room just
-  // because the host pressed Create again.
+  const tc = parseTimeControl(options.timeControl);
+
+  // Expire genuinely stale rooms first. Only reuse a fresh waiting room if the
+  // requested settings match; otherwise close the old room before creating the new one.
   await cleanupOwnWaitingRooms(profile.uid, { onlyOlderThanMs: HOST_STALE_WAITING_TTL_MS });
   const existingRoom = await findUserOpenWaitingRoom(profile.uid);
   if (existingRoom) {
-    return { gameId: existingRoom.id, roomCode: existingRoom.roomCode, reused: true };
+    const matchesRequest =
+      existingRoom.mode === options.mode &&
+      existingRoom.visibility === options.visibility &&
+      existingRoom.timeControl === tc.label &&
+      existingRoom.rated === options.rated;
+    if (matchesRequest) {
+      return { gameId: existingRoom.id, roomCode: existingRoom.roomCode, reused: true };
+    }
+    await abortWaitingGame(existingRoom.id, existingRoom.roomCode, profile.uid);
   }
 
   const gameId = makeId('game');
   const roomCode = normalizeRoomCode(generateRoomCode());
   const roomCodeLower = roomCode.toLowerCase();
-  const tc = parseTimeControl(options.timeControl);
   const resolvedColor =
     options.colorChoice === 'random'
       ? Math.random() < 0.5
@@ -486,11 +496,82 @@ export async function joinRoomByCode(
   return resolved.gameId;
 }
 
+function buildSeatJoinUpdates(
+  data: Pick<ChessGameDoc, 'whiteUid' | 'blackUid' | 'participantUids' | 'creatorUid'>,
+  profile: UserPublicProfile,
+  myDeviceId: string,
+  myIpHash: string,
+  now: ReturnType<typeof serverTimestamp>,
+  gameId: string,
+  normalizedRoomCode: string,
+  roomStatus: string,
+): Record<string, unknown> {
+  const existingParticipants = Array.isArray(data.participantUids)
+    ? data.participantUids.filter((u): u is string => typeof u === 'string' && u.length > 0)
+    : data.creatorUid
+      ? [data.creatorUid]
+      : [];
+  const nextParticipants = Array.from(new Set([...existingParticipants, profile.uid])).slice(0, 2);
+  const safeUsername = (profile.username || 'Player').trim().slice(0, 40) || 'Player';
+  const safeRating = Math.min(3500, Math.max(100, Math.round(Number(profile.rating) || 400)));
+  const safeDeviceId = (myDeviceId || '').slice(0, 64);
+  const safeIpHash = (myIpHash || '').slice(0, 64);
+
+  const updates: Record<string, unknown> = {
+    status: 'active',
+    participantUids: nextParticipants,
+    turnStartedAt: now,
+    // Reset BOTH players' presence heartbeats when transitioning waiting -> active
+    // so a host who waited >20s for a friend/public join is never immediately flagged abandoned.
+    whiteLastSeenAt: now,
+    blackLastSeenAt: now,
+    updatedAt: now,
+  };
+
+  if (!data.whiteUid) {
+    updates.whiteUid = profile.uid;
+    updates.whiteName = safeUsername;
+    updates.whiteRating = safeRating;
+    updates.whiteDeviceId = safeDeviceId;
+    updates.whiteIpHash = safeIpHash;
+  } else if (!data.blackUid) {
+    updates.blackUid = profile.uid;
+    updates.blackName = safeUsername;
+    updates.blackRating = safeRating;
+    updates.blackDeviceId = safeDeviceId;
+    updates.blackIpHash = safeIpHash;
+  } else {
+    throw new RoomJoinError('ROOM_FULL', 'This game already started', {
+      gameId,
+      roomCode: normalizedRoomCode,
+      roomStatus,
+    });
+  }
+
+  return updates;
+}
+
+async function readGameFresh(gameRef: ReturnType<typeof doc>) {
+  try {
+    return await getDocFromServer(gameRef);
+  } catch {
+    return getDoc(gameRef);
+  }
+}
+
 export async function joinWaitingGame(
   gameId: string,
   profile: UserPublicProfile,
   context?: { codeEntered?: string; codeNormalized?: string },
 ): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== profile.uid) {
+    throw new RoomJoinError(
+      'ROOM_PERMISSION_DENIED',
+      'Could not join room: your sign-in session expired. Please sign out and sign in again.',
+      { gameId, roomCode: context?.codeNormalized },
+    );
+  }
+
   const gameRef = doc(db, 'games', gameId);
   const myDeviceId = getOrCreateDeviceId();
   let myIpHash = '';
@@ -507,9 +588,9 @@ export async function joinWaitingGame(
   let expiredRoomCode = '';
 
   try {
-    // Check ownership before any join-side work or transaction. A host must
-    // never be submitted as Player 2 in their own waiting room.
-    const initialSnap = await getDoc(gameRef);
+    // Check ownership directly from server before any join-side work or transaction.
+    // A host must never be submitted as Player 2 in their own waiting room.
+    const initialSnap = await readGameFresh(gameRef);
     if (!initialSnap.exists()) {
       throw new RoomJoinError('ROOM_NOT_FOUND', 'Room not found. Check the code and try again.', {
         gameId,
@@ -649,42 +730,16 @@ export async function joinWaitingGame(
         );
       }
 
-      const now = serverTimestamp();
-      const safeUsername = (profile.username || 'Player').trim().slice(0, 40) || 'Player';
-      const safeRating = Math.min(3500, Math.max(100, Math.round(Number(profile.rating) || 400)));
-      const nextParticipants = Array.from(new Set([...existingParticipants, profile.uid])).slice(0, 2);
-
-      const updates: Record<string, unknown> = {
-        status: 'active',
-        participantUids: nextParticipants,
-        startedAt: now,
-        turnStartedAt: now,
-        // Reset BOTH players' presence heartbeats when transitioning waiting -> active
-        // so a host who waited >20s for a friend/public join is never immediately flagged abandoned.
-        whiteLastSeenAt: now,
-        blackLastSeenAt: now,
-        updatedAt: now,
-      };
-
-      if (!data.whiteUid) {
-        updates.whiteUid = profile.uid;
-        updates.whiteName = safeUsername;
-        updates.whiteRating = safeRating;
-        updates.whiteDeviceId = myDeviceId;
-        updates.whiteIpHash = myIpHash;
-      } else if (!data.blackUid) {
-        updates.blackUid = profile.uid;
-        updates.blackName = safeUsername;
-        updates.blackRating = safeRating;
-        updates.blackDeviceId = myDeviceId;
-        updates.blackIpHash = myIpHash;
-      } else {
-        throw new RoomJoinError('ROOM_FULL', 'This game already started', {
-          gameId,
-          roomCode: normalizedRoomCode,
-          roomStatus: data.status,
-        });
-      }
+      const updates = buildSeatJoinUpdates(
+        data,
+        profile,
+        myDeviceId,
+        myIpHash,
+        serverTimestamp(),
+        gameId,
+        normalizedRoomCode,
+        data.status,
+      );
 
       tx.update(gameRef, updates);
       matchedRoomCode = normalizedRoomCode;
@@ -719,12 +774,13 @@ export async function joinWaitingGame(
       throw error;
     }
 
-    // Handle concurrent race or permission rejection gracefully by inspecting latest room state
+    // Handle concurrent race or permission rejection honestly by checking latest live server state
     if (isPermissionDeniedError(error) || meta.code === 'aborted' || meta.code === 'failed-precondition') {
       try {
-        const latestSnap = await getDoc(gameRef);
+        const latestSnap = await readGameFresh(gameRef);
         if (latestSnap.exists()) {
           const latest = latestSnap.data() as ChessGameDoc;
+          const latestCode = normalizeRoomCode(latest.roomCode || context?.codeNormalized || '');
           const postEval = evaluateRoomJoinState({
             status: latest.status,
             creatorUid: latest.creatorUid,
@@ -743,6 +799,47 @@ export async function joinWaitingGame(
               { gameId, roomCode: latest.roomCode, roomStatus: latest.status },
             );
           }
+
+          const oppDeviceId = latest.whiteUid ? latest.whiteDeviceId : latest.blackDeviceId;
+          if (latest.rated && oppDeviceId && myDeviceId && oppDeviceId === myDeviceId) {
+            throw new RoomJoinError(
+              'ANTI_FARM_BLOCKED',
+              'Rated match blocked: both players appear to be on the same device. Switch to Casual (Unrated) or use a second device.',
+              { gameId, roomCode: latest.roomCode, roomStatus: latest.status },
+            );
+          }
+
+          // One clean direct updateDoc retry (without transaction wrapper or startedAt)
+          // in case the transaction hit contention or a serverTimestamp transform rejection.
+          try {
+            const fallbackUpdates = buildSeatJoinUpdates(
+              latest,
+              profile,
+              myDeviceId,
+              myIpHash,
+              serverTimestamp(),
+              gameId,
+              latestCode,
+              latest.status,
+            );
+            await updateDoc(gameRef, fallbackUpdates);
+            if (isValidNormalizedRoomCode(latestCode)) {
+              void updateDoc(doc(db, 'roomCodes', latestCode), { status: 'matched' }).catch(() => {});
+            }
+            if (myIpHash) {
+              recordRecentRatedMatchPeer(`ip:${myIpHash}`);
+            }
+            return;
+          } catch (retryErr) {
+            const retryMeta = extractFirestoreErrorMeta(retryErr);
+            const openSeat = !latest.whiteUid ? 'white' : !latest.blackUid ? 'black' : 'none';
+            const authMatch = auth.currentUser?.uid === profile.uid;
+            throw new RoomJoinError(
+              'ROOM_PERMISSION_DENIED',
+              `Join blocked by Firestore (${retryMeta.code || meta.code || 'access-denied'} · room=${latest.status} · rated=${latest.rated ? 'yes' : 'no'} · seat=${openSeat} · auth=${authMatch ? 'ok' : 'mismatch'}).`,
+              { gameId, roomCode: latest.roomCode, roomStatus: latest.status },
+            );
+          }
         }
       } catch (postErr) {
         if (postErr instanceof RoomJoinError) {
@@ -752,9 +849,10 @@ export async function joinWaitingGame(
     }
 
     if (isPermissionDeniedError(error)) {
+      const authMatch = auth.currentUser?.uid === profile.uid;
       throw new RoomJoinError(
         'ROOM_PERMISSION_DENIED',
-        'Unable to join room. The room may have started or closed. Please try refreshing.',
+        `Join blocked by Firestore (${meta.code || 'access-denied'} · room=${diagSnapshot.roomStatus || 'unknown'} · auth=${authMatch ? 'ok' : 'mismatch'}).`,
         { gameId, roomCode: context?.codeNormalized },
       );
     }
@@ -890,6 +988,14 @@ async function claimMatchmakingOpponent(
     }
 
     const now = serverTimestamp();
+    const safeMyName = (profile.username || 'Player').trim().slice(0, 40) || 'Player';
+    const safeOppName = (opp.username || 'Player').trim().slice(0, 40) || 'Player';
+    const safeMyRating = Math.min(3500, Math.max(100, Math.round(Number(profile.rating) || 400)));
+    const safeOppRating = Math.min(3500, Math.max(100, Math.round(Number(opp.rating) || 400)));
+    const safeMyDevice = (myDeviceId || '').slice(0, 64);
+    const safeOppDevice = (opp.deviceId ?? '').slice(0, 64);
+    const safeMyIp = (myIpHash || '').slice(0, 64);
+    const safeOppIp = (opp.ipHash ?? '').slice(0, 64);
     tx.set(doc(db, 'games', gameId), {
       roomCode: '',
       mode: 'online',
@@ -899,15 +1005,15 @@ async function claimMatchmakingOpponent(
       initialSeconds: tc.initialSeconds,
       incrementSeconds: tc.incrementSeconds,
       whiteUid: meWhite ? profile.uid : opp.uid,
-      whiteName: meWhite ? profile.username : opp.username,
-      whiteRating: meWhite ? profile.rating : opp.rating,
+      whiteName: meWhite ? safeMyName : safeOppName,
+      whiteRating: meWhite ? safeMyRating : safeOppRating,
       blackUid: meWhite ? opp.uid : profile.uid,
-      blackName: meWhite ? opp.username : profile.username,
-      blackRating: meWhite ? opp.rating : profile.rating,
-      whiteDeviceId: meWhite ? myDeviceId : (opp.deviceId ?? ''),
-      blackDeviceId: meWhite ? (opp.deviceId ?? '') : myDeviceId,
-      whiteIpHash: meWhite ? myIpHash : (opp.ipHash ?? ''),
-      blackIpHash: meWhite ? (opp.ipHash ?? '') : myIpHash,
+      blackName: meWhite ? safeOppName : safeMyName,
+      blackRating: meWhite ? safeOppRating : safeMyRating,
+      whiteDeviceId: meWhite ? safeMyDevice : safeOppDevice,
+      blackDeviceId: meWhite ? safeOppDevice : safeMyDevice,
+      whiteIpHash: meWhite ? safeMyIp : safeOppIp,
+      blackIpHash: meWhite ? safeOppIp : safeMyIp,
       fen: startFen,
       pgn: '',
       moveCount: 0,
@@ -984,18 +1090,21 @@ export async function enterMatchmaking(
     // No eligible opponent — enqueue our ticket
     const ticketId = makeId('ticket');
     const now = serverTimestamp();
+    const rawTicketName = (profile.username || 'Player').trim().slice(0, 20);
+    const safeTicketName = rawTicketName.length >= 3 ? rawTicketName : rawTicketName.padEnd(3, '_');
+    const safeTicketRating = Math.min(3500, Math.max(100, Math.round(Number(profile.rating) || 400)));
     await setDoc(doc(db, 'matchmaking', ticketId), {
       uid: profile.uid,
-      username: profile.username,
-      rating: profile.rating,
+      username: safeTicketName,
+      rating: safeTicketRating,
       timeControl: tc.label,
       initialSeconds: tc.initialSeconds,
       incrementSeconds: tc.incrementSeconds,
       rated,
       status: 'searching',
       matchedGameId: '',
-      deviceId: myDeviceId,
-      ipHash: myIpHash,
+      deviceId: (myDeviceId || '').slice(0, 64),
+      ipHash: (myIpHash || '').slice(0, 64),
       createdAt: now,
       updatedAt: now,
     });

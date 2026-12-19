@@ -30,7 +30,6 @@ import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { QrCodeCard } from '../components/QrCodeCard';
-import { buildChallengeQrUrl, buildFriendQrUrl } from '../chess/qrLinks';
 import { isPlayerOnline } from '../chess/hardening';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
@@ -415,31 +414,32 @@ export function FriendsPage() {
         </div>
       </div>
 
-      {/* My Friend QR & Instant 1v1 QR Room */}
+      {/* My Friend Code & Instant 1v1 Room Code */}
       {(profile || qrChallengeRoom) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {profile && (
             <QrCodeCard
-              title="Share Friend QR"
-              subtitle="Ask your friend to scan this QR code or open the link to connect."
-              value={buildFriendQrUrl(window.location.origin, '/', profile.username)}
-              badgeText={`@${profile.username}`}
+              title="Share Friend Code"
+              subtitle="Share your handle or let your friend search this username in Friends to add you."
+              value={`@${profile.username}`}
+              badgeText="Player Handle"
+              copyLabel="Copy @username"
+              copiedLabel="Handle copied"
               compact
-              onCopied={() => notify('Copied your friend add link!', 'success')}
+              onCopied={() => notify(`Copied @${profile.username}!`, 'success')}
             />
           )}
           {qrChallengeRoom && (
             <div className="space-y-2">
               <QrCodeCard
-                title={`1v1 Custom Challenge (${qrChallengeRoom.tc})`}
-                subtitle="Share code with friend to enter in Play lobby, or scan to launch immediately."
-                value={buildChallengeQrUrl(window.location.origin, '/', qrChallengeRoom.roomCode)}
+                title={`1v1 Custom Room (${qrChallengeRoom.tc})`}
+                subtitle="Share this 6-character code with your friend to enter in the Play lobby."
+                value={qrChallengeRoom.roomCode}
                 badgeText={`Code ${qrChallengeRoom.roomCode}`}
+                copyLabel="Copy room code"
+                copiedLabel="Code copied"
                 compact
-                onCopied={() => {
-                  void navigator.clipboard?.writeText(qrChallengeRoom.roomCode);
-                  notify(`Copied room code ${qrChallengeRoom.roomCode}`, 'success');
-                }}
+                onCopied={() => notify(`Copied room code ${qrChallengeRoom.roomCode}`, 'success')}
               />
               <button
                 type="button"

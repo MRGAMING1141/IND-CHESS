@@ -33,6 +33,11 @@ const CLASS_STYLE: Record<MoveClassification, { label: string; color: string; ma
   blunder: { label: 'Blunder', color: 'text-red-600 dark:text-red-400', mark: '??' },
 };
 
+function extractFenHeader(pgn: string): string | null {
+  const m = pgn.match(/\[FEN\s+"([^"]+)"\]/i);
+  return m?.[1]?.trim() || null;
+}
+
 export function AnalysisPage() {
   const { analysisPgn, setAnalysisPgn, prefs, notify, setPage, profile } = useApp();
   const [pgnDraft, setPgnDraft] = useState(analysisPgn);
@@ -53,12 +58,23 @@ export function AnalysisPage() {
   }, [analysisPgn, loadedPgn]);
 
   const positions = useMemo(() => {
+    const headerFen = extractFenHeader(loadedPgn);
+    const fallbackFen = (() => {
+      if (headerFen) {
+        try {
+          return new Chess(headerFen).fen();
+        } catch {
+          return headerFen;
+        }
+      }
+      return new Chess().fen();
+    })();
     try {
       const parser = new Chess();
-      parser.loadPgn(loadedPgn);
+      parser.loadPgn(loadedPgn, { strict: false });
       const verbose = parser.history({ verbose: true });
       const initialFen =
-        parser.header().FEN || (verbose[0] ? verbose[0].before : new Chess().fen());
+        parser.header().FEN || headerFen || (verbose[0] ? verbose[0].before : fallbackFen);
       const list: { fen: string; san: string; from?: string; to?: string }[] = [
         { fen: initialFen, san: 'Start' },
       ];
@@ -72,14 +88,14 @@ export function AnalysisPage() {
       }
       return list;
     } catch {
-      return [{ fen: new Chess().fen(), san: 'Start' }];
+      return [{ fen: fallbackFen, san: 'Start' }];
     }
   }, [loadedPgn]);
 
   const gameMeta = useMemo(() => {
     try {
       const g = new Chess();
-      g.loadPgn(loadedPgn);
+      g.loadPgn(loadedPgn, { strict: false });
       const headers = g.header();
       const result =
         headers.Result ||
@@ -147,10 +163,11 @@ export function AnalysisPage() {
     } catch (err) {
       if (!silent) {
         const raw = err instanceof Error ? err.message : 'Engine analysis failed.';
-        const cleanMsg = raw.startsWith('Invalid move:')
-          ? 'Analysis completed with custom setup adjustment.'
-          : raw;
-        notify(cleanMsg, 'error');
+        const cleanMsg =
+          raw.includes('Invalid move') || raw.includes('{')
+            ? 'Analysis is only available for standard-king boards.'
+            : raw;
+        notify(cleanMsg, 'info');
       }
     } finally {
       setAnalyzing(false);

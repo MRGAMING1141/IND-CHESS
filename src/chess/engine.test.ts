@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { analyzeGamePgn, classifyMoveLoss, evaluatePositionWhiteCp, findBestMove } from './engine';
+import { applyCustomMove, createCustomGame, customGameToPgn, getCustomLegalMoves, STANDARD_ARMY } from './customRules';
 import type { AiDifficulty } from './types';
 
 test('engine finds forced mate in 1 immediately', () => {
@@ -18,6 +19,21 @@ test('engine captures an undefended queen instead of passive moves', () => {
   const result = findBestMove(fen, { difficulty: 'Medium', deterministic: true });
   assert.ok(result);
   assert.equal(result.bestMoveUci, 'd2d5');
+});
+
+test('Expert and Max engines find forced tactical mate-in-2 and refuse hanging queen traps', () => {
+  // Forced mate in 2: 1. Qd8+! Rxd8 2. Rxd8# (Ra8 defends d8 so it's not mate in 1)
+  const ladderMateFen = 'r5k1/5ppp/8/8/8/3Q4/5PPP/3R2K1 w - - 0 1';
+  const expert = findBestMove(ladderMateFen, { difficulty: 'Expert' });
+  assert.ok(expert);
+  assert.equal(expert.bestMoveUci, 'd3d8');
+  assert.equal(expert.mateIn, 2);
+
+  // Queen must NOT capture a pawn defended by a pawn (e.g. Qxd5?? loses to cxd5!)
+  const trapFen = '4k3/8/2p5/3p4/8/3Q4/8/4K3 w - - 0 1';
+  const maxRes = findBestMove(trapFen, { difficulty: 'Max' });
+  assert.ok(maxRes);
+  assert.notEqual(maxRes.bestMoveUci, 'd3d5');
 });
 
 test('engine returns legal moves across all 6 difficulty levels', () => {
@@ -68,7 +84,7 @@ test('move classification and PGN analysis produce valid accuracy scores and 8-t
   assert.equal(totalSum, 8);
 });
 
-test('analyzeGamePgn handles custom setup FEN PGN without throwing Invalid move', () => {
+test('analyzeGamePgn handles custom setup FEN PGN and customGameToPgn round-trip without throwing Invalid move', () => {
   const customPgn = `[Event "Custom Game"]
 [SetUp "1"]
 [FEN "rnbqkbnr/pppppQpp/4Q1QQ/8/8/8/4K3 b kq - 0 1"]
@@ -78,5 +94,23 @@ test('analyzeGamePgn handles custom setup FEN PGN without throwing Invalid move'
   const report = analyzeGamePgn(customPgn, 1);
   assert.ok(report);
   assert.ok(Array.isArray(report.moves));
+
+  let state = createCustomGame({ ...STANDARD_ARMY, q: 3 }, STANDARD_ARMY);
+  const legal1 = getCustomLegalMoves(state);
+  assert.ok(legal1.length > 0);
+  const step1 = applyCustomMove(state, legal1[0].from, legal1[0].to, legal1[0].promotion);
+  assert.ok(step1);
+  state = step1.nextState;
+  const legal2 = getCustomLegalMoves(state);
+  assert.ok(legal2.length > 0);
+  const step2 = applyCustomMove(state, legal2[0].from, legal2[0].to, legal2[0].promotion);
+  assert.ok(step2);
+  state = step2.nextState;
+  const pgn = customGameToPgn(state);
+  assert.match(pgn, /\[SetUp "1"\]/);
+  assert.match(pgn, /\[FEN "/);
+  const customReport = analyzeGamePgn(pgn, 1);
+  assert.equal(customReport.moves.length, 2);
 });
+
 

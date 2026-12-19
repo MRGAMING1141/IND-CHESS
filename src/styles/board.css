@@ -127,6 +127,11 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  .board-grid button[role="gridcell"] {
+    touch-action: none;
+    -webkit-user-drag: none;
+  }
+
   .piece-gpu {
     will-change: transform;
     transform: translate3d(0, 0, 0);
@@ -137,7 +142,7 @@
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 60;
+    z-index: 9999;
     pointer-events: none;
     will-change: transform;
     transition: none;

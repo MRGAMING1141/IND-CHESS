@@ -734,8 +734,8 @@ service cloud.firestore {
         && (
           !('whiteDeviceId' in get(/databases/$(database)/documents/games/$(incoming().gameId)).data)
           || !('blackDeviceId' in get(/databases/$(database)/documents/games/$(incoming().gameId)).data)
-          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId == ''
-          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId == ''
+          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId in ['', 'dev_ephemeral']
+          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId in ['', 'dev_ephemeral']
           || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId != get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId
         )
         && (
@@ -769,7 +769,8 @@ service cloud.firestore {
         || (resource != null && (
           resource.data.visibility == 'public'
           || (isSignedIn() && (
-            request.auth.uid in resource.data.participantUids
+            resource.data.status == 'waiting'
+            || request.auth.uid in resource.data.participantUids
             || resource.data.creatorUid == request.auth.uid
             || (resource.data.roomCode is string && resource.data.roomCode.size() >= 4 && resource.data.roomCode.size() <= 12)
             || ('roomCodeLower' in resource.data && resource.data.roomCodeLower is string && resource.data.roomCodeLower.size() >= 4 && resource.data.roomCodeLower.size() <= 12)
@@ -779,7 +780,8 @@ service cloud.firestore {
       );
       allow list: if resource.data.visibility == 'public'
         || (isSignedIn() && (
-          request.auth.uid in resource.data.participantUids
+          resource.data.status == 'waiting'
+          || request.auth.uid in resource.data.participantUids
           || resource.data.creatorUid == request.auth.uid
           || (resource.data.roomCode is string && resource.data.roomCode.size() >= 4 && resource.data.roomCode.size() <= 12)
           || ('roomCodeLower' in resource.data && resource.data.roomCodeLower is string && resource.data.roomCodeLower.size() >= 4 && resource.data.roomCodeLower.size() <= 12)
@@ -800,8 +802,8 @@ service cloud.firestore {
             && (
               !('whiteDeviceId' in incoming())
               || !('blackDeviceId' in incoming())
-              || incoming().whiteDeviceId == ''
-              || incoming().blackDeviceId == ''
+              || incoming().whiteDeviceId in ['', 'dev_ephemeral']
+              || incoming().blackDeviceId in ['', 'dev_ephemeral']
               || incoming().whiteDeviceId != incoming().blackDeviceId
             )
           )
@@ -832,7 +834,8 @@ service cloud.firestore {
                   'status', 'participantUids', 'startedAt', 'turnStartedAt', 'updatedAt'
                 ])
                 && request.auth.uid in incoming().participantUids
-                && (!('startedAt' in incoming()) || incoming().startedAt == request.time)
+                && incoming().participantUids.size() == 2
+                && (!('startedAt' in incoming()) || incoming().startedAt is timestamp)
                 && (
                   ((!('whiteUid' in existing()) || existing().whiteUid == '' || existing().whiteUid == null)
                     && incoming().whiteUid == request.auth.uid
@@ -848,8 +851,8 @@ service cloud.firestore {
                     && (
                       !('whiteDeviceId' in incoming())
                       || !('blackDeviceId' in incoming())
-                      || incoming().whiteDeviceId == ''
-                      || incoming().blackDeviceId == ''
+                      || incoming().whiteDeviceId in ['', 'dev_ephemeral']
+                      || incoming().blackDeviceId in ['', 'dev_ephemeral']
                       || incoming().whiteDeviceId != incoming().blackDeviceId
                     )
                   )

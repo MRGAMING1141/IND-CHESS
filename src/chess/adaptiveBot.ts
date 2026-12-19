@@ -118,21 +118,21 @@ export function computeAdaptiveBotProfile(
   const t = (targetElo - MIN_BOT_ELO) / (MAX_BOT_ELO - MIN_BOT_ELO); // 0..1
 
   const maxDepth =
-    targetElo < 850 ? 1 : targetElo < 1350 ? 2 : targetElo < 1750 ? 3 : targetElo < 2050 ? 4 : 5;
+    targetElo < 750 ? 1 : targetElo < 1200 ? 2 : targetElo < 1550 ? 3 : targetElo < 1950 ? 4 : 5;
 
-  // Noise drops from ~430 cp at 400 ELO to 0 cp at 1950+ ELO
-  const noiseBase = targetElo >= 1950 ? 0 : Math.round(430 * Math.pow(1 - Math.min(1, t / 0.86), 1.65));
+  // Noise drops cleanly from ~410 cp at 400 ELO to 0 cp by 1450 ELO so high-ELO bots never drop pawns randomly
+  const noiseBase = targetElo >= 1450 ? 0 : Math.round(410 * Math.pow(1 - Math.min(1, t / 0.583), 1.6));
 
   // Extra beginner softness when already at the 400 ELO floor on a loss streak
   const floorRelief = targetElo === MIN_BOT_ELO && stats.lossStreak > 0 ? Math.min(0.14, stats.lossStreak * 0.05) : 0;
 
-  // Human-like beginner inaccuracy rate: ~0.36 at 400 ELO, tapering to 0 by 1150 ELO
-  const rawBlunder = targetElo < 1150 ? 0.36 * Math.pow((1150 - targetElo) / 750, 1.35) : 0;
+  // Human-like beginner inaccuracy rate: ~0.36 at 400 ELO, tapering to 0 by 1050 ELO
+  const rawBlunder = targetElo < 1050 ? 0.36 * Math.pow((1050 - targetElo) / 650, 1.35) : 0;
   const blunderRate = Number(clamp(rawBlunder + floorRelief, 0, 0.5).toFixed(2));
   const noiseCp = noiseBase + (floorRelief > 0 ? Math.round(floorRelief * 400) : 0);
 
   const skipQuiescence = targetElo < 680;
-  const useBook = targetElo >= 1000;
+  const useBook = targetElo >= 950;
   const thinkTimeMs = Math.round(160 + t * t * 1840);
 
   let streakStatus = 'Matched to your rating';

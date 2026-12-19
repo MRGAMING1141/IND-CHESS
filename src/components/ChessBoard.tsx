@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import {
   BOARD_THEMES,
@@ -408,7 +409,14 @@ export const ChessBoard = React.memo(function ChessBoard({
     setBannerReadyKey(bannerKey);
   }, [bannerKey, gameOverBanner, reelEnabled, reelTiming.checkmateMs]);
 
-  const chess = useMemo(() => (customState ? null : new Chess(fen)), [fen, customState]);
+  const chess = useMemo(() => {
+    if (customState) return null;
+    try {
+      return new Chess(fen);
+    } catch {
+      return null;
+    }
+  }, [fen, customState]);
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.forest;
 
   const isBoardGameOver = customState ? customState.result !== '*' : Boolean(chess?.isGameOver());
@@ -630,6 +638,7 @@ export const ChessBoard = React.memo(function ChessBoard({
       activeDragPiece ||
       customState ||
       !chess ||
+      (reelContext === 'puzzles' && !expectedMoveUci) ||
       (reelContext !== 'puzzles' &&
         reelContext !== 'lessons' &&
         reelContext !== 'analysis' &&
@@ -718,6 +727,81 @@ export const ChessBoard = React.memo(function ChessBoard({
     [interactive, isBoardGameOver, selected, legalTargets, attemptMove, getPieceAt, canMoveSide],
   );
 
+  const finalizeDragMove = useCallback(
+    (clientX: number, clientY: number, cancelled: boolean) => {
+      const drag = pointerDragRef.current;
+      if (!drag) return;
+      pointerDragRef.current = null;
+
+      const grid = boardGridRef.current;
+      if (grid) {
+        try {
+          if (grid.hasPointerCapture?.(drag.pointerId)) {
+            grid.releasePointerCapture(drag.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (drag.activeDrag) {
+        suppressNextClickRef.current = true;
+        if (suppressTimerRef.current) window.clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 80);
+        setActiveDragPiece(null);
+
+        if (!cancelled && grid) {
+          const rect = grid.getBoundingClientRect();
+          const dropSq = pointToSquare(clientX, clientY, rect, orientation);
+          if (dropSq && dropSq !== drag.from) {
+            attemptMove(drag.from, dropSq, true);
+          }
+        }
+      }
+    },
+    [orientation, attemptMove],
+  );
+
+  // Global window pointer listeners guarantee drag drop works even if pointer leaves board or capture fails
+  useEffect(() => {
+    if (!activeDragPiece) return;
+
+    const onWindowPointerMove = (e: PointerEvent) => {
+      const drag = pointerDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+      const layer = dragLayerRef.current;
+      if (layer) {
+        const half = drag.squareSize / 2;
+        layer.style.transform = `translate3d(${e.clientX - half}px, ${e.clientY - half}px, 0)`;
+      }
+    };
+
+    const onWindowPointerUp = (e: PointerEvent) => {
+      const drag = pointerDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      finalizeDragMove(e.clientX, e.clientY, false);
+    };
+
+    const onWindowPointerCancel = (e: PointerEvent) => {
+      const drag = pointerDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      finalizeDragMove(drag.lastX, drag.lastY, true);
+    };
+
+    window.addEventListener('pointermove', onWindowPointerMove);
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerCancel);
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerCancel);
+    };
+  }, [activeDragPiece, finalizeDragMove]);
+
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!interactive || isBoardGameOver) return;
@@ -761,7 +845,7 @@ export const ChessBoard = React.memo(function ChessBoard({
 
     if (!drag.activeDrag) {
       const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
-      const dragThreshold = e.pointerType === 'touch' ? 9 : 4;
+      const dragThreshold = e.pointerType === 'touch' ? 7 : 4;
       if (dist < dragThreshold) return;
       drag.activeDrag = true;
       const grid = boardGridRef.current;
@@ -796,37 +880,9 @@ export const ChessBoard = React.memo(function ChessBoard({
     (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
       const drag = pointerDragRef.current;
       if (!drag || drag.pointerId !== e.pointerId) return;
-      pointerDragRef.current = null;
-
-      const grid = boardGridRef.current;
-      if (grid) {
-        try {
-          if (grid.hasPointerCapture?.(e.pointerId)) {
-            grid.releasePointerCapture(e.pointerId);
-          }
-        } catch {
-          // Ignore
-        }
-      }
-
-      if (drag.activeDrag) {
-        suppressNextClickRef.current = true;
-        if (suppressTimerRef.current) window.clearTimeout(suppressTimerRef.current);
-        suppressTimerRef.current = window.setTimeout(() => {
-          suppressNextClickRef.current = false;
-        }, 60);
-        setActiveDragPiece(null);
-
-        if (!cancelled && grid) {
-          const rect = grid.getBoundingClientRect();
-          const dropSq = pointToSquare(e.clientX, e.clientY, rect, orientation);
-          if (dropSq && dropSq !== drag.from) {
-            attemptMove(drag.from, dropSq, true);
-          }
-        }
-      }
+      finalizeDragMove(e.clientX, e.clientY, cancelled);
     },
-    [orientation, attemptMove],
+    [finalizeDragMove],
   );
 
   // Cache static board geometry for current orientation
@@ -864,11 +920,11 @@ export const ChessBoard = React.memo(function ChessBoard({
           role="grid"
           aria-label="Chessboard"
           data-testid="chessboard"
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishPointerDrag(e, false)}
           onPointerCancel={(e) => finishPointerDrag(e, true)}
-          onLostPointerCapture={(e) => finishPointerDrag(e, true)}
           onTouchMove={(e) => {
             if (pointerDragRef.current) {
               e.preventDefault();
@@ -929,28 +985,31 @@ export const ChessBoard = React.memo(function ChessBoard({
           })}
         </div>
 
-        {/* Single GPU-transform drag layer (only visible while dragging; original square piece has opacity 0) */}
-        {activeDragPiece && (
-          <div
-            ref={dragLayerRef}
-            data-testid="drag-layer-piece"
-            aria-hidden="true"
-            className="drag-layer-piece"
-            style={{
-              width: `${activeDragPiece.sizePx}px`,
-              height: `${activeDragPiece.sizePx}px`,
-              transform: `translate3d(${activeDragPiece.initialX - activeDragPiece.sizePx / 2}px, ${activeDragPiece.initialY - activeDragPiece.sizePx / 2}px, 0)`,
-            }}
-          >
-            <ChessPieceSvg
-              type={activeDragPiece.type}
-              color={activeDragPiece.color}
-              pieceStyle={pieceStyle}
-              cartoonOutline={cartoonPieces}
-              className="w-[88%] h-[88%]"
-            />
-          </div>
-        )}
+        {/* Portal GPU-transform drag layer to document.body so parent transforms/overflow never clip or offset it */}
+        {activeDragPiece &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              ref={dragLayerRef}
+              data-testid="drag-layer-piece"
+              aria-hidden="true"
+              className="drag-layer-piece"
+              style={{
+                width: `${activeDragPiece.sizePx}px`,
+                height: `${activeDragPiece.sizePx}px`,
+                transform: `translate3d(${activeDragPiece.initialX - activeDragPiece.sizePx / 2}px, ${activeDragPiece.initialY - activeDragPiece.sizePx / 2}px, 0)`,
+              }}
+            >
+              <ChessPieceSvg
+                type={activeDragPiece.type}
+                color={activeDragPiece.color}
+                pieceStyle={pieceStyle}
+                cartoonOutline={cartoonPieces}
+                className="w-[88%] h-[88%]"
+              />
+            </div>,
+            document.body,
+          )}
 
         {attackArrow && (
           <ReelAttackArrow

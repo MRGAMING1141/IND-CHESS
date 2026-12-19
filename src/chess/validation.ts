@@ -213,7 +213,7 @@ export function validatePgnInput(pgn: string): {
   }
   try {
     const chess = new Chess();
-    chess.loadPgn(trimmed);
+    chess.loadPgn(trimmed, { strict: false });
     const moves = chess.history();
     if (moves.length === 0) {
       return { valid: false, moves: [], fen: '', error: 'No valid chess moves found in PGN.' };

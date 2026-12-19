@@ -26,8 +26,32 @@ import {
 } from '../chess/types';
 import { ChessPieceSvg } from '../components/ChessPieceSvg';
 import { AnimationPreviewBoard } from '../components/AnimationPreviewBoard';
+import { CoinIcon, GemIcon } from '../components/CurrencyIcons';
 
 type CategoryFilter = 'all' | ShopCategory;
+
+function BoardTileGlyph({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
+      <rect x="2" y="2" width="16" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.6" />
+      <rect x="3" y="3" width="7" height="7" rx="1" fill="currentColor" opacity="0.9" />
+      <rect x="10" y="10" width="7" height="7" rx="1" fill="currentColor" opacity="0.9" />
+      <rect x="10" y="3" width="7" height="7" rx="1" fill="currentColor" opacity="0.25" />
+      <rect x="3" y="10" width="7" height="7" rx="1" fill="currentColor" opacity="0.25" />
+    </svg>
+  );
+}
+
+function SoundWaveGlyph({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
+      <rect x="3" y="7.5" width="2.2" height="5" rx="1.1" fill="currentColor" opacity="0.7" />
+      <rect x="7" y="4" width="2.2" height="12" rx="1.1" fill="currentColor" />
+      <rect x="11" y="6" width="2.2" height="8" rx="1.1" fill="currentColor" opacity="0.85" />
+      <rect x="15" y="3" width="2.2" height="14" rx="1.1" fill="currentColor" />
+    </svg>
+  );
+}
 
 const SHOP_TABS: { id: CategoryFilter; label: string }[] = [
   { id: 'all', label: 'All Items' },
@@ -112,13 +136,15 @@ export function ShopPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626]">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626] shadow-xs">
+            <CoinIcon size={18} />
             <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Coins</span>
             <span className="font-mono-num text-sm font-bold text-[#B58900] dark:text-[#E8B400]">
               {formatAbbreviatedNumber(wallet.coins)}
             </span>
           </div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626]">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626] shadow-xs">
+            <GemIcon size={18} />
             <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Gems</span>
             <span className="font-mono-num text-sm font-bold text-[#0284C7] dark:text-[#38BDF8]">
               {formatAbbreviatedNumber(wallet.gems)}
@@ -139,12 +165,17 @@ export function ShopPage() {
                 chessSound.playUiClick();
                 setCategory(t.id);
               }}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-[#E8B400] text-[#0F0F0F]'
                   : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
               }`}
             >
+              {t.id === 'board' && <BoardTileGlyph className="w-3.5 h-3.5 shrink-0" />}
+              {t.id === 'pieces' && <Crown size={13} className="shrink-0" />}
+              {t.id === 'sound' && <SoundWaveGlyph className="w-3.5 h-3.5 shrink-0" />}
+              {t.id === 'animation' && <Sparkles size={13} className="shrink-0" />}
+              {t.id === 'all' && <Palette size={13} className="shrink-0" />}
               {t.label}
             </button>
           );
@@ -420,12 +451,22 @@ export function ShopPage() {
                 {/* Item Title & Description */}
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5">
-                      {item.category === 'board' && <Palette size={14} className="text-[#E8B400] shrink-0" />}
-                      {item.category === 'pieces' && <Crown size={14} className="text-[#E8B400] shrink-0" />}
-                      {item.category === 'sound' && <Volume2 size={14} className="text-[#38BDF8] shrink-0" />}
-                      {item.category === 'animation' && <Sparkles size={14} className="text-[#E8B400] shrink-0" />}
-                      <span>{item.name}</span>
+                    <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                          item.category === 'sound'
+                            ? 'bg-sky-500/12 text-[#0284C7] dark:text-[#38BDF8]'
+                            : item.category === 'animation'
+                              ? 'bg-amber-500/15 text-[#B58900] dark:text-[#E8B400]'
+                              : 'bg-[#E8B400]/14 text-[#B58900] dark:text-[#E8B400]'
+                        }`}
+                      >
+                        {item.category === 'board' && <BoardTileGlyph className="w-4 h-4" />}
+                        {item.category === 'pieces' && <Crown size={15} />}
+                        {item.category === 'sound' && <SoundWaveGlyph className="w-4 h-4" />}
+                        {item.category === 'animation' && <Sparkles size={15} />}
+                      </span>
+                      <span className="truncate">{item.name}</span>
                       {item.badgeText === 'New' && (
                         <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] shrink-0">
                           New
@@ -441,8 +482,15 @@ export function ShopPage() {
                         Owned
                       </span>
                     ) : (
-                      <span className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400] shrink-0">
-                        {item.price} {item.currency === 'coins' ? 'Coins' : 'Gems'}
+                      <span
+                        className={`font-mono-num text-xs font-bold inline-flex items-center gap-1 shrink-0 ${
+                          item.currency === 'coins'
+                            ? 'text-[#B58900] dark:text-[#E8B400]'
+                            : 'text-[#0284C7] dark:text-[#38BDF8]'
+                        }`}
+                      >
+                        {item.currency === 'coins' ? <CoinIcon size={14} /> : <GemIcon size={14} />}
+                        {item.price}
                       </span>
                     )}
                   </div>
@@ -476,15 +524,17 @@ export function ShopPage() {
                   data-testid={`shop-buy-${item.id}`}
                   disabled={!affordable}
                   onClick={() => buyShopItem(item.id)}
-                  className={`w-full min-h-[42px] rounded-xl text-xs font-bold transition-colors ${
+                  className={`w-full min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                     affordable
                       ? 'bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F]'
                       : 'bg-[#F0F0EC] dark:bg-[#1E1E1E] text-[#8E93A0] cursor-not-allowed'
                   }`}
                 >
-                  {affordable
-                    ? `Buy · ${item.price} ${item.currency === 'coins' ? 'Coins' : 'Gems'}`
-                    : `Need ${item.price} ${item.currency === 'coins' ? 'Coins' : 'Gems'}`}
+                  <span>{affordable ? 'Buy ·' : 'Need'}</span>
+                  {item.currency === 'coins' ? <CoinIcon size={14} /> : <GemIcon size={14} />}
+                  <span className="font-mono-num">
+                    {item.price} {item.currency === 'coins' ? 'Coins' : 'Gems'}
+                  </span>
                 </button>
               )}
                     </article>

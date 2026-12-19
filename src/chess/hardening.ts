@@ -345,6 +345,9 @@ export function formatReadableError(
     extracted.includes('Missing or insufficient permissions') ||
     extracted.includes('permission-denied')
   ) {
+    if (extracted.startsWith('Join blocked') || extracted.startsWith('Could not join')) {
+      return extracted;
+    }
     return 'Action unavailable due to match or account permissions. Try refreshing or check room status.';
   }
 

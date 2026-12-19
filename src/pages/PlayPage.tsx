@@ -53,6 +53,7 @@ import {
   applyCustomMove,
   countKingsOnBoard,
   createCustomGame,
+  customGameToPgn,
   customStateToFen,
   evaluateCustomPositionWhiteCp,
   getAttackedKingSquares,
@@ -610,6 +611,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   useEffect(() => {
     setPostMatchReport(null);
     postMatchAnalyzedKeyRef.current = null;
+    setAbandonTerminalFailed(false);
+    abandonAttemptCountRef.current = 0;
+    abandonRetryAfterRef.current = 0;
+    abandonClaimInFlightRef.current = false;
     if (!activeOnlineGameId) {
       setOnlineGame(null);
       setChatMessages([]);
@@ -1062,9 +1067,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           : 'Black';
 
     const recordFen = customGame ? customStateToFen(customGame) : chess.fen();
-    const recordPgn = customGame
-      ? customGame.history.map((m, idx) => (idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ${m.san}` : m.san)).join(' ')
-      : chess.pgn();
+    const recordPgn = customGame ? customGameToPgn(customGame) : chess.pgn();
     const recordMoves = customGame ? customGame.history.length : chess.history().length;
 
     const rec = {
@@ -1631,7 +1634,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   }, [isOnlineSession, mode, timeControl, colorChoice, customGame, profile, onlineGame]);
 
   const stableOnAnalyzeGame = useMemo(() => {
-    const pgn = !customGame ? displayChess.pgn() : '';
+    const pgn = !customGame
+      ? displayChess.pgn()
+      : !customGame.startingMultiKing && customGame.history.length > 0
+        ? customGameToPgn(customGame)
+        : '';
     return pgn ? () => openGameInAnalysis(pgn) : undefined;
   }, [customGame, displayChess, openGameInAnalysis]);
 
@@ -2157,11 +2164,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   }
 
   function handleCopyPgn() {
-    const pgn = customGame
-      ? customGame.history
-          .map((m, idx) => (idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ${m.san}` : m.san))
-          .join(' ')
-      : displayChess.pgn();
+    const pgn = customGame ? customGameToPgn(customGame) : displayChess.pgn();
     if (!pgn) return;
     void navigator.clipboard?.writeText(pgn);
     notify('Move record copied to clipboard.', 'success');
@@ -2334,7 +2337,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               Play Chess
             </h1>
             <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
-              Adaptive bot starts at 400 ELO and adjusts to your rating and win/loss streaks.
+              {mode === 'online'
+                ? 'Live 1v1 matchmaking with real-time server clocks and ELO updates.'
+                : mode === 'friend'
+                  ? 'Create a private 6-character code, open a public table, or join a friend.'
+                  : mode === 'local'
+                    ? 'Play two players side by side on the same device with optional clocks.'
+                    : mode === 'ai_vs_ai'
+                      ? 'Watch two chess engines battle head to head across any strength level.'
+                      : 'Adaptive bot starts at 400 ELO and adjusts to your rating and win/loss streaks.'}
             </p>
           </div>
           <button
@@ -4041,7 +4052,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   handleExitFullScreenPassAndPlay();
                   openGameInAnalysis(pgn);
                 }
-              : undefined
+              : customGame && !customGame.startingMultiKing && customGame.history.length > 0
+                ? () => {
+                    handleExitFullScreenPassAndPlay();
+                    openGameInAnalysis(customGameToPgn(customGame));
+                  }
+                : undefined
           }
           postMatchSummary={boardPostMatchSummary}
           onShareOverview={postMatchReport ? () => void handleShareOverview() : undefined}

@@ -5,6 +5,7 @@ import { chessSound } from '../chess/sound';
 import { AvatarDisplay } from './AvatarDisplay';
 import { BrandLogo } from './BrandLogo';
 import { CreatorBadge } from './CreatorBadge';
+import { CoinIcon, GemIcon } from './CurrencyIcons';
 import type { PageId } from '../chess/types';
 
 interface TopBarProps {
@@ -29,37 +30,21 @@ const PAGE_LABELS: Record<PageId, string> = {
   Admin: 'Admin Console',
 };
 
-function GemIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-      <polygon
-        points="6,3 18,3 22,9 12,21 2,9"
-        fill="#38BDF8"
-        stroke="#0284C7"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <polygon points="6,3 18,3 15,9 9,9" fill="#BAE6FD" opacity="0.7" />
-      <polygon points="9,9 15,9 12,21" fill="#0EA5E9" opacity="0.65" />
-    </svg>
-  );
-}
-
-function CoinIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-      <circle cx="12" cy="12" r="9.5" fill="#E8B400" stroke="#9A7200" strokeWidth="1.4" />
-      <circle cx="12" cy="12" r="6.5" fill="#FACC15" opacity="0.55" />
-      <path
-        d="M12 7.5v9M10 9.5h3a1.5 1.5 0 0 1 0 3h-2a1.5 1.5 0 0 0 0 3h3"
-        fill="none"
-        stroke="#785600"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+const COMPACT_PAGE_LABELS: Record<PageId, string> = {
+  Home: 'Home',
+  Play: 'Play',
+  Shop: 'Shop',
+  Learn: 'Learn',
+  Puzzles: 'Puzzles',
+  Analysis: 'Analysis',
+  Leaderboard: 'Ranks',
+  Friends: 'Friends',
+  History: 'History',
+  Profile: 'Profile',
+  Settings: 'Settings',
+  Tickets: 'Tickets',
+  Admin: 'Admin',
+};
 
 export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
   const {
@@ -87,7 +72,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
       className="sticky top-0 z-30 h-14 border-b border-[#E5E5E2] dark:border-[#222222] bg-white/95 dark:bg-[#121212]/95 backdrop-blur-sm px-2 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
     >
       {/* Left: Mobile Brand Logo (Home) / Back Button (Sub-pages) */}
-      <div className="flex items-center gap-2 min-w-0 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
           type="button"
           onClick={() => {
@@ -119,6 +104,13 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
             <ArrowLeft size={14} />
             <span className="hidden sm:inline">Back</span>
           </button>
+        )}
+
+        {page !== 'Home' && (
+          <span className="lg:hidden font-display text-xs sm:text-sm font-bold text-[#141518] dark:text-[#F4F5F7] truncate">
+            <span className="sm:hidden">{COMPACT_PAGE_LABELS[page]}</span>
+            <span className="hidden sm:inline">{PAGE_LABELS[page]}</span>
+          </span>
         )}
 
         <span className="hidden lg:inline-block text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] truncate">

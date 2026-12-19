@@ -28,7 +28,7 @@ import { CreatorBadge } from '../components/CreatorBadge';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { QrCodeCard } from '../components/QrCodeCard';
-import { buildFriendQrUrl } from '../chess/qrLinks';
+import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
 
 export function ProfilePage() {
   const {
@@ -122,11 +122,24 @@ export function ProfilePage() {
               <Flame size={15} /> {dailyPuzzleStatus.effectiveStreak}d
             </span>
           </div>
-          <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-            {dailyPuzzleStatus.completedToday
-              ? 'Today’s daily puzzle is completed. Next reward scales with consecutive days.'
-              : `Solve today's daily puzzle to earn +${dailyPuzzleStatus.nextBonus.coins} Coins, +${dailyPuzzleStatus.nextBonus.gems} Gems, and +${dailyPuzzleStatus.nextBonus.exp} EXP.`}
-          </p>
+          {dailyPuzzleStatus.completedToday ? (
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              Today’s daily puzzle is completed. Next reward scales with consecutive days.
+            </p>
+          ) : (
+            <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5">
+              <span>Solve today's daily puzzle to earn</span>
+              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-[#B58900] dark:text-[#E8B400]">
+                <CoinIcon size={13} /> +{dailyPuzzleStatus.nextBonus.coins}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <GemIcon size={13} /> +{dailyPuzzleStatus.nextBonus.gems}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-600 dark:text-emerald-400">
+                <ExpIcon size={13} /> +{dailyPuzzleStatus.nextBonus.exp} EXP
+              </span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <span className="text-xs font-mono-num text-[#52555E] dark:text-[#8E93A0]">
               Best: {dailyPuzzleStatus.bestStreak}d · Solved: {puzzleProgress.solvedIds.length}
@@ -354,9 +367,16 @@ export function ProfilePage() {
                   IND Chess Content Creator Perks
                 </h2>
               </div>
-              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                Monthly creator stipend: <strong className="text-[#B58900] dark:text-[#E8B400]">+40,000 Coins</strong> &amp;{' '}
-                <strong className="text-[#B58900] dark:text-[#E8B400]">+3,000 Gems</strong> per month.
+              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5">
+                <span>Monthly creator stipend:</span>
+                <strong className="inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]">
+                  <CoinIcon size={14} /> +40,000 Coins
+                </strong>
+                <span>&amp;</span>
+                <strong className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#38BDF8]">
+                  <GemIcon size={14} /> +3,000 Gems
+                </strong>
+                <span>per month.</span>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 shrink-0">
@@ -422,8 +442,16 @@ export function ProfilePage() {
             <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">
               {dailyPuzzleStatus.completedToday ? 'Earned Today' : 'Today’s Bonus'}
             </div>
-            <div className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
-              +{dailyPuzzleStatus.nextBonus.coins}C · +{dailyPuzzleStatus.nextBonus.gems}G · +{dailyPuzzleStatus.nextBonus.exp} EXP
+            <div className="flex flex-wrap items-center gap-2 font-mono-num text-xs font-bold mt-0.5">
+              <span className="inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]">
+                <CoinIcon size={13} /> +{dailyPuzzleStatus.nextBonus.coins}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#38BDF8]">
+                <GemIcon size={13} /> +{dailyPuzzleStatus.nextBonus.gems}
+              </span>
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <ExpIcon size={13} /> +{dailyPuzzleStatus.nextBonus.exp}
+              </span>
             </div>
           </div>
           <button
@@ -595,12 +623,14 @@ export function ProfilePage() {
         {/* Right: QR Share + Achievements + Recent Games */}
         <div className="lg:col-span-5 space-y-6">
           <QrCodeCard
-            title="My Friend QR Code"
-            subtitle="Friends can scan this QR or open your link to add you instantly."
-            value={buildFriendQrUrl(window.location.origin, '/', profile.username)}
-            badgeText={`@${profile.username}`}
+            title="My Friend Code"
+            subtitle="Share your handle or scan this code so friends can search your username in Friends."
+            value={`@${profile.username}`}
+            badgeText="Player Handle"
+            copyLabel="Copy @username"
+            copiedLabel="Handle copied"
             compact
-            onCopied={() => notify('Copied your friend profile link!', 'success')}
+            onCopied={() => notify(`Copied @${profile.username}!`, 'success')}
           />
 
           <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3">
