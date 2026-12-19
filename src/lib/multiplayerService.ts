@@ -809,9 +809,10 @@ export async function joinWaitingGame(
             );
           }
 
-          // One clean direct updateDoc retry (without transaction wrapper or startedAt)
-          // in case the transaction hit contention or a serverTimestamp transform rejection.
+          // Refresh ID token once and retry via direct updateDoc (no transaction wrapper)
+          // in case mobile auth token went stale or transaction hit contention.
           try {
+            await auth.currentUser?.getIdToken(true).catch(() => {});
             const fallbackUpdates = buildSeatJoinUpdates(
               latest,
               profile,

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ABANDON_CLAIM_SERVER_SKEW_MS,
+  buildOnboardingCorePublicProfile,
+  buildOnboardingPrivateSettings,
   canOfferDrawNow,
   capEngineBudgetForDevice,
   checkRatedSelfFarming,
@@ -18,6 +20,7 @@ import {
   resolveAbandonClaimAttemptResult,
   resolveLocalHistoryOutcome,
   shouldAttemptAbandonClaim,
+  toLegacySafeBoardTheme,
 } from './hardening';
 import { canChangeUsername } from './validation';
 
@@ -176,6 +179,9 @@ test('formatReadableError strips raw Firestore auth JSON blobs into user-friendl
   const authExpired =
     'Could not join room: your sign-in session expired. Please sign out and sign in again.';
   assert.equal(formatReadableError(authExpired), authExpired);
+  const setupDiag =
+    'Account setup blocked by Firestore (permission-denied · step=profile · auth=ok · emailVerified=yes).';
+  assert.equal(formatReadableError(setupDiag), setupDiag);
 });
 
 test('computeMatchEloDeltas applies gamesPlayed K-factor to caller actual color', () => {
@@ -305,3 +311,83 @@ test('abandonment claim waits for server skew buffer, stops immediately on permi
   });
   assert.equal(capped.terminalFailure, true);
 });
+
+test('buildOnboardingCorePublicProfile emits strictly the 24 required fields and omits role, coins, gems, and verified', () => {
+  const doc = buildOnboardingCorePublicProfile({
+    uid: 'u123',
+    username: 'Player_One',
+    usernameLower: 'player_one',
+    displayName: 'Player One',
+    avatar: 'preset:knight',
+    avatarModerationStatus: 'approved',
+    country: 'IN',
+    bio: 'Hello chess',
+    startingElo: 400,
+    now: 'SERVER_TS',
+  });
+  assert.equal(Object.keys(doc).length, 24);
+  assert.equal('role' in doc, false);
+  assert.equal('coins' in doc, false);
+  assert.equal('gems' in doc, false);
+  assert.equal('verified' in doc, false);
+  assert.equal('avatarModerationStatus' in doc, false);
+  assert.equal('dailyPuzzleStreak' in doc, false);
+
+  const pendingDoc = buildOnboardingCorePublicProfile({
+    uid: 'u124',
+    username: 'PhotoUser',
+    usernameLower: 'photouser',
+    displayName: 'Photo User',
+    avatar: 'data:image/jpeg;base64,abc',
+    avatarModerationStatus: 'pending',
+    country: 'IN',
+    bio: '',
+    startingElo: 400,
+    now: 'SERVER_TS',
+  });
+  assert.equal(pendingDoc.avatarModerationStatus, 'pending');
+  assert.equal(Object.keys(pendingDoc).length, 25);
+});
+
+test('buildOnboardingPrivateSettings emits core 10 keys with legacy-safe boardTheme fallback', () => {
+  assert.equal(toLegacySafeBoardTheme('reel_pink'), 'forest');
+  assert.equal(toLegacySafeBoardTheme('cherry_blossom'), 'forest');
+  assert.equal(toLegacySafeBoardTheme('walnut'), 'walnut');
+
+  const core = buildOnboardingPrivateSettings(
+    {
+      uid: 'u123',
+      email: 'test@example.com',
+      theme: 'dark',
+      boardTheme: 'reel_pink',
+      soundEnabled: true,
+      showCoordinates: true,
+      ownedShopItems: ['board:forest'],
+      now: 'SERVER_TS',
+    },
+    'core',
+  );
+  assert.equal(Object.keys(core).length, 10);
+  assert.equal(core.boardTheme, 'forest');
+  assert.equal('walletCoins' in core, false);
+  assert.equal('ownedShopItems' in core, false);
+
+  const full = buildOnboardingPrivateSettings(
+    {
+      uid: 'u123',
+      email: 'test@example.com',
+      theme: 'light',
+      boardTheme: 'reel_pink',
+      soundEnabled: false,
+      showCoordinates: false,
+      ownedShopItems: ['board:forest'],
+      now: 'SERVER_TS',
+    },
+    'full',
+  );
+  assert.equal(full.boardTheme, 'reel_pink');
+  assert.equal(full.walletCoins, 250);
+  assert.equal(full.walletGems, 35);
+  assert.equal(full.walletExp, 0);
+});
+

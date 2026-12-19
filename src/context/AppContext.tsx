@@ -4,6 +4,7 @@ import { auth } from '../lib/firebase';
 import {
   checkIsAdmin,
   ensureOfficialVerifiedBadge,
+  ensureUserPrivateSettings,
   fetchUserPrivateSettings,
   fetchUserProfile,
   logoutUser,
@@ -526,6 +527,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         setProfile(null);
         setNeedsOnboarding(true);
+      }
+      if (!effectivePriv && effectivePub) {
+        const localPrefs = loadLocalPrefs();
+        effectivePriv = await ensureUserPrivateSettings(user, {
+          theme: localPrefs.theme,
+          boardTheme: localPrefs.boardTheme,
+          soundEnabled: localPrefs.soundEnabled,
+          showCoordinates: localPrefs.showCoordinates,
+        }).catch(() => null);
       }
       if (effectivePriv) {
         setPrivateSettings(effectivePriv);

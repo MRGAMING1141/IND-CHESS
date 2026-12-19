@@ -345,7 +345,12 @@ export function formatReadableError(
     extracted.includes('Missing or insufficient permissions') ||
     extracted.includes('permission-denied')
   ) {
-    if (extracted.startsWith('Join blocked') || extracted.startsWith('Could not join')) {
+    if (
+      extracted.startsWith('Join blocked') ||
+      extracted.startsWith('Could not join') ||
+      extracted.startsWith('Account setup blocked') ||
+      extracted.startsWith('Could not finish setup')
+    ) {
       return extracted;
     }
     return 'Action unavailable due to match or account permissions. Try refreshing or check room status.';
@@ -564,3 +569,110 @@ export function filterFreshLivePublicGames<T extends RoomFreshnessLike>(
     });
 }
 
+const LEGACY_SAFE_BOARD_THEMES = new Set([
+  'forest',
+  'walnut',
+  'slate',
+  'marble',
+  'obsidian_gold',
+  'sandstone',
+]);
+
+export function toLegacySafeBoardTheme(boardTheme: string): string {
+  return LEGACY_SAFE_BOARD_THEMES.has(boardTheme) ? boardTheme : 'forest';
+}
+
+export interface OnboardingCoreProfileInput<TNow = unknown> {
+  uid: string;
+  username: string;
+  usernameLower: string;
+  displayName: string;
+  avatar: string;
+  avatarModerationStatus?: 'approved' | 'pending' | 'rejected';
+  country: string;
+  bio: string;
+  startingElo: number;
+  now: TNow;
+}
+
+/**
+ * Builds the strictly required 24-key public profile document for initial account creation.
+ * Omits optional fields (role, coins, gems, verified, daily streak fields) so signup succeeds
+ * cleanly even against older deployed rulesets while keeping Owner/Dev verified ticks admin-only.
+ */
+export function buildOnboardingCorePublicProfile<TNow>(
+  input: OnboardingCoreProfileInput<TNow>,
+): Record<string, unknown> {
+  const doc: Record<string, unknown> = {
+    uid: input.uid,
+    username: input.username,
+    usernameLower: input.usernameLower,
+    displayName: input.displayName,
+    avatar: input.avatar,
+    country: input.country,
+    bio: input.bio,
+    rating: input.startingElo,
+    highestRating: input.startingElo,
+    gamesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    puzzleRating: input.startingElo,
+    puzzleStreak: 0,
+    puzzlesSolved: 0,
+    showFriendsPublicly: true,
+    allowChallenges: true,
+    status: 'active',
+    isOnline: true,
+    lastSeenAt: input.now,
+    usernameChangedAt: input.now,
+    createdAt: input.now,
+    updatedAt: input.now,
+  };
+  if (input.avatarModerationStatus === 'pending') {
+    doc.avatarModerationStatus = 'pending';
+  }
+  return doc;
+}
+
+export interface OnboardingPrivateInput<TNow = unknown> {
+  uid: string;
+  email: string;
+  theme: 'dark' | 'light';
+  boardTheme: string;
+  soundEnabled: boolean;
+  showCoordinates: boolean;
+  ownedShopItems?: string[];
+  now: TNow;
+}
+
+/**
+ * Builds the userPrivate document in either 'full' mode (includes wallet/shop fields)
+ * or 'core' mode (strictly the 10 required fields + legacy-safe boardTheme fallback).
+ */
+export function buildOnboardingPrivateSettings<TNow>(
+  input: OnboardingPrivateInput<TNow>,
+  mode: 'full' | 'core',
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    uid: input.uid,
+    email: input.email.slice(0, 160),
+    termsAccepted: true,
+    theme: input.theme === 'light' ? 'light' : 'dark',
+    boardTheme: mode === 'core' ? toLegacySafeBoardTheme(input.boardTheme) : input.boardTheme,
+    soundEnabled: Boolean(input.soundEnabled),
+    showCoordinates: Boolean(input.showCoordinates),
+    blockedUids: [],
+    createdAt: input.now,
+    updatedAt: input.now,
+  };
+  if (mode === 'full') {
+    base.showHintArrows = true;
+    base.lastDailyClaimDate = '';
+    base.walletCoins = 250;
+    base.walletGems = 35;
+    base.walletExp = 0;
+    base.ownedShopItems = Array.isArray(input.ownedShopItems) ? input.ownedShopItems : [];
+  }
+  return base;
+}

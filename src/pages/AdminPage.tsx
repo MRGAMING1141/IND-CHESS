@@ -239,7 +239,9 @@ export function AdminPage() {
       const next = !target.verified;
       await adminSetUserVerified(firebaseUser.uid, target.uid, next);
       notify(
-        next ? `Verified blue tick granted to @${target.username}.` : `Removed verified badge from @${target.username}.`,
+        next
+          ? `Owner / Dev blue tick granted to @${target.username}.`
+          : `Removed Owner / Dev blue tick from @${target.username}.`,
         'success',
       );
       await loadData();
@@ -754,6 +756,7 @@ export function AdminPage() {
                       type="button"
                       disabled={busyId === `verify_${u.uid}`}
                       onClick={() => void handleToggleVerified(u)}
+                      title="Grant/revoke blue tick (Owners & Developers only — not regular user verification)"
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
                         u.verified
                           ? 'border-[#1D9BF0] text-[#1D9BF0]'
@@ -761,7 +764,7 @@ export function AdminPage() {
                       }`}
                     >
                       <BadgeCheck size={13} />
-                      {u.verified ? 'Verified' : 'Verify tick'}
+                      {u.verified ? 'Owner/Dev ✓' : 'Owner/Dev tick'}
                     </button>
 
                     <button

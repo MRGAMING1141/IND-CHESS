@@ -9,6 +9,7 @@ import {
   doc,
   getDoc,
   serverTimestamp,
+  setDoc,
   updateDoc,
   writeBatch,
   type Timestamp,
@@ -22,6 +23,10 @@ import type {
   UserPublicProfile,
 } from '../chess/types';
 import { DEFAULT_OWNED_SHOP_ITEMS } from '../chess/shop';
+import {
+  buildOnboardingCorePublicProfile,
+  buildOnboardingPrivateSettings,
+} from '../chess/hardening';
 import {
   canChangeUsername,
   canClaimOfficialHandle,
@@ -140,9 +145,82 @@ export interface OnboardingPayload {
   showCoordinates: boolean;
 }
 
+function isPermissionDenied(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    code === 'permission-denied' ||
+    msg.includes('permission-denied') ||
+    msg.includes('Missing or insufficient permissions')
+  );
+}
+
+function getErrorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code ? code : 'unknown';
+}
+
+export async function ensureUserPrivateSettings(
+  user: User,
+  prefs: Pick<OnboardingPayload, 'theme' | 'boardTheme' | 'soundEnabled' | 'showCoordinates'>,
+): Promise<UserPrivateSettings | null> {
+  if (!auth.currentUser || auth.currentUser.uid !== user.uid) return null;
+  const ref = doc(db, 'userPrivate', user.uid);
+  const now = serverTimestamp();
+
+  const fullPayload = buildOnboardingPrivateSettings(
+    {
+      uid: user.uid,
+      email: user.email || '',
+      theme: prefs.theme,
+      boardTheme: prefs.boardTheme,
+      soundEnabled: prefs.soundEnabled,
+      showCoordinates: prefs.showCoordinates,
+      ownedShopItems: [...DEFAULT_OWNED_SHOP_ITEMS],
+      now,
+    },
+    'full',
+  );
+
+  try {
+    await setDoc(ref, fullPayload);
+    return fullPayload as unknown as UserPrivateSettings;
+  } catch (err) {
+    if (!isPermissionDenied(err)) {
+      console.warn('[Onboarding] Could not initialize userPrivate settings:', getErrorCode(err));
+      return null;
+    }
+    const corePayload = buildOnboardingPrivateSettings(
+      {
+        uid: user.uid,
+        email: user.email || '',
+        theme: prefs.theme,
+        boardTheme: prefs.boardTheme,
+        soundEnabled: prefs.soundEnabled,
+        showCoordinates: prefs.showCoordinates,
+        now,
+      },
+      'core',
+    );
+    try {
+      await setDoc(ref, corePayload);
+      return corePayload as unknown as UserPrivateSettings;
+    } catch (fallbackErr) {
+      console.warn(
+        '[Onboarding] Core userPrivate fallback also denied:',
+        getErrorCode(fallbackErr),
+      );
+      return null;
+    }
+  }
+}
+
 export async function completeUserOnboarding(user: User, payload: OnboardingPayload): Promise<UserPublicProfile> {
   if (!payload.termsAccepted) {
     throw new Error('You must accept the terms to create an account.');
+  }
+  if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
+    throw new Error('Could not finish setup: your Google sign-in session expired. Please sign in again.');
   }
   const allowOfficialHandle = Boolean(user.emailVerified && canClaimOfficialHandle(user.email));
   const check = validateUsername(payload.username, { allowOfficialHandle });
@@ -154,91 +232,100 @@ export async function completeUserOnboarding(user: User, payload: OnboardingPayl
   const bio = payload.bio.trim().slice(0, 200);
   const avatar = sanitizeAvatarUrl(payload.avatar);
 
+  // Check if profile was already created on a previous attempt/device
+  const existingProfile = await fetchUserProfile(user.uid).catch(() => null);
+  if (existingProfile) {
+    await ensureUserPrivateSettings(user, payload).catch(() => null);
+    return existingProfile;
+  }
+
   // Check uniqueness first for friendly error message
   const avail = await isUsernameAvailable(payload.username, { allowOfficialHandle });
   if (!avail.available) {
     throw new Error(avail.error || 'Username already taken.');
   }
 
-  const batch = writeBatch(db);
-  const now = serverTimestamp();
-
-  batch.set(doc(db, 'usernames', check.normalized), {
-    uid: user.uid,
-    username: payload.username.trim(),
-    createdAt: now,
-  });
-
-  const isOfficialVerified = Boolean(
-    user.emailVerified && user.email?.trim().toLowerCase() === OFFICIAL_VERIFIED_EMAIL,
-  );
   const startingElo = user.emailVerified ? getStartingEloForEmail(user.email) : DEFAULT_STARTING_ELO;
 
-  const publicProfile = {
-    uid: user.uid,
-    username: payload.username.trim(),
-    usernameLower: check.normalized,
-    displayName,
-    avatar,
-    avatarModerationStatus:
-      payload.avatarModerationStatus === 'pending' ? ('pending' as const) : ('approved' as const),
-    country,
-    bio,
-    rating: startingElo,
-    highestRating: startingElo,
-    gamesPlayed: 0,
-    wins: 0,
-    losses: 0,
-    draws: 0,
-    puzzleRating: startingElo,
-    puzzleStreak: 0,
-    puzzlesSolved: 0,
-    dailyPuzzleStreak: 0,
-    bestDailyPuzzleStreak: 0,
-    lastDailyPuzzleDate: '',
-    showFriendsPublicly: true,
-    allowChallenges: true,
-    status: 'active' as const,
-    role: 'user' as const,
-    coins: 250,
-    gems: 35,
-    isOnline: true,
-    verified: isOfficialVerified,
-    lastSeenAt: now,
-    usernameChangedAt: now,
-    createdAt: now,
-    updatedAt: now,
+  const commitCoreProfile = async () => {
+    const now = serverTimestamp();
+    const publicProfile = buildOnboardingCorePublicProfile({
+      uid: user.uid,
+      username: payload.username.trim(),
+      usernameLower: check.normalized,
+      displayName,
+      avatar,
+      avatarModerationStatus: payload.avatarModerationStatus,
+      country,
+      bio,
+      startingElo,
+      now,
+    });
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'usernames', check.normalized), {
+      uid: user.uid,
+      username: payload.username.trim(),
+      createdAt: now,
+    });
+    batch.set(doc(db, 'users', user.uid), publicProfile);
+    await batch.commit();
+    return publicProfile;
   };
 
-  batch.set(doc(db, 'users', user.uid), publicProfile);
-
-  batch.set(doc(db, 'userPrivate', user.uid), {
-    uid: user.uid,
-    email: (user.email || '').slice(0, 160),
-    termsAccepted: true,
-    theme: payload.theme,
-    boardTheme: payload.boardTheme,
-    soundEnabled: payload.soundEnabled,
-    showCoordinates: payload.showCoordinates,
-    showHintArrows: true,
-    lastDailyClaimDate: '',
-    walletCoins: 250,
-    walletGems: 35,
-    walletExp: 0,
-    ownedShopItems: [...DEFAULT_OWNED_SHOP_ITEMS],
-    blockedUids: [],
-    createdAt: now,
-    updatedAt: now,
-  });
-
+  let createdProfile: Record<string, unknown>;
   try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+    createdProfile = await commitCoreProfile();
+  } catch (firstErr) {
+    if (!isPermissionDenied(firstErr)) {
+      const code = getErrorCode(firstErr);
+      throw new Error(
+        `Could not finish setup (${code}). Please check your connection and try again.`,
+      );
+    }
+
+    // Refresh Firebase ID token once and inspect whether a concurrent write succeeded
+    try {
+      await user.getIdToken(true);
+    } catch {
+      // Ignore refresh failure and surface accurate diagnostic below
+    }
+
+    const afterErrProfile = await fetchUserProfile(user.uid).catch(() => null);
+    if (afterErrProfile) {
+      await ensureUserPrivateSettings(user, payload).catch(() => null);
+      return afterErrProfile;
+    }
+
+    const takenSnap = await getDoc(doc(db, 'usernames', check.normalized)).catch(() => null);
+    if (takenSnap?.exists() && takenSnap.data()?.uid !== user.uid) {
+      throw new Error('That username was just claimed by another player. Please choose a different username.');
+    }
+
+    try {
+      createdProfile = await commitCoreProfile();
+    } catch (retryErr) {
+      const code = getErrorCode(retryErr);
+      const authOk = auth.currentUser?.uid === user.uid;
+      const emailVer = user.emailVerified ? 'yes' : 'no';
+      console.error('[Onboarding] Core profile batch failed:', {
+        code,
+        uid: user.uid,
+        usernameLower: check.normalized,
+        startingElo,
+        emailVerified: user.emailVerified,
+        avatarKind: avatar.startsWith('data:') ? 'data_url' : avatar.startsWith('http') ? 'url' : 'preset',
+      });
+      throw new Error(
+        `Account setup blocked by Firestore (${code} · step=profile · auth=${authOk ? 'ok' : 'mismatch'} · emailVerified=${emailVer}). Please sign out, sign in again, or ask the owner to check deployed Firestore rules.`,
+      );
+    }
   }
 
-  const fresh = await fetchUserProfile(user.uid);
-  return fresh ?? (publicProfile as unknown as UserPublicProfile);
+  // Write userPrivate separately so optional wallet/shop settings can never break signup
+  await ensureUserPrivateSettings(user, payload).catch(() => null);
+
+  const fresh = await fetchUserProfile(user.uid).catch(() => null);
+  return fresh ?? (createdProfile as unknown as UserPublicProfile);
 }
 
 export async function updateUserProfile(

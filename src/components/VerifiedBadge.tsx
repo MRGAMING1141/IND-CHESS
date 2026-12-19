@@ -7,8 +7,8 @@ export function VerifiedBadge({ size = 16, className = '' }: VerifiedBadgeProps)
   return (
     <span
       className={`inline-flex items-center justify-center shrink-0 align-middle ${className}`}
-      title="Verified IND Chess Official"
-      aria-label="Verified account"
+      title="IND Chess Owner / Developer"
+      aria-label="Official owner or developer"
     >
       <svg
         width={size}

@@ -15,6 +15,7 @@ import {
   validateUsername,
 } from '../chess/validation';
 import { completeUserOnboarding, isUsernameAvailable } from '../lib/authService';
+import { formatReadableError } from '../chess/hardening';
 import { VerifiedBadge } from './VerifiedBadge';
 import { AvatarPicker } from './AvatarPicker';
 import { BrandLogo } from './BrandLogo';
@@ -73,7 +74,7 @@ export function OnboardingModal({
         setError(res.error || 'Username already taken.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to check username.');
+      setError(formatReadableError(err, 'Unable to check username.'));
     } finally {
       setChecking(false);
     }
@@ -112,7 +113,7 @@ export function OnboardingModal({
       });
       onComplete(profile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create profile.');
+      setError(formatReadableError(err, 'Could not create profile.'));
     } finally {
       setSubmitting(false);
     }
@@ -142,7 +143,7 @@ export function OnboardingModal({
           </div>
           <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mb-5">
             {isOfficialAccount
-              ? 'Official admin account recognized. You may claim the IND_CHESS username and receive the verified blue tick.'
+              ? 'Official owner/developer account recognized. You may claim the IND_CHESS username and receive the Owner/Dev blue tick.'
               : 'Choose your public username, display name, photo or emblem, and country. You start at 400 ELO and your email stays private.'}
           </p>
 
@@ -254,7 +255,7 @@ export function OnboardingModal({
             </label>
 
             {error && (
-              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 break-words overflow-hidden">
                 {error}
               </div>
             )}
