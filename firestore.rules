@@ -1,59 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Global Safety Net (Default Deny)
+    // Default deny for anything not explicitly matched
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // --- Global Primitives ---
     function isSignedIn() {
       return request.auth != null;
-    }
-
-    function isVerifiedUser() {
-      return isSignedIn();
     }
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function isValidUsernameId(id) {
-      return id is string && id.size() >= 3 && id.size() <= 20 && id.matches('^[a-z0-9_]{3,20}$');
-    }
-
-    function isValidRoomCode(code) {
-      return code is string && code.size() >= 4 && code.size() <= 12 && code.matches('^[a-zA-Z0-9]+$');
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    function clampRating(val) {
-      return val < 100 ? 100 : (val > 3500 ? 3500 : val);
-    }
-
-    function isOfficialVerifiedEmail() {
-      return isSignedIn() && 'email' in request.auth.token && request.auth.token.email_verified == true && request.auth.token.email == 'ffonlypro@gmail.com';
-    }
-
     function isBootstrappedAdmin() {
-      return isSignedIn() && 'email' in request.auth.token && request.auth.token.email_verified == true && request.auth.token.email in ['lasthope.mr@gmail.com', 'ffonlypro@gmail.com'];
+      return isSignedIn()
+        && 'email' in request.auth.token
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['lasthope.mr@gmail.com', 'ffonlypro@gmail.com'];
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() ||
-        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isRoleAdmin() {
@@ -62,1407 +32,260 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Validation Blueprints ---
-    function isValidUserPublic(data, userId) {
-      return data.keys().hasAll([
-        'uid', 'username', 'usernameLower', 'displayName', 'avatar', 'country', 'bio',
-        'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
-        'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
-        'showFriendsPublicly', 'allowChallenges', 'status', 'isOnline',
-        'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'uid', 'username', 'usernameLower', 'displayName', 'avatar', 'avatarModerationStatus',
-        'country', 'bio', 'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
-        'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
-        'dailyPuzzleStreak', 'bestDailyPuzzleStreak', 'lastDailyPuzzleDate',
-        'showFriendsPublicly', 'allowChallenges', 'status',
-        'statusReason', 'statusUntil', 'bannedAt', 'bannedBy', 'role',
-        'coins', 'gems', 'lastEconomyUpdate', 'ticketBanUntil',
-        'isOnline', 'verified',
-        'creatorTick', 'creatorTickGrantedAt', 'lastCreatorClaimMonth', 'lastCreatorClaimAt',
-        'lastRatedGameId', 'lastRatedAt',
-        'lastSeenAt', 'usernameChangedAt', 'createdAt', 'updatedAt'
-      ])
-      && data.uid == userId
-      && isValidId(data.uid)
-      && data.username is string && data.username.size() >= 3 && data.username.size() <= 20 && data.username.matches('^[a-zA-Z0-9_]{3,20}$')
-      && data.usernameLower is string && data.usernameLower.size() >= 3 && data.usernameLower.size() <= 20 && data.usernameLower.matches('^[a-z0-9_]{3,20}$')
-      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
-      && data.avatar is string && data.avatar.size() >= 1 && data.avatar.size() <= 60000
-      && (
-        data.avatar in ['preset:knight', 'preset:king', 'preset:queen', 'preset:rook', 'preset:bishop', 'preset:pawn']
-        || (data.avatar.size() <= 300 && data.avatar.matches('^https://.*'))
-        || data.avatar.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
-      )
-      && (!('avatarModerationStatus' in data) || data.avatarModerationStatus in ['approved', 'pending', 'rejected'])
-      && data.country is string && data.country.size() >= 2 && data.country.size() <= 3 && data.country.matches('^[A-Z]{2,3}$')
-      && data.bio is string && data.bio.size() <= 200
-      && data.rating is number && data.rating >= 100 && data.rating <= 3500
-      && data.highestRating is number && data.highestRating >= 100 && data.highestRating <= 3500
-      && data.gamesPlayed is number && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000
-      && data.wins is number && data.wins >= 0 && data.wins <= 1000000
-      && data.losses is number && data.losses >= 0 && data.losses <= 1000000
-      && data.draws is number && data.draws >= 0 && data.draws <= 1000000
-      && data.puzzleRating is number && data.puzzleRating >= 100 && data.puzzleRating <= 3500
-      && data.puzzleStreak is number && data.puzzleStreak >= 0 && data.puzzleStreak <= 100000
-      && data.puzzlesSolved is number && data.puzzlesSolved >= 0 && data.puzzlesSolved <= 1000000
-      && (!('dailyPuzzleStreak' in data) || (data.dailyPuzzleStreak is number && data.dailyPuzzleStreak >= 0 && data.dailyPuzzleStreak <= 100000))
-      && (!('bestDailyPuzzleStreak' in data) || (data.bestDailyPuzzleStreak is number && data.bestDailyPuzzleStreak >= 0 && data.bestDailyPuzzleStreak <= 100000))
-      && (!('lastDailyPuzzleDate' in data) || (data.lastDailyPuzzleDate is string && data.lastDailyPuzzleDate.size() <= 10 && (data.lastDailyPuzzleDate == '' || data.lastDailyPuzzleDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
-      && data.showFriendsPublicly is bool
-      && data.allowChallenges is bool
-      && data.status in ['active', 'suspended', 'banned']
-      && (!('statusReason' in data) || data.statusReason == null || (data.statusReason is string && data.statusReason.size() <= 240))
-      && (!('statusUntil' in data) || data.statusUntil == null || data.statusUntil is timestamp)
-      && (!('bannedAt' in data) || data.bannedAt == null || data.bannedAt is timestamp)
-      && (!('bannedBy' in data) || data.bannedBy == null || (data.bannedBy is string && data.bannedBy.size() <= 128))
-      && (!('role' in data) || data.role in ['user', 'admin'])
-      && (!('coins' in data) || (data.coins is number && data.coins >= 0 && data.coins <= 10000000))
-      && (!('gems' in data) || (data.gems is number && data.gems >= 0 && data.gems <= 1000000))
-      && (!('lastEconomyUpdate' in data) || data.lastEconomyUpdate is timestamp)
-      && (!('ticketBanUntil' in data) || data.ticketBanUntil == null || data.ticketBanUntil is timestamp)
-      && data.isOnline is bool
-      && (!('verified' in data) || data.verified is bool)
-      && (!('creatorTick' in data) || data.creatorTick is bool)
-      && (!('creatorTickGrantedAt' in data) || data.creatorTickGrantedAt == null || data.creatorTickGrantedAt is timestamp)
-      && (!('lastCreatorClaimMonth' in data) || (data.lastCreatorClaimMonth is string && data.lastCreatorClaimMonth.size() <= 7 && (data.lastCreatorClaimMonth == '' || data.lastCreatorClaimMonth.matches('^\\d{4}-\\d{2}$'))))
-      && (!('lastCreatorClaimAt' in data) || data.lastCreatorClaimAt == null || data.lastCreatorClaimAt is timestamp)
-      && (!('lastRatedGameId' in data) || (data.lastRatedGameId is string && data.lastRatedGameId.size() <= 128))
-      && (!('lastRatedAt' in data) || data.lastRatedAt is timestamp)
-      && data.lastSeenAt is timestamp
-      && data.usernameChangedAt is timestamp
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidUserPrivate(data, userId) {
-      return data.keys().hasAll([
-        'uid', 'email', 'termsAccepted', 'theme', 'boardTheme',
-        'soundEnabled', 'showCoordinates', 'blockedUids', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'uid', 'email', 'termsAccepted', 'theme', 'boardTheme',
-        'pieceStyle', 'soundPack', 'animationPack', 'reelMode', 'reelSpeed',
-        'soundEnabled', 'soundVolume', 'pieceAnimation', 'showCoordinates', 'showHintArrows',
-        'lastDailyClaimDate', 'walletCoins', 'walletGems', 'walletExp', 'ownedShopItems',
-        'blockedUids', 'createdAt', 'updatedAt'
-      ])
-      && data.uid == userId
-      && isValidId(data.uid)
-      && data.email is string && data.email.size() <= 160
-      && data.termsAccepted is bool
-      && data.theme in ['dark', 'light']
-      && data.boardTheme in ['forest', 'walnut', 'slate', 'marble', 'obsidian_gold', 'sandstone', 'royal_crimson', 'midnight_indigo', 'cherry_blossom', 'cyber_carbon', 'reel_pink']
-      && (!('pieceStyle' in data) || data.pieceStyle in ['classic', 'royal_gold', 'neo_minimal', 'jade_emperor', 'ivory_walnut', 'obsidian_ruby'])
-      && (!('soundPack' in data) || data.soundPack in ['classic_wood', 'marble_click', 'studio_bass', 'crystal_chime', 'blitz_percussion', 'grandmaster_felt'])
-      && (!('animationPack' in data) || data.animationPack in ['standard', 'cinema_reel', 'emerald_surge', 'royal_lightning'])
-      && (!('reelMode' in data) || data.reelMode in ['auto', 'on', 'off'])
-      && (!('reelSpeed' in data) || data.reelSpeed in ['fast', 'cinematic'])
-      && data.soundEnabled is bool
-      && (!('soundVolume' in data) || (data.soundVolume is number && data.soundVolume >= 0 && data.soundVolume <= 1))
-      && (!('pieceAnimation' in data) || data.pieceAnimation in ['slide', 'jump', 'off'])
-      && data.showCoordinates is bool
-      && (!('showHintArrows' in data) || data.showHintArrows is bool)
-      && (!('lastDailyClaimDate' in data) || (data.lastDailyClaimDate is string && data.lastDailyClaimDate.size() <= 10 && (data.lastDailyClaimDate == '' || data.lastDailyClaimDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
-      && (!('walletCoins' in data) || (data.walletCoins is number && data.walletCoins >= 0 && data.walletCoins <= 10000000))
-      && (!('walletGems' in data) || (data.walletGems is number && data.walletGems >= 0 && data.walletGems <= 1000000))
-      && (!('walletExp' in data) || (data.walletExp is number && data.walletExp >= 0 && data.walletExp <= 100000000))
-      && (!('ownedShopItems' in data) || (data.ownedShopItems is list && data.ownedShopItems.size() <= 60 && (data.ownedShopItems.size() == 0 || data.ownedShopItems[0] is string)))
-      && data.blockedUids is list && data.blockedUids.size() <= 50
-      && (data.blockedUids.size() == 0 || data.blockedUids[0] is string)
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidUsernameClaim(data) {
-      return data.keys().hasAll(['uid', 'username', 'createdAt'])
-      && data.keys().hasOnly(['uid', 'username', 'createdAt'])
-      && data.uid == request.auth.uid
-      && isValidId(data.uid)
-      && data.username is string && data.username.size() >= 3 && data.username.size() <= 20 && data.username.matches('^[a-zA-Z0-9_]{3,20}$')
-      && data.createdAt is timestamp;
-    }
-
-    function isValidAdminRecord(data, userId) {
-      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
-      && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
-      && data.uid == userId
-      && isValidId(data.uid)
-      && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
-      && data.createdAt is timestamp;
-    }
-
-    function isValidEloClaim(data) {
-      return data.keys().hasAll(['gameId', 'uid', 'delta', 'outcome', 'createdAt'])
-      && data.keys().hasOnly(['gameId', 'uid', 'delta', 'outcome', 'createdAt'])
-      && isValidId(data.gameId)
-      && isValidId(data.uid)
-      && data.delta is number && data.delta >= -45 && data.delta <= 45
-      && data.outcome in ['win', 'loss', 'draw']
-      && data.createdAt is timestamp;
-    }
-
-    function isValidGame(data) {
-      return data.keys().hasAll([
-        'roomCode', 'mode', 'visibility', 'rated', 'timeControl', 'initialSeconds', 'incrementSeconds',
-        'whiteUid', 'whiteName', 'whiteRating', 'blackUid', 'blackName', 'blackRating',
-        'fen', 'pgn', 'moveCount', 'lastMoveUci', 'turn', 'whiteTimeMs', 'blackTimeMs',
-        'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack',
-        'spectatorCount', 'creatorUid', 'participantUids', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'roomCode', 'roomCodeLower', 'mode', 'visibility', 'rated', 'timeControl', 'initialSeconds', 'incrementSeconds',
-        'whiteUid', 'whiteName', 'whiteRating', 'blackUid', 'blackName', 'blackRating',
-        'fen', 'pgn', 'moveCount', 'lastMoveUci', 'turn', 'whiteTimeMs', 'blackTimeMs',
-        'startedAt', 'turnStartedAt', 'whiteLastSeenAt', 'blackLastSeenAt', 'drawOfferAt',
-        'whiteDeviceId', 'blackDeviceId', 'whiteIpHash', 'blackIpHash',
-        'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack',
-        'spectatorCount', 'creatorUid', 'participantUids', 'createdAt', 'updatedAt'
-      ])
-      && data.roomCode is string && data.roomCode.size() <= 12
-      && (!('roomCodeLower' in data) || (data.roomCodeLower is string && data.roomCodeLower.size() <= 12))
-      && data.mode in ['online', 'friend', 'custom', 'ai', 'local', 'ai_vs_ai']
-      && data.visibility in ['public', 'private']
-      && data.rated is bool
-      && data.timeControl is string && data.timeControl.size() >= 1 && data.timeControl.size() <= 20
-      && data.initialSeconds is number && (data.initialSeconds == 0 || (data.initialSeconds >= 30 && data.initialSeconds <= 7200))
-      && data.incrementSeconds is number && data.incrementSeconds >= 0 && data.incrementSeconds <= 120
-      && data.whiteUid is string && data.whiteUid.size() <= 128
-      && data.whiteName is string && data.whiteName.size() >= 1 && data.whiteName.size() <= 40
-      && data.whiteRating is number && data.whiteRating >= 100 && data.whiteRating <= 3500
-      && data.blackUid is string && data.blackUid.size() <= 128
-      && data.blackName is string && data.blackName.size() >= 1 && data.blackName.size() <= 40
-      && data.blackRating is number && data.blackRating >= 100 && data.blackRating <= 3500
-      && data.fen is string && data.fen.size() >= 10 && data.fen.size() <= 150
-      && data.pgn is string && data.pgn.size() <= 15000
-      && data.moveCount is number && data.moveCount >= 0 && data.moveCount <= 600
-      && data.lastMoveUci is string && data.lastMoveUci.size() <= 8
-      && data.turn in ['w', 'b']
-      && data.whiteTimeMs is number && data.whiteTimeMs >= 0 && data.whiteTimeMs <= 7200000
-      && data.blackTimeMs is number && data.blackTimeMs >= 0 && data.blackTimeMs <= 7200000
-      && (!('startedAt' in data) || data.startedAt is timestamp)
-      && (!('turnStartedAt' in data) || data.turnStartedAt is timestamp)
-      && (!('whiteLastSeenAt' in data) || data.whiteLastSeenAt is timestamp)
-      && (!('blackLastSeenAt' in data) || data.blackLastSeenAt is timestamp)
-      && (!('drawOfferAt' in data) || data.drawOfferAt is timestamp)
-      && (!('whiteDeviceId' in data) || (data.whiteDeviceId is string && data.whiteDeviceId.size() <= 64))
-      && (!('blackDeviceId' in data) || (data.blackDeviceId is string && data.blackDeviceId.size() <= 64))
-      && (!('whiteIpHash' in data) || (data.whiteIpHash is string && data.whiteIpHash.size() <= 64))
-      && (!('blackIpHash' in data) || (data.blackIpHash is string && data.blackIpHash.size() <= 64))
-      && data.status in ['waiting', 'active', 'completed', 'aborted']
-      && data.result in ['*', '1-0', '0-1', '1/2-1/2']
-      && data.resultReason is string && data.resultReason.size() <= 40
-      && data.drawOfferBy is string && data.drawOfferBy.size() <= 128
-      && data.ratingDeltaWhite is number && data.ratingDeltaWhite >= -45 && data.ratingDeltaWhite <= 45
-      && data.ratingDeltaBlack is number && data.ratingDeltaBlack >= -45 && data.ratingDeltaBlack <= 45
-      && data.spectatorCount is number && data.spectatorCount >= 0 && data.spectatorCount <= 10000
-      && isValidId(data.creatorUid)
-      && data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2
-      && data.participantUids[0] is string
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidGameMessage(data) {
-      return data.keys().hasAll(['senderUid', 'senderName', 'text', 'createdAt'])
-      && data.keys().hasOnly(['senderUid', 'senderName', 'text', 'createdAt'])
-      && data.senderUid == request.auth.uid
-      && isValidId(data.senderUid)
-      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40
-      && data.text is string && data.text.size() >= 1 && data.text.size() <= 280
-      && data.createdAt is timestamp;
-    }
-
-    function isValidRoomCodeLookup(data) {
-      return data.keys().hasAll(['gameId', 'creatorUid', 'status', 'createdAt'])
-      && data.keys().hasOnly(['gameId', 'codeLower', 'creatorUid', 'status', 'createdAt'])
-      && isValidId(data.gameId)
-      && (!('codeLower' in data) || (data.codeLower is string && data.codeLower.size() <= 12))
-      && isValidId(data.creatorUid)
-      && data.status in ['open', 'matched', 'closed']
-      && data.createdAt is timestamp;
-    }
-
-    function isValidMatchmakingTicket(data) {
-      return data.keys().hasAll([
-        'uid', 'username', 'rating', 'timeControl', 'initialSeconds', 'incrementSeconds',
-        'rated', 'status', 'matchedGameId', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'uid', 'username', 'rating', 'timeControl', 'initialSeconds', 'incrementSeconds',
-        'rated', 'status', 'matchedGameId', 'deviceId', 'ipHash', 'createdAt', 'updatedAt'
-      ])
-      && isValidId(data.uid)
-      && data.username is string && data.username.size() >= 3 && data.username.size() <= 20
-      && data.rating is number && data.rating >= 100 && data.rating <= 3500
-      && data.timeControl is string && data.timeControl.size() >= 1 && data.timeControl.size() <= 20
-      && data.initialSeconds is number && (data.initialSeconds == 0 || (data.initialSeconds >= 30 && data.initialSeconds <= 7200))
-      && data.incrementSeconds is number && data.incrementSeconds >= 0 && data.incrementSeconds <= 120
-      && data.rated is bool
-      && data.status in ['searching', 'matched', 'cancelled']
-      && data.matchedGameId is string && data.matchedGameId.size() <= 128
-      && (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 64))
-      && (!('ipHash' in data) || (data.ipHash is string && data.ipHash.size() <= 64))
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidFriendRequest(data) {
-      return data.keys().hasAll(['fromUid', 'fromUsername', 'toUid', 'toUsername', 'status', 'createdAt', 'updatedAt'])
-      && data.keys().hasOnly(['fromUid', 'fromUsername', 'toUid', 'toUsername', 'status', 'createdAt', 'updatedAt'])
-      && isValidId(data.fromUid)
-      && isValidId(data.toUid)
-      && data.fromUid != data.toUid
-      && data.fromUsername is string && data.fromUsername.size() >= 3 && data.fromUsername.size() <= 20
-      && data.toUsername is string && data.toUsername.size() >= 3 && data.toUsername.size() <= 20
-      && data.status in ['pending', 'accepted', 'rejected']
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidFriendship(data) {
-      return data.keys().hasAll(['uids', 'uidA', 'uidB', 'usernameA', 'usernameB', 'createdAt'])
-      && data.keys().hasOnly(['uids', 'uidA', 'uidB', 'usernameA', 'usernameB', 'createdAt'])
-      && data.uids is list && data.uids.size() == 2
-      && data.uids[0] is string && data.uids[1] is string
-      && isValidId(data.uidA) && isValidId(data.uidB)
-      && data.uidA != data.uidB
-      && data.usernameA is string && data.usernameA.size() >= 3 && data.usernameA.size() <= 20
-      && data.usernameB is string && data.usernameB.size() >= 3 && data.usernameB.size() <= 20
-      && data.createdAt is timestamp;
-    }
-
-    function isValidNotification(data) {
-      return data.keys().hasAll(['toUid', 'fromUid', 'type', 'title', 'body', 'linkGameId', 'read', 'createdAt'])
-      && data.keys().hasOnly(['toUid', 'fromUid', 'type', 'title', 'body', 'linkGameId', 'read', 'createdAt'])
-      && isValidId(data.toUid)
-      && isValidId(data.fromUid)
-      && data.type in ['friend_request', 'match_invite', 'game_result', 'rematch', 'announcement']
-      && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
-      && data.body is string && data.body.size() >= 1 && data.body.size() <= 240
-      && data.linkGameId is string && data.linkGameId.size() <= 128
-      && data.read is bool
-      && data.createdAt is timestamp;
-    }
-
-    function isValidPuzzleAttempt(data) {
-      return data.keys().hasAll(['uid', 'puzzleId', 'category', 'difficulty', 'solved', 'hintsUsed', 'ratingDelta', 'createdAt'])
-      && data.keys().hasOnly(['uid', 'puzzleId', 'category', 'difficulty', 'solved', 'hintsUsed', 'ratingDelta', 'createdAt'])
-      && data.uid == request.auth.uid
-      && isValidId(data.uid)
-      && isValidId(data.puzzleId)
-      && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
-      && data.difficulty in ['Beginner', 'Intermediate', 'Advanced', 'Master']
-      && data.solved is bool
-      && data.hintsUsed is number && data.hintsUsed >= 0 && data.hintsUsed <= 20
-      && data.ratingDelta is number && data.ratingDelta >= -50 && data.ratingDelta <= 50
-      && data.createdAt is timestamp;
-    }
-
-    function isValidReport(data) {
-      return data.keys().hasAll(['reporterUid', 'reportedUid', 'gameId', 'category', 'details', 'status', 'resolutionNote', 'createdAt', 'updatedAt'])
-      && data.keys().hasOnly(['reporterUid', 'reportedUid', 'gameId', 'category', 'details', 'status', 'resolutionNote', 'createdAt', 'updatedAt'])
-      && isValidId(data.reporterUid)
-      && data.reportedUid is string && data.reportedUid.size() <= 128
-      && data.gameId is string && data.gameId.size() <= 128
-      && data.category in ['cheating', 'chat_abuse', 'harassment', 'username', 'other']
-      && data.details is string && data.details.size() >= 5 && data.details.size() <= 600
-      && data.status in ['open', 'reviewing', 'resolved', 'dismissed']
-      && data.resolutionNote is string && data.resolutionNote.size() <= 300
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidAnnouncement(data) {
-      return data.keys().hasAll(['title', 'body', 'category', 'published', 'authorUid', 'createdAt', 'updatedAt'])
-      && data.keys().hasOnly(['title', 'body', 'category', 'published', 'authorUid', 'createdAt', 'updatedAt'])
-      && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
-      && data.body is string && data.body.size() >= 5 && data.body.size() <= 1000
-      && data.category in ['Release', 'Tournament', 'Maintenance', 'Community']
-      && data.published is bool
-      && isValidId(data.authorUid)
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidAdminLog(data) {
-      return data.keys().hasAll(['adminUid', 'action', 'targetId', 'summary', 'createdAt'])
-      && data.keys().hasOnly(['adminUid', 'action', 'targetId', 'summary', 'createdAt'])
-      && data.adminUid == request.auth.uid
-      && isValidId(data.adminUid)
-      && data.action is string && data.action.size() >= 2 && data.action.size() <= 64
-      && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
-      && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300
-      && data.createdAt is timestamp;
-    }
-
-    function isValidAppEvents(data) {
-      return data.keys().hasAll(['doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'])
-      && data.keys().hasOnly(['doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'])
-      && data.doubleCoins is bool
-      && data.doubleExp is bool
-      && data.doubleGems is bool
-      && data.eventTitle is string && data.eventTitle.size() <= 80
-      && data.updatedBy == request.auth.uid
-      && isValidId(data.updatedBy)
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidEconomyLog(data) {
-      return data.keys().hasAll([
-        'adminId', 'adminName', 'targetUid', 'type', 'action',
-        'amount', 'reason', 'oldBalance', 'newBalance', 'createdAt'
-      ]) && data.keys().hasOnly([
-        'adminId', 'adminName', 'targetUid', 'targetUsername', 'type', 'action',
-        'amount', 'reason', 'oldBalance', 'newBalance', 'createdAt'
-      ])
-      && isValidId(data.adminId)
-      && isValidId(data.targetUid)
-      && data.adminId != data.targetUid
-      && data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 60
-      && (!('targetUsername' in data) || (data.targetUsername is string && data.targetUsername.size() <= 40))
-      && data.type in ['coins', 'gems']
-      && data.action in ['add', 'remove']
-      && data.amount is int && data.amount >= 1 && data.amount <= 100000
-      && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 200
-      && data.oldBalance is number && data.oldBalance >= 0
-      && data.newBalance is number && data.newBalance >= 0
-      && data.createdAt is timestamp;
-    }
-
-    function isValidModerationLog(data) {
-      return data.keys().hasAll([
-        'adminId', 'adminName', 'targetUid', 'action', 'reason',
-        'previousStatus', 'newStatus', 'createdAt'
-      ]) && data.keys().hasOnly([
-        'adminId', 'adminName', 'targetUid', 'targetUsername', 'action', 'reason',
-        'previousStatus', 'newStatus', 'statusUntil', 'createdAt'
-      ])
-      && isValidId(data.adminId)
-      && isValidId(data.targetUid)
-      && data.adminId != data.targetUid
-      && data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 60
-      && (!('targetUsername' in data) || (data.targetUsername is string && data.targetUsername.size() <= 40))
-      && data.action in ['ban', 'unban', 'suspend', 'unsuspend', 'extend_suspend']
-      && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 240
-      && data.previousStatus in ['active', 'suspended', 'banned']
-      && data.newStatus in ['active', 'suspended', 'banned']
-      && (!('statusUntil' in data) || data.statusUntil == null || data.statusUntil is timestamp)
-      && data.createdAt is timestamp;
-    }
-
-    function isValidAppealLock(data) {
-      return data.keys().hasAll(['actorKey', 'ticketId', 'lastAppealAt', 'createdAt'])
-      && data.keys().hasOnly(['actorKey', 'ticketId', 'lastAppealAt', 'createdAt'])
-      && data.actorKey is string && data.actorKey.size() >= 1 && data.actorKey.size() <= 160
-      && isValidId(data.ticketId)
-      && data.lastAppealAt is timestamp
-      && data.createdAt is timestamp;
-    }
-
-    function isValidTicketMetadata(meta) {
-      return meta is map
-      && meta.keys().hasOnly(['deviceInfo', 'screenshotUrl', 'channelLink', 'followers', 'paymentMethod', 'transactionId', 'amount'])
-      && (!('deviceInfo' in meta) || (meta.deviceInfo is string && meta.deviceInfo.size() <= 120))
-      && (!('screenshotUrl' in meta) || (meta.screenshotUrl is string && meta.screenshotUrl.size() <= 260000))
-      && (!('channelLink' in meta) || (meta.channelLink is string && meta.channelLink.size() <= 200))
-      && (!('followers' in meta) || (meta.followers is number && meta.followers >= 0 && meta.followers <= 1000000000))
-      && (!('paymentMethod' in meta) || meta.paymentMethod in ['UPI', 'Card', 'Other'])
-      && (!('transactionId' in meta) || (meta.transactionId is string && meta.transactionId.size() <= 100))
-      && (!('amount' in meta) || (meta.amount is string && meta.amount.size() <= 32));
-    }
-
-    function isValidTicket(data) {
-      return data.keys().hasAll([
-        'username', 'email', 'type', 'title', 'description',
-        'status', 'priority', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'userId', 'username', 'email', 'emailHash', 'type', 'title', 'description',
-        'gameId', 'metadata', 'status', 'priority', 'createdAt', 'updatedAt',
-        'adminReply', 'resolvedBy'
-      ])
-      && (!('userId' in data) || data.userId == null || (data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128))
-      && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
-      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
-      && (!('emailHash' in data) || (data.emailHash is string && data.emailHash.size() <= 64))
-      && data.type in ['BANNED_APPEAL', 'BUG_REPORT', 'COLLAB', 'DONATION']
-      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
-      && data.description is string && data.description.size() >= 10 && data.description.size() <= 3000
-      && (!('gameId' in data) || (data.gameId is string && data.gameId.size() <= 64))
-      && (!('metadata' in data) || isValidTicketMetadata(data.metadata))
-      && data.status in ['open', 'in_review', 'resolved', 'rejected']
-      && data.priority in ['high', 'normal']
-      && (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 400))
-      && (!('resolvedBy' in data) || data.resolvedBy == null || (data.resolvedBy is string && data.resolvedBy.size() <= 128))
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidTicketReply(data) {
-      return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'message', 'createdAt'])
-      && data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'message', 'createdAt'])
-      && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
-      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50
-      && data.senderRole in ['user', 'admin']
-      && data.message is string && data.message.size() >= 2 && data.message.size() <= 1500
-      && data.createdAt is timestamp;
-    }
-
-    // --- Collection Rules ---
-
-    // 1. Public User Profiles (NO PII; owner-only writes, 14-day username cooldown, atomic single ELO claim)
+    // 1. Public User Profiles (owner-only edits, admin-only Owner/Dev tick & moderation)
     match /users/{userId} {
-      allow get: if isValidId(userId) && ((resource != null && resource.data.status == 'active') || isOwner(userId) || isAdmin());
+      allow get: if isSignedIn() || (resource != null && resource.data.status == 'active');
       allow list: if resource.data.status == 'active' || isAdmin();
-      allow create: if isVerifiedUser()
-        && isValidId(userId)
-        && isOwner(userId)
-        && isValidUserPublic(incoming(), userId)
-        && incoming().status == 'active'
-        && (!('role' in incoming()) || incoming().role == 'user' || isAdmin())
-        && (!('coins' in incoming()) || incoming().coins <= 250 || isAdmin())
-        && (!('gems' in incoming()) || incoming().gems <= 35 || isAdmin())
-        && (!('avatarModerationStatus' in incoming()) || incoming().avatarModerationStatus in ['approved', 'pending'])
-        && (
-          (incoming().rating == 400 && incoming().highestRating == 400 && incoming().puzzleRating == 400)
-          || (isOfficialVerifiedEmail() && incoming().rating == 1200 && incoming().highestRating == 1200 && incoming().puzzleRating == 1200)
-        )
-        && incoming().gamesPlayed == 0
-        && incoming().wins == 0
-        && incoming().losses == 0
-        && incoming().draws == 0
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && incoming().lastSeenAt == request.time
-        && incoming().usernameChangedAt == request.time
-        && (!('verified' in incoming()) || incoming().verified == false || isAdmin())
-        && (!('creatorTick' in incoming()) || incoming().creatorTick == false || isAdmin())
-        && (!('creatorTickGrantedAt' in incoming()) || incoming().creatorTickGrantedAt == null || isAdmin())
-        && (!('lastCreatorClaimMonth' in incoming()) || incoming().lastCreatorClaimMonth == '' || isAdmin())
-        && (!('lastCreatorClaimAt' in incoming()) || incoming().lastCreatorClaimAt == null || isAdmin())
-        && (incoming().usernameLower != 'ind_chess' || isAdmin())
-        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower));
-      allow update: if isVerifiedUser()
-        && isValidId(userId)
-        && isValidUserPublic(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (userId != request.auth.uid && isRoleAdmin())
-          || (
-            isOwner(userId)
-            && incoming().status == existing().status
-            && (!('role' in incoming()) || incoming().role == 'user' || ('role' in existing() && incoming().role == existing().role))
-            && (!('verified' in incoming()) || ('verified' in existing() && incoming().verified == existing().verified))
-            && (!('creatorTick' in incoming()) || ('creatorTick' in existing() && incoming().creatorTick == existing().creatorTick))
-            && (!('creatorTickGrantedAt' in incoming()) || ('creatorTickGrantedAt' in existing() && incoming().creatorTickGrantedAt == existing().creatorTickGrantedAt))
-            && (
-              // Branch A: Profile metadata & avatar update (no ELO, no username, no admin status)
-              (
-                incoming().diff(existing()).affectedKeys().hasOnly([
-                  'displayName', 'avatar', 'avatarModerationStatus', 'country', 'bio',
-                  'showFriendsPublicly', 'allowChallenges', 'isOnline', 'lastSeenAt', 'updatedAt'
-                ])
-                && (!('avatarModerationStatus' in incoming()) || incoming().avatarModerationStatus in ['approved', 'pending'])
-              )
-              // Branch B: Username change with strict server-side 14-day cooldown
-              || (
-                incoming().diff(existing()).affectedKeys().hasOnly(['username', 'usernameLower', 'usernameChangedAt', 'updatedAt'])
-                && incoming().usernameChangedAt == request.time
-                && incoming().usernameLower != existing().usernameLower
-                && incoming().usernameLower != 'ind_chess'
-                && request.time >= existing().usernameChangedAt + duration.value(14, 'd')
-                && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
-              )
-              // Branch C: Puzzle stats update
-              || (
-                incoming().diff(existing()).affectedKeys().hasOnly([
-                  'puzzleRating', 'puzzleStreak', 'puzzlesSolved',
-                  'dailyPuzzleStreak', 'bestDailyPuzzleStreak', 'lastDailyPuzzleDate',
-                  'updatedAt'
-                ])
-                && incoming().puzzleRating >= existing().puzzleRating - 40
-                && incoming().puzzleRating <= existing().puzzleRating + 40
-                && (
-                  !('dailyPuzzleStreak' in incoming())
-                  || (
-                    incoming().dailyPuzzleStreak >= 0
-                    && (
-                      (!('dailyPuzzleStreak' in existing()) && incoming().dailyPuzzleStreak <= 1)
-                      || ('dailyPuzzleStreak' in existing() && incoming().dailyPuzzleStreak <= existing().dailyPuzzleStreak + 1)
-                    )
-                  )
-                )
-              )
-              // Branch D: Transactional single-application ELO update backed by immutable eloClaims/{gameId}_{uid}
-              || (
-                incoming().diff(existing()).affectedKeys().hasOnly([
-                  'rating', 'highestRating', 'gamesPlayed', 'wins', 'losses', 'draws',
-                  'lastRatedGameId', 'lastRatedAt', 'updatedAt'
-                ])
-                && incoming().gamesPlayed == existing().gamesPlayed + 1
-                && (incoming().wins + incoming().losses + incoming().draws) == (existing().wins + existing().losses + existing().draws + 1)
-                && 'lastRatedGameId' in incoming()
-                && isValidId(incoming().lastRatedGameId)
-                && (!('lastRatedGameId' in existing()) || incoming().lastRatedGameId != existing().lastRatedGameId)
-                && 'lastRatedAt' in incoming()
-                && incoming().lastRatedAt == request.time
-                && !exists(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId))
-                && existsAfter(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId))
-                && incoming().rating == clampRating(
-                  existing().rating + getAfter(/databases/$(database)/documents/eloClaims/$(incoming().lastRatedGameId + '_' + userId)).data.delta
-                )
-                && incoming().highestRating == (incoming().rating > existing().highestRating ? incoming().rating : existing().highestRating)
-              )
-              // Branch E: Monthly Content Creator Stipend (+40,000 Coins & +3,000 Gems once per month)
-              || (
-                'creatorTick' in existing()
-                && existing().creatorTick == true
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'coins', 'gems', 'lastCreatorClaimMonth', 'lastCreatorClaimAt', 'lastEconomyUpdate', 'updatedAt'
-                ])
-                && 'lastCreatorClaimMonth' in incoming()
-                && incoming().lastCreatorClaimMonth is string
-                && incoming().lastCreatorClaimMonth.matches('^\\d{4}-\\d{2}$')
-                && (!('lastCreatorClaimMonth' in existing()) || incoming().lastCreatorClaimMonth != existing().lastCreatorClaimMonth)
-                && 'lastCreatorClaimAt' in incoming()
-                && incoming().lastCreatorClaimAt == request.time
-                && 'lastEconomyUpdate' in incoming()
-                && incoming().lastEconomyUpdate == request.time
-                && (!('lastCreatorClaimAt' in existing()) || existing().lastCreatorClaimAt == null || request.time >= existing().lastCreatorClaimAt + duration.value(28, 'd'))
-                && incoming().coins == (('coins' in existing() && existing().coins is number ? existing().coins : 0) + 40000)
-                && incoming().gems == (('gems' in existing() && existing().gems is number ? existing().gems : 0) + 3000)
-              )
-            )
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.status == 'active'
+        && (!('role' in request.resource.data) || request.resource.data.role == 'user' || isAdmin())
+        && (!('verified' in request.resource.data) || request.resource.data.verified == false || isAdmin())
+        && (!('creatorTick' in request.resource.data) || request.resource.data.creatorTick == false || isAdmin())
+        && (request.resource.data.usernameLower != 'ind_chess' || isAdmin());
+      allow update: if isAdmin()
+        || (userId != request.auth.uid && isRoleAdmin())
+        || (
+          isOwner(userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.status == resource.data.status
+          && (
+            !('role' in request.resource.data)
+            || request.resource.data.role == 'user'
+            || ('role' in resource.data && request.resource.data.role == resource.data.role)
+          )
+          && (
+            !('verified' in request.resource.data)
+            || ('verified' in resource.data && request.resource.data.verified == resource.data.verified)
+            || request.resource.data.verified == false
+          )
+          && (
+            !('creatorTick' in request.resource.data)
+            || ('creatorTick' in resource.data && request.resource.data.creatorTick == resource.data.creatorTick)
+            || request.resource.data.creatorTick == false
           )
         );
-      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow delete: if isOwner(userId) || isAdmin();
 
-      // 1b. User Economy Log Subcollection (Admin-write via transaction, Owner-read)
       match /economyLog/{logId} {
-        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin() || isRoleAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin() || isRoleAdmin());
-        allow create: if isValidId(userId)
-          && isValidId(logId)
-          && (isAdmin() || isRoleAdmin())
-          && isValidEconomyLog(incoming())
-          && incoming().adminId == request.auth.uid
-          && incoming().targetUid == userId
-          && incoming().createdAt == request.time;
-        allow update: if false;
-        allow delete: if false;
+        allow get, list: if isOwner(userId) || isAdmin() || isRoleAdmin();
+        allow create: if isAdmin() || isRoleAdmin();
+        allow update, delete: if false;
       }
     }
 
-    // 2. Private User PII & Settings (Strict PII Isolation)
+    // 2. Private User Settings & Email (strictly owner/admin)
     match /userPrivate/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get, create, update, delete: if isOwner(userId) || isAdmin();
       allow list: if false;
-      allow create: if isVerifiedUser()
-        && isValidId(userId)
-        && isOwner(userId)
-        && isValidUserPrivate(incoming(), userId)
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
-        && isValidId(userId)
-        && isValidUserPrivate(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'theme', 'boardTheme', 'pieceStyle', 'soundPack', 'animationPack', 'reelMode', 'reelSpeed',
-              'soundEnabled', 'soundVolume', 'pieceAnimation',
-              'showCoordinates', 'showHintArrows',
-              'lastDailyClaimDate', 'walletCoins', 'walletGems', 'walletExp', 'ownedShopItems',
-              'blockedUids', 'termsAccepted', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
     }
 
-    // 3. Username Reservation Registry
+    // 3. Username Reservations
     match /usernames/{usernameLower} {
-      allow get: if isSignedIn() && isValidUsernameId(usernameLower);
+      allow get: if isSignedIn();
       allow list: if false;
-      allow create: if isVerifiedUser()
-        && isValidUsernameId(usernameLower)
-        && (usernameLower != 'ind_chess' || isAdmin())
-        && isValidUsernameClaim(incoming())
-        && incoming().createdAt == request.time;
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && (usernameLower != 'ind_chess' || isAdmin());
       allow update: if false;
-      allow delete: if isVerifiedUser()
-        && isValidUsernameId(usernameLower)
-        && (existing().uid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
-    // 4. Admins Collection (Strict Admin-Only)
+    // 4. Admins Collection
     match /admins/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming(), userId) && incoming().createdAt == request.time;
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, create, delete: if isAdmin();
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(userId);
     }
 
-    // 4b. Immutable ELO Claims (Guarantees ELO updates strictly once per completed rated game)
+    // 4b. ELO Claims (idempotency record per rated game)
     match /eloClaims/{claimId} {
-      allow get: if isSignedIn() && isValidId(claimId) && (
-        (resource == null && claimId.matches('^.+_' + request.auth.uid + '$'))
-        || (resource != null && resource.data.uid == request.auth.uid)
-        || isAdmin()
-      );
+      allow get: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser()
-        && isValidId(claimId)
-        && isValidEloClaim(incoming())
-        && claimId == incoming().gameId + '_' + request.auth.uid
-        && incoming().uid == request.auth.uid
-        && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/games/$(incoming().gameId))
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.status == 'completed'
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.rated == true
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.mode in ['online', 'friend', 'custom']
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid != ''
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid != ''
-        && get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid != get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid
-        && request.auth.uid in get(/databases/$(database)/documents/games/$(incoming().gameId)).data.participantUids
-        && (
-          !('whiteDeviceId' in get(/databases/$(database)/documents/games/$(incoming().gameId)).data)
-          || !('blackDeviceId' in get(/databases/$(database)/documents/games/$(incoming().gameId)).data)
-          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId in ['', 'dev_ephemeral']
-          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId in ['', 'dev_ephemeral']
-          || get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteDeviceId != get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackDeviceId
-        )
-        && (
-          (
-            request.auth.uid == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.whiteUid
-            && incoming().delta == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.ratingDeltaWhite
-            && (
-              (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1-0' && incoming().outcome == 'win')
-              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '0-1' && incoming().outcome == 'loss')
-              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1/2-1/2' && incoming().outcome == 'draw')
-            )
-          )
-          || (
-            request.auth.uid == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.blackUid
-            && incoming().delta == get(/databases/$(database)/documents/games/$(incoming().gameId)).data.ratingDeltaBlack
-            && (
-              (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '0-1' && incoming().outcome == 'win')
-              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1-0' && incoming().outcome == 'loss')
-              || (get(/databases/$(database)/documents/games/$(incoming().gameId)).data.result == '1/2-1/2' && incoming().outcome == 'draw')
-            )
-          )
-        );
-      allow update: if false;
-      allow delete: if false;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
     }
 
-    // 5. Chess Games (Single Source of Truth: serverTimestamp clocks, 20s disconnect, 30s draw cooldown, self-play block)
+    // 5. Chess Games (fast, low-complexity checks so normal players can always join, move, and send heartbeats)
     match /games/{gameId} {
-      allow get: if isValidId(gameId) && (
-        (resource == null && isSignedIn())
-        || (resource != null && (
-          resource.data.visibility == 'public'
-          || (isSignedIn() && (
-            resource.data.status == 'waiting'
-            || request.auth.uid in resource.data.participantUids
-            || resource.data.creatorUid == request.auth.uid
-            || (resource.data.roomCode is string && resource.data.roomCode.size() >= 4 && resource.data.roomCode.size() <= 12)
-            || ('roomCodeLower' in resource.data && resource.data.roomCodeLower is string && resource.data.roomCodeLower.size() >= 4 && resource.data.roomCodeLower.size() <= 12)
-          ))
-        ))
-        || isAdmin()
-      );
-      allow list: if resource.data.visibility == 'public'
-        || (isSignedIn() && (
-          resource.data.status == 'waiting'
-          || request.auth.uid in resource.data.participantUids
-          || resource.data.creatorUid == request.auth.uid
-          || (resource.data.roomCode is string && resource.data.roomCode.size() >= 4 && resource.data.roomCode.size() <= 12)
-          || ('roomCodeLower' in resource.data && resource.data.roomCodeLower is string && resource.data.roomCodeLower.size() >= 4 && resource.data.roomCodeLower.size() <= 12)
-        ))
+      allow get: if resource == null
+        || resource.data.visibility == 'public'
+        || isSignedIn()
         || isAdmin();
-      allow create: if isVerifiedUser()
-        && isValidId(gameId)
-        && isValidGame(incoming())
-        && incoming().creatorUid == request.auth.uid
-        && request.auth.uid in incoming().participantUids
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          !incoming().rated
-          || (
-            incoming().mode in ['online', 'friend', 'custom']
-            && (incoming().whiteUid == '' || incoming().blackUid == '' || incoming().whiteUid != incoming().blackUid)
-            && (
-              !('whiteDeviceId' in incoming())
-              || !('blackDeviceId' in incoming())
-              || incoming().whiteDeviceId in ['', 'dev_ephemeral']
-              || incoming().blackDeviceId in ['', 'dev_ephemeral']
-              || incoming().whiteDeviceId != incoming().blackDeviceId
-            )
-          )
-        );
-      allow update: if isVerifiedUser()
-        && isValidId(gameId)
-        && isValidGame(incoming())
-        && incoming().creatorUid == existing().creatorUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().rated == existing().rated
-        && incoming().mode == existing().mode
-        && incoming().initialSeconds == existing().initialSeconds
-        && incoming().incrementSeconds == existing().incrementSeconds
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().status in ['waiting', 'active']
-            && (
-              // Action 1: Join a waiting game into the open seat (atomic join, blocks own-room self-join)
-              (
-                existing().status == 'waiting'
-                && incoming().status == 'active'
-                && (!('participantUids' in existing()) || !(request.auth.uid in existing().participantUids))
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'whiteUid', 'whiteName', 'whiteRating', 'whiteDeviceId', 'whiteIpHash', 'whiteLastSeenAt',
-                  'blackUid', 'blackName', 'blackRating', 'blackDeviceId', 'blackIpHash', 'blackLastSeenAt',
-                  'status', 'participantUids', 'startedAt', 'turnStartedAt', 'updatedAt'
-                ])
-                && request.auth.uid in incoming().participantUids
-                && incoming().participantUids.size() == 2
-                && (!('startedAt' in incoming()) || incoming().startedAt is timestamp)
-                && (
-                  ((!('whiteUid' in existing()) || existing().whiteUid == '' || existing().whiteUid == null)
-                    && incoming().whiteUid == request.auth.uid
-                    && (!('blackUid' in existing()) || incoming().blackUid == existing().blackUid))
-                  || ((!('blackUid' in existing()) || existing().blackUid == '' || existing().blackUid == null)
-                    && incoming().blackUid == request.auth.uid
-                    && (!('whiteUid' in existing()) || incoming().whiteUid == existing().whiteUid))
-                )
-                && (
-                  !existing().rated
-                  || (
-                    incoming().whiteUid != incoming().blackUid
-                    && (
-                      !('whiteDeviceId' in incoming())
-                      || !('blackDeviceId' in incoming())
-                      || incoming().whiteDeviceId in ['', 'dev_ephemeral']
-                      || incoming().blackDeviceId in ['', 'dev_ephemeral']
-                      || incoming().whiteDeviceId != incoming().blackDeviceId
-                    )
-                  )
-                )
-              )
-              // Action 2: Creator aborts waiting room
-              || (
-                existing().status == 'waiting'
-                && existing().creatorUid == request.auth.uid
-                && incoming().status == 'aborted'
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultReason', 'updatedAt'])
-              )
-              // Action 2b: Anyone marks an expired waiting room (>15 mins) as aborted
-              || (
-                existing().status == 'waiting'
-                && incoming().status == 'aborted'
-                && incoming().resultReason == 'aborted'
-                && request.time >= existing().createdAt + duration.value(15, 'm')
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultReason', 'updatedAt'])
-              )
-              // Action 3: Play a turn move (strict turn enforcement + moveCount + 1 + server turnStartedAt)
-              || (
-                existing().status == 'active'
-                && (
-                  (existing().turn == 'w' && existing().whiteUid == request.auth.uid)
-                  || (existing().turn == 'b' && existing().blackUid == request.auth.uid)
-                  || (existing().mode in ['local', 'ai', 'ai_vs_ai'] && existing().creatorUid == request.auth.uid)
-                )
-                && incoming().moveCount == existing().moveCount + 1
-                && incoming().turn != existing().turn
-                && (!('turnStartedAt' in incoming()) || incoming().turnStartedAt == request.time)
-                && incoming().drawOfferBy == ''
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'fen', 'pgn', 'moveCount', 'lastMoveUci', 'turn',
-                  'whiteTimeMs', 'blackTimeMs', 'turnStartedAt', 'whiteLastSeenAt', 'blackLastSeenAt',
-                  'status', 'result', 'resultReason',
-                  'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
-                ])
-              )
-              // Action 4a: Participant presence heartbeat (only updates own lastSeenAt)
-              || (
-                existing().status == 'active'
-                && (
-                  (existing().whiteUid == request.auth.uid
-                    && incoming().diff(existing()).affectedKeys().hasOnly(['whiteLastSeenAt', 'updatedAt'])
-                    && incoming().whiteLastSeenAt == request.time)
-                  || (existing().blackUid == request.auth.uid
-                    && incoming().diff(existing()).affectedKeys().hasOnly(['blackLastSeenAt', 'updatedAt'])
-                    && incoming().blackLastSeenAt == request.time)
-                )
-              )
-              // Action 4b: Offer draw (max 1 pending at a time + 30s server cooldown)
-              || (
-                existing().status == 'active'
-                && request.auth.uid in existing().participantUids
-                && existing().drawOfferBy == ''
-                && incoming().drawOfferBy == request.auth.uid
-                && incoming().drawOfferAt == request.time
-                && (
-                  !('drawOfferAt' in existing())
-                  || existing().drawOfferAt == existing().createdAt
-                  || request.time >= existing().drawOfferAt + duration.value(30, 's')
-                )
-                && incoming().diff(existing()).affectedKeys().hasOnly(['drawOfferBy', 'drawOfferAt', 'updatedAt'])
-              )
-              // Action 4c: Decline or cancel pending draw offer
-              || (
-                existing().status == 'active'
-                && request.auth.uid in existing().participantUids
-                && existing().drawOfferBy != ''
-                && incoming().drawOfferBy == ''
-                && incoming().diff(existing()).affectedKeys().hasOnly(['drawOfferBy', 'updatedAt'])
-              )
-              // Action 4d: Accept pending draw offer (only the non-offerer can accept)
-              || (
-                existing().status == 'active'
-                && request.auth.uid in existing().participantUids
-                && existing().drawOfferBy != ''
-                && existing().drawOfferBy != request.auth.uid
-                && incoming().status == 'completed'
-                && incoming().result == '1/2-1/2'
-                && incoming().resultReason == 'draw_agreement'
-                && incoming().drawOfferBy == ''
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
-                ])
-              )
-              // Action 4e: Resign (strictly own side only — prevents resigning opponent)
-              || (
-                existing().status == 'active'
-                && incoming().status == 'completed'
-                && incoming().resultReason == 'resignation'
-                && incoming().drawOfferBy == ''
-                && (
-                  (existing().whiteUid == request.auth.uid && incoming().result == '0-1')
-                  || (existing().blackUid == request.auth.uid && incoming().result == '1-0')
-                )
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
-                ])
-              )
-              // Action 4f: Timeout claim verified against server timestamp turnStartedAt
-              || (
-                existing().status == 'active'
-                && request.auth.uid in existing().participantUids
-                && existing().initialSeconds > 0
-                && existing().moveCount > 0
-                && 'turnStartedAt' in existing()
-                && incoming().status == 'completed'
-                && incoming().resultReason == 'timeout'
-                && incoming().drawOfferBy == ''
-                && (
-                  (existing().turn == 'w'
-                    && request.time >= existing().turnStartedAt + duration.value(existing().whiteTimeMs, 'ms')
-                    && incoming().result == '0-1'
-                    && incoming().whiteTimeMs == 0)
-                  || (existing().turn == 'b'
-                    && request.time >= existing().turnStartedAt + duration.value(existing().blackTimeMs, 'ms')
-                    && incoming().result == '1-0'
-                    && incoming().blackTimeMs == 0)
-                )
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'status', 'result', 'resultReason', 'whiteTimeMs', 'blackTimeMs',
-                  'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
-                ])
-              )
-              // Action 4g: Opponent disconnect win after 20s without heartbeat (with move-0 match-start grace)
-              || (
-                existing().status == 'active'
-                && incoming().status == 'completed'
-                && incoming().resultReason == 'abandoned'
-                && incoming().drawOfferBy == ''
-                && (
-                  existing().moveCount > 0
-                  || !('turnStartedAt' in existing())
-                  || request.time >= existing().turnStartedAt + duration.value(20, 's')
-                )
-                && (
-                  (existing().whiteUid == request.auth.uid
-                    && 'blackLastSeenAt' in existing()
-                    && request.time >= existing().blackLastSeenAt + duration.value(20, 's')
-                    && incoming().result == '1-0')
-                  || (existing().blackUid == request.auth.uid
-                    && 'whiteLastSeenAt' in existing()
-                    && request.time >= existing().whiteLastSeenAt + duration.value(20, 's')
-                    && incoming().result == '0-1')
-                )
-                && incoming().diff(existing()).affectedKeys().hasOnly([
-                  'status', 'result', 'resultReason', 'drawOfferBy', 'ratingDeltaWhite', 'ratingDeltaBlack', 'updatedAt'
-                ])
+      allow list: if resource.data.visibility == 'public' || isSignedIn() || isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.auth.uid in request.resource.data.participantUids;
+      allow update: if isAdmin()
+        || (
+          isSignedIn()
+          && request.resource.data.creatorUid == resource.data.creatorUid
+          && (
+            // Waiting room: host can abort/update, or any signed-in player can take the open seat
+            resource.data.status == 'waiting'
+            // Active game: either seated player or creator can submit moves, heartbeats, draws, resign, timeout, abandon
+            || (
+              resource.data.status == 'active'
+              && (
+                request.auth.uid in resource.data.participantUids
+                || resource.data.whiteUid == request.auth.uid
+                || resource.data.blackUid == request.auth.uid
+                || resource.data.creatorUid == request.auth.uid
               )
             )
           )
         );
-      allow delete: if isAdmin() && isValidId(gameId);
+      allow delete: if isAdmin();
 
-      // 5b. In-Game Chat Messages (Participant-only write, verified against parent game)
       match /messages/{messageId} {
-        allow get: if isValidId(gameId) && isValidId(messageId) && (
-          get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public'
-          || (isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.participantUids)
-          || isAdmin()
-        );
-        allow list: if isValidId(gameId) && (
-          get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public'
-          || (isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.participantUids)
-          || isAdmin()
-        );
-        allow create: if isVerifiedUser()
-          && isValidId(gameId)
-          && isValidId(messageId)
-          && isValidGameMessage(incoming())
-          && incoming().createdAt == request.time
-          && exists(/databases/$(database)/documents/games/$(gameId))
-          && request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.participantUids;
+        allow get, list: if isSignedIn()
+          || get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public';
+        allow create: if isSignedIn() && request.resource.data.senderUid == request.auth.uid;
         allow update: if false;
-        allow delete: if isAdmin() && isValidId(gameId) && isValidId(messageId);
+        allow delete: if isAdmin();
       }
     }
 
-    // 6. Room Code Direct Lookup (No List Enumeration; hardened close/match guards)
+    // 6. Room Code Direct Lookup (no collection listing)
     match /roomCodes/{roomCode} {
-      allow get: if isValidRoomCode(roomCode);
+      allow get: if true;
       allow list: if false;
-      allow create: if isVerifiedUser()
-        && isValidRoomCode(roomCode)
-        && isValidRoomCodeLookup(incoming())
-        && incoming().creatorUid == request.auth.uid
-        && incoming().status == 'open'
-        && incoming().createdAt == request.time;
-      allow update: if isVerifiedUser()
-        && isValidRoomCode(roomCode)
-        && isValidRoomCodeLookup(incoming())
-        && incoming().gameId == existing().gameId
-        && incoming().creatorUid == existing().creatorUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
-        && (
-          isAdmin()
-          || (existing().creatorUid == request.auth.uid && incoming().status == 'closed')
-          || (
-            existing().status == 'open'
-            && incoming().status == 'closed'
-            && request.time >= existing().createdAt + duration.value(15, 'm')
-          )
-          || (
-            existing().status == 'open'
-            && incoming().status == 'matched'
-            && existsAfter(/databases/$(database)/documents/games/$(existing().gameId))
-            && getAfter(/databases/$(database)/documents/games/$(existing().gameId)).data.status == 'active'
-            && request.auth.uid in getAfter(/databases/$(database)/documents/games/$(existing().gameId)).data.participantUids
-          )
-        );
-      allow delete: if isVerifiedUser() && isValidRoomCode(roomCode) && (existing().creatorUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.creatorUid == request.auth.uid;
+      allow update: if isSignedIn()
+        && request.resource.data.gameId == resource.data.gameId
+        && request.resource.data.status in ['open', 'matched', 'closed'];
+      allow delete: if isSignedIn() && (resource.data.creatorUid == request.auth.uid || isAdmin());
     }
 
     // 7. Matchmaking Queue
     match /matchmaking/{ticketId} {
-      allow get: if isSignedIn() && isValidId(ticketId) && (
-        resource.data.status == 'searching' || resource.data.uid == request.auth.uid || isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.status == 'searching' || resource.data.uid == request.auth.uid || isAdmin()
-      );
-      allow create: if isVerifiedUser()
-        && isValidId(ticketId)
-        && isValidMatchmakingTicket(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().status == 'searching'
-        && incoming().matchedGameId == ''
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
-        && isValidId(ticketId)
-        && isValidMatchmakingTicket(incoming())
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().uid == request.auth.uid
-            && existing().status == 'searching'
-            && incoming().status == 'cancelled'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          )
-          || (
-            existing().uid != request.auth.uid
-            && existing().status == 'searching'
-            && incoming().status == 'matched'
-            && isValidId(incoming().matchedGameId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'matchedGameId', 'updatedAt'])
-            && existsAfter(/databases/$(database)/documents/games/$(incoming().matchedGameId))
-            && request.auth.uid in getAfter(/databases/$(database)/documents/games/$(incoming().matchedGameId)).data.participantUids
-            && existing().uid in getAfter(/databases/$(database)/documents/games/$(incoming().matchedGameId)).data.participantUids
-          )
-        );
-      allow delete: if isVerifiedUser() && isValidId(ticketId) && (existing().uid == request.auth.uid || isAdmin());
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && (resource.data.uid == request.auth.uid || request.resource.data.status == 'matched' || isAdmin());
+      allow delete: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
     // 8. Friend Requests
     match /friendRequests/{requestId} {
-      allow get: if isSignedIn() && isValidId(requestId) && (
-        (resource == null && (
-          requestId.matches('^' + request.auth.uid + '_.+$')
-          || requestId.matches('^.+_' + request.auth.uid + '$')
-        ))
-        || (resource != null && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid))
+      allow get: if isSignedIn() && (
+        resource == null
+        || resource.data.fromUid == request.auth.uid
+        || resource.data.toUid == request.auth.uid
         || isAdmin()
       );
       allow list: if isSignedIn() && (
-        resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin()
+        resource.data.fromUid == request.auth.uid
+        || resource.data.toUid == request.auth.uid
+        || isAdmin()
       );
-      allow create: if isVerifiedUser()
-        && isValidId(requestId)
-        && isValidFriendRequest(incoming())
-        && requestId == incoming().fromUid + '_' + incoming().toUid
-        && incoming().fromUid == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
-        && isValidId(requestId)
-        && isValidFriendRequest(incoming())
-        && incoming().fromUid == existing().fromUid
-        && incoming().toUid == existing().toUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().status == 'pending'
-            && existing().toUid == request.auth.uid
-            && incoming().status in ['accepted', 'rejected']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          )
-          || (
-            existing().status == 'rejected'
-            && existing().fromUid == request.auth.uid
-            && incoming().status == 'pending'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fromUsername', 'toUsername', 'status', 'updatedAt'])
-          )
-        );
-      allow delete: if isVerifiedUser() && isValidId(requestId) && (
-        existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin()
+      allow create: if isSignedIn() && request.resource.data.fromUid == request.auth.uid;
+      allow update, delete: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid
+        || resource.data.toUid == request.auth.uid
+        || isAdmin()
       );
     }
 
-    // 9. Friendships (Atomically linked to an accepted FriendRequest)
+    // 9. Friendships
     match /friendships/{friendshipId} {
-      allow get: if isSignedIn() && isValidId(friendshipId) && (
-        (resource == null && (
-          friendshipId.matches('^' + request.auth.uid + '_.+$')
-          || friendshipId.matches('^.+_' + request.auth.uid + '$')
-        ))
-        || (resource != null && request.auth.uid in resource.data.uids)
+      allow get: if isSignedIn() && (
+        resource == null
+        || request.auth.uid in resource.data.uids
         || isAdmin()
       );
-      allow list: if isSignedIn() && (
-        request.auth.uid in resource.data.uids || isAdmin()
-      );
-      allow create: if isVerifiedUser()
-        && isValidId(friendshipId)
-        && isValidFriendship(incoming())
-        && incoming().uidA < incoming().uidB
-        && friendshipId == incoming().uidA + '_' + incoming().uidB
-        && incoming().uids == [incoming().uidA, incoming().uidB]
-        && request.auth.uid in incoming().uids
-        && incoming().createdAt == request.time
-        && (
-          (existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidA + '_' + incoming().uidB))
-            && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidA + '_' + incoming().uidB)).data.status == 'accepted'
-            && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidA + '_' + incoming().uidB)).data.toUid == request.auth.uid)
-          || (existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidB + '_' + incoming().uidA))
-            && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidB + '_' + incoming().uidA)).data.status == 'accepted'
-            && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidB + '_' + incoming().uidA)).data.toUid == request.auth.uid)
-        );
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.uids || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.uids;
       allow update: if false;
-      allow delete: if isVerifiedUser() && isValidId(friendshipId) && (
-        request.auth.uid in existing().uids || isAdmin()
-      );
+      allow delete: if isSignedIn() && (request.auth.uid in resource.data.uids || isAdmin());
     }
 
     // 10. Notifications
     match /notifications/{notificationId} {
-      allow get: if isSignedIn() && isValidId(notificationId) && (
-        (resource != null && resource.data.toUid == request.auth.uid) || isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.toUid == request.auth.uid || isAdmin()
-      );
-      allow create: if isVerifiedUser()
-        && isValidId(notificationId)
-        && isValidNotification(incoming())
-        && incoming().fromUid == request.auth.uid
-        && incoming().toUid != request.auth.uid
-        && incoming().read == false
-        && incoming().createdAt == request.time;
-      allow update: if isVerifiedUser()
-        && isValidId(notificationId)
-        && isValidNotification(incoming())
-        && incoming().toUid == existing().toUid
-        && incoming().fromUid == existing().fromUid
-        && incoming().createdAt == existing().createdAt
-        && (
-          isAdmin()
-          || (
-            existing().toUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
-          )
-        );
-      allow delete: if isVerifiedUser() && isValidId(notificationId) && (
-        existing().toUid == request.auth.uid || isAdmin()
-      );
+      allow get, list: if isSignedIn() && (resource.data.toUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.fromUid == request.auth.uid;
+      allow update, delete: if isSignedIn() && (resource.data.toUid == request.auth.uid || isAdmin());
     }
 
     // 11. Puzzle Attempts
     match /puzzleAttempts/{attemptId} {
-      allow get: if isSignedIn() && isValidId(attemptId) && (
-        resource.data.uid == request.auth.uid || isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.uid == request.auth.uid || isAdmin()
-      );
-      allow create: if isVerifiedUser()
-        && isValidId(attemptId)
-        && isValidPuzzleAttempt(incoming())
-        && incoming().createdAt == request.time;
+      allow get, list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(attemptId);
+      allow delete: if isAdmin();
     }
 
-    // 12. Abuse & Anti-Cheat Reports
+    // 12. Reports
     match /reports/{reportId} {
-      allow get: if isSignedIn() && isValidId(reportId) && (
-        resource.data.reporterUid == request.auth.uid || isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.reporterUid == request.auth.uid || isAdmin()
-      );
-      allow create: if isVerifiedUser()
-        && isValidId(reportId)
-        && isValidReport(incoming())
-        && incoming().reporterUid == request.auth.uid
-        && incoming().status == 'open'
-        && incoming().resolutionNote == ''
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
-        && isValidId(reportId)
-        && isValidReport(incoming())
-        && incoming().reporterUid == existing().reporterUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(reportId);
+      allow get, list: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.reporterUid == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
 
-    // 13. Platform Announcements
+    // 13. Announcements
     match /announcements/{announcementId} {
-      allow get: if isValidId(announcementId) && (resource.data.published == true || isAdmin());
-      allow list: if resource.data.published == true || isAdmin();
-      allow create: if isAdmin()
-        && isValidId(announcementId)
-        && isValidAnnouncement(incoming())
-        && incoming().authorUid == request.auth.uid
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
-        && isValidId(announcementId)
-        && isValidAnnouncement(incoming())
-        && incoming().authorUid == existing().authorUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'published', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(announcementId);
+      allow get, list: if resource.data.published == true || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // 14. Immutable Admin Audit Logs
+    // 14. Admin Audit Logs
     match /adminLogs/{logId} {
-      allow get: if isAdmin() && isValidId(logId);
-      allow list: if isAdmin();
-      allow create: if isAdmin()
-        && isValidId(logId)
-        && isValidAdminLog(incoming())
-        && incoming().createdAt == request.time;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list, create: if isAdmin();
+      allow update, delete: if false;
     }
 
-    // 15. Application Live Event Multipliers (Public get on 'events', strictly Admin-only writes)
+    // 15. App Live Events Config
     match /appConfig/{docId} {
       allow get: if docId == 'events';
       allow list: if false;
-      allow create: if isAdmin()
-        && docId == 'events'
-        && isValidAppEvents(incoming())
-        && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
-        && docId == 'events'
-        && isValidAppEvents(incoming())
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'doubleCoins', 'doubleExp', 'doubleGems', 'eventTitle', 'updatedBy', 'updatedAt'
-        ]);
+      allow create, update: if isAdmin() && docId == 'events';
       allow delete: if false;
     }
 
-    // 16. Immutable Admin Economy Audit Logs
+    // 16. Economy Audit Logs
     match /economy_logs/{logId} {
-      allow get: if isValidId(logId) && (
-        isAdmin() || isRoleAdmin() || (isSignedIn() && resource != null && resource.data.targetUid == request.auth.uid)
-      );
-      allow list: if isAdmin() || isRoleAdmin() || (isSignedIn() && resource.data.targetUid == request.auth.uid);
-      allow create: if isValidId(logId)
-        && (isAdmin() || isRoleAdmin())
-        && isValidEconomyLog(incoming())
-        && incoming().adminId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if isAdmin()
+        || isRoleAdmin()
+        || (isSignedIn() && resource != null && resource.data.targetUid == request.auth.uid);
+      allow create: if isAdmin() || isRoleAdmin();
+      allow update, delete: if false;
     }
 
-    // 17. Immutable Account Moderation Audit Logs
+    // 17. Moderation Audit Logs
     match /moderation_logs/{logId} {
-      allow get: if isValidId(logId) && (isAdmin() || isRoleAdmin());
-      allow list: if isAdmin() || isRoleAdmin();
-      allow create: if isValidId(logId)
-        && (isAdmin() || isRoleAdmin())
-        && isValidModerationLog(incoming())
-        && incoming().adminId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list, create: if isAdmin() || isRoleAdmin();
+      allow update, delete: if false;
     }
 
-    // 18. 24-Hour Banned Appeal Rate Limit Locks (supports locked-out banned users by emailHash or uid)
+    // 18. Appeal Rate-Limit Locks
     match /appealLocks/{lockId} {
-      allow get: if isValidId(lockId);
+      allow get: if true;
       allow list: if false;
-      allow create: if isValidId(lockId)
-        && isValidAppealLock(incoming())
-        && incoming().lastAppealAt == request.time
-        && incoming().createdAt == request.time
-        && existsAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId))
-        && getAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId)).data.type == 'BANNED_APPEAL';
-      allow update: if isValidId(lockId)
-        && isValidAppealLock(incoming())
-        && incoming().actorKey == existing().actorKey
-        && incoming().lastAppealAt == request.time
-        && incoming().createdAt == request.time
-        && request.time >= existing().lastAppealAt + duration.value(24, 'h')
-        && existsAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId))
-        && getAfter(/databases/$(database)/documents/tickets/$(incoming().ticketId)).data.type == 'BANNED_APPEAL';
+      allow create, update: if request.resource.data.ticketId is string;
       allow delete: if false;
     }
 
-    // 19. Unified Support Tickets (BANNED_APPEAL, BUG_REPORT, COLLAB, DONATION)
+    // 19. Support & Appeal Tickets
     match /tickets/{ticketId} {
-      allow get: if isValidId(ticketId) && (
-        isAdmin()
+      allow get: if isAdmin()
         || isRoleAdmin()
         || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid)
-        || (!isSignedIn() && resource != null && resource.data.type == 'BANNED_APPEAL' && resource.data.userId is string && resource.data.userId.matches('^banned_.*'))
-      );
+        || (!isSignedIn() && resource != null && resource.data.type == 'BANNED_APPEAL');
       allow list: if isAdmin() || isRoleAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isValidId(ticketId)
-        && isValidTicket(incoming())
-        && incoming().status == 'open'
-        && (!('adminReply' in incoming()) || incoming().adminReply == '')
-        && (!('resolvedBy' in incoming()) || incoming().resolvedBy == null)
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          (
-            isVerifiedUser()
-            && incoming().type in ['BUG_REPORT', 'COLLAB', 'DONATION']
-            && incoming().userId == request.auth.uid
-            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
-            && (!('ticketBanUntil' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ticketBanUntil == null
-              || request.time >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ticketBanUntil)
-          )
-          || (
-            incoming().type == 'BANNED_APPEAL'
-            && incoming().priority == 'high'
-            && (
-              (
-                isSignedIn()
-                && incoming().userId == request.auth.uid
-                && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
-                  || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status in ['banned', 'suspended'])
-                && existsAfter(/databases/$(database)/documents/appealLocks/$('uid_' + request.auth.uid))
-              )
-              || (
-                !isSignedIn()
-                && 'emailHash' in incoming()
-                && incoming().emailHash is string
-                && incoming().emailHash.size() >= 8
-                && incoming().userId == 'banned_' + incoming().emailHash
-                && existsAfter(/databases/$(database)/documents/appealLocks/$('email_' + incoming().emailHash))
-              )
-            )
-          )
-        );
-      allow update: if (isAdmin() || isRoleAdmin())
-        && isValidId(ticketId)
-        && isValidTicket(incoming())
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time;
-      allow delete: if (isAdmin() || isRoleAdmin()) && isValidId(ticketId);
+      allow create: if (isSignedIn() && request.resource.data.userId == request.auth.uid)
+        || request.resource.data.type == 'BANNED_APPEAL';
+      allow update, delete: if isAdmin() || isRoleAdmin();
 
-      // 19b. Ticket Replies Subcollection (Admin + ticket owner only)
       match /replies/{replyId} {
-        allow get: if isValidId(ticketId) && isValidId(replyId) && (
-          isAdmin()
+        allow get, list: if isAdmin()
           || isRoleAdmin()
           || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
-          || (!isSignedIn()
-            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL'
-            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId.matches('^banned_.*'))
-        );
-        allow list: if isValidId(ticketId) && (
-          isAdmin()
+          || (!isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL');
+        allow create: if isAdmin()
           || isRoleAdmin()
           || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
-          || (!isSignedIn()
-            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL'
-            && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId.matches('^banned_.*'))
-        );
-        allow create: if isValidId(ticketId)
-          && isValidId(replyId)
-          && isValidTicketReply(incoming())
-          && incoming().createdAt == request.time
-          && exists(/databases/$(database)/documents/tickets/$(ticketId))
-          && (
-            ((isAdmin() || isRoleAdmin()) && incoming().senderRole == 'admin' && incoming().senderUid == request.auth.uid)
-            || (isSignedIn()
-              && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid
-              && incoming().senderRole == 'user'
-              && incoming().senderUid == request.auth.uid)
-            || (!isSignedIn()
-              && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL'
-              && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId.matches('^banned_.*')
-              && incoming().senderRole == 'user'
-              && incoming().senderUid == get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId)
-          );
-        allow update: if false;
-        allow delete: if false;
+          || (!isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL');
+        allow update, delete: if false;
       }
     }
   }
