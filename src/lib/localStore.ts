@@ -26,6 +26,11 @@ import { DEFAULT_OWNED_SHOP_ITEMS } from '../chess/shop';
 import { DEFAULT_STARTING_ELO } from '../chess/validation';
 import { ACTIVE_PUZZLES } from '../chess/puzzles';
 import { CHESS_LESSONS } from '../chess/lessons';
+import {
+  createInitialQuestState,
+  normalizeQuestState,
+  type DailyQuestProgressRecord,
+} from '../chess/quests';
 
 const KEYS = {
   prefs: 'indchess_prefs_v4',
@@ -42,6 +47,7 @@ const KEYS = {
   puzzlesCatalogCache: 'indchess_puzzles_catalog_v1',
   lessonsCatalogCache: 'indchess_lessons_catalog_v1',
   dailyHintsPrefix: 'indchess_daily_hints_v1_',
+  dailyQuestsPrefix: 'indchess_daily_quests_v1_',
 };
 
 export const PUZZLES_CACHE_VERSION = '2026-12-puzzles-18';
@@ -286,6 +292,27 @@ export function saveDailyHints(hints: StoredDailyHints, uid?: string | null): vo
   const key = `${KEYS.dailyHintsPrefix}${uid || 'guest'}`;
   try {
     localStorage.setItem(key, JSON.stringify(hints));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadDailyQuests(uid?: string | null, nowMs: number = Date.now()): DailyQuestProgressRecord {
+  const key = `${KEYS.dailyQuestsPrefix}${uid || 'guest'}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return createInitialQuestState(nowMs);
+    const parsed = JSON.parse(raw) as Partial<DailyQuestProgressRecord>;
+    return normalizeQuestState(parsed, nowMs);
+  } catch {
+    return createInitialQuestState(nowMs);
+  }
+}
+
+export function saveDailyQuests(state: DailyQuestProgressRecord, uid?: string | null): void {
+  const key = `${KEYS.dailyQuestsPrefix}${uid || 'guest'}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }

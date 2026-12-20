@@ -91,5 +91,7 @@ test('buildMatchOverviewShareText formats readable match breakdown for sharing',
   assert.ok(text.includes('1 Tricky'));
   assert.ok(text.includes('2 Blunder'));
   assert.ok(text.includes('Top Move: 14. Qxf7+'));
-  assert.ok(text.includes('https://indchess.vercel.app'));
+  assert.ok(text.includes('Play on IND Chess'));
+  assert.ok(!text.includes('https://'));
+  assert.ok(!text.includes('http://'));
 });

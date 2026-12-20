@@ -706,7 +706,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-16 lg:bottom-6 right-4 z-50 max-w-sm px-4 py-3 rounded-lg shadow-xl border text-xs font-semibold ${
+          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-lg shadow-xl border text-xs font-semibold pointer-events-none ${
             toast.tone === 'error'
               ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
               : toast.tone === 'success'

@@ -55,7 +55,7 @@ export function buildMatchOverviewShareText(input: {
   const bestLine = summary.bestMoment
     ? `Top Move: ${summary.bestMoment.moveNumber}.${summary.bestMoment.color === 'b' ? '..' : ''} ${summary.bestMoment.san}`
     : '';
-  const footer = input.appUrl ? `Play on IND Chess: ${input.appUrl}` : 'Play on IND Chess';
+  const footer = 'Play on IND Chess';
 
   return [header, players, reasonLine, whiteBreakdown, blackBreakdown, bestLine, footer]
     .filter(Boolean)

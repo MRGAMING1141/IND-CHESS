@@ -42,6 +42,7 @@ export function PuzzlesPage() {
     requestPaidHint,
     dailyPuzzleRequested,
     consumeDailyPuzzleRequest,
+    recordQuestEvent,
   } = useApp();
 
   const sortedPuzzles = useMemo(
@@ -79,6 +80,7 @@ export function PuzzlesPage() {
   const [awaitingReply, setAwaitingReply] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [hintMove, setHintMove] = useState<{ from: string; to: string } | null>(null);
+  const [activeHintText, setActiveHintText] = useState<{ text: string; fromSquare: string } | null>(null);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
   const [lastEarnedReward, setLastEarnedReward] = useState<{
     coins: number;
@@ -166,6 +168,7 @@ export function PuzzlesPage() {
     setStatus('solving');
     setHintsUsed(0);
     setHintMove(null);
+    setActiveHintText(null);
     setLastMove(null);
     setLastEarnedReward(null);
     setReelMoveBadge(null);
@@ -260,6 +263,7 @@ export function PuzzlesPage() {
         gems: totalGems,
         exp: totalExp,
       });
+      recordQuestEvent('puzzle_solved');
 
       if (dailyUpdate?.awardedToday && bonus) {
         notify(
@@ -298,7 +302,7 @@ export function PuzzlesPage() {
     if (playedUci !== expectedUci) {
       setStatus('wrong');
       setReelMoveBadge({ square: to, badge: '??', key: `wrong-${Date.now()}` });
-      setReelTextPop({ text: '*oops ??*', key: Date.now() });
+      setReelTextPop({ text: 'Oops! ??', key: Date.now() });
       scheduleReelFeedbackClear();
       chessSound.playCapture();
       if (!missedCurrentStepRef.current) {
@@ -316,6 +320,7 @@ export function PuzzlesPage() {
     missedCurrentStepRef.current = false;
     setLastMove({ from, to });
     setHintMove(null);
+    setActiveHintText(null);
     setStatus('solving');
 
     const isSacText = mv.piece === 'n' && Boolean(mv.captured) && mv.captured !== 'p';
@@ -326,7 +331,7 @@ export function PuzzlesPage() {
       setStatus('solved');
       setReelMoveBadge({ square: to, badge: '!!', key: `solve-${Date.now()}` });
       setReelTextPop({
-        text: next.isCheckmate() ? '*CHECKMATE #*' : isSacText ? '*knight sac*' : '*BRILLIANT !!*',
+        text: next.isCheckmate() ? 'CHECKMATE #' : isSacText ? 'Knight Sac!' : 'BRILLIANT!!',
         key: Date.now(),
       });
       scheduleReelFeedbackClear();
@@ -342,7 +347,7 @@ export function PuzzlesPage() {
     setStepIndex(nextStep);
     setReelMoveBadge({ square: to, badge: '!!', key: `good-${Date.now()}` });
     setReelTextPop({
-      text: isSacText ? '*knight sac*' : mv.captured === 'q' ? '*free queen*' : '*clean !!*',
+      text: isSacText ? 'Knight Sac!' : mv.captured === 'q' ? 'Free Queen!' : 'Clean!',
       key: Date.now(),
     });
     scheduleReelFeedbackClear();
@@ -377,10 +382,12 @@ export function PuzzlesPage() {
 
     const expected = activePuzzle.solution[stepIndex];
     if (!expected) return;
+    const fromSquare = expected.slice(0, 2);
     setHintsUsed((h) => h + 1);
-    setHintMove({ from: expected.slice(0, 2), to: expected.slice(2, 4) });
+    setHintMove({ from: fromSquare, to: fromSquare });
+    setActiveHintText({ text: activePuzzle.hint, fromSquare: fromSquare.toUpperCase() });
     const leftCount = hintRes.hintsRemainingAfter ?? dailyHintsStatus.hintsRemainingToday;
-    notify(`${activePuzzle.hint} (${leftCount} hints left today)`, 'info');
+    notify(`Hint unlocked · ${leftCount} left today`, 'info');
   }
 
   function goToNextPuzzle() {
@@ -643,6 +650,21 @@ export function PuzzlesPage() {
               </div>
             </div>
 
+            {status !== 'solved' && activeHintText && (
+              <div
+                data-testid="puzzle-inline-hint"
+                className="mt-3 rounded-lg border border-[#E8B400]/45 bg-[#E8B400]/10 px-3.5 py-2.5 flex items-start gap-2 text-xs"
+              >
+                <Lightbulb size={15} className="text-[#B58900] dark:text-[#E8B400] shrink-0 mt-0.5" />
+                <div className="min-w-0 text-[#141518] dark:text-[#F4F5F7]">
+                  <span className="font-bold text-[#B58900] dark:text-[#E8B400] mr-1.5">
+                    Hint (Piece on {activeHintText.fromSquare}):
+                  </span>
+                  <span>{activeHintText.text}</span>
+                </div>
+              </div>
+            )}
+
             {/* Solved Rewards Breakdown */}
             {status === 'solved' && lastEarnedReward && (
               <div className="mt-3 pt-3 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -799,7 +821,9 @@ export function PuzzlesPage() {
                         <span className="font-mono-num text-[#8E93A0]">
                           {String(idx + 1).padStart(2, '0')}
                         </span>
-                        <span className="truncate">{p.title}</span>
+                        <span className="truncate">
+                          {isDaily && !isSolved ? "Today's Daily Challenge" : p.title}
+                        </span>
                         {isDaily && (
                           <span className="shrink-0 text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400]">
                             ★ DAILY
@@ -807,7 +831,9 @@ export function PuzzlesPage() {
                         )}
                       </div>
                       <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0] font-mono-num">
-                        {p.difficulty} · {p.category} · {p.rating}
+                        {isDaily && !isSolved
+                          ? `${p.difficulty} · ${p.rating}`
+                          : `${p.difficulty} · ${p.category} · ${p.rating}`}
                       </div>
                     </div>
                     {isSolved && <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />}

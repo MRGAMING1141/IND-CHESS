@@ -148,20 +148,21 @@ export function ReelMoveBadge({
   badge,
   badgeKey,
 }: {
-  badge: '!!' | '??';
+  badge: '!!' | '★' | '??';
   badgeKey: string;
 }) {
-  const isBrilliant = badge === '!!';
+  const badgeTone =
+    badge === '!!'
+      ? 'bg-emerald-500 ring-2 ring-emerald-200'
+      : badge === '★'
+        ? 'bg-[#D4A400] ring-2 ring-[#FEF08A]'
+        : 'bg-rose-600 ring-2 ring-rose-200';
   return (
     <div
       key={badgeKey}
       data-testid="reel-move-badge"
       aria-hidden="true"
-      className={`absolute -top-1.5 -right-1.5 z-[28] pointer-events-none px-1.5 py-0.5 rounded-full text-[11px] font-black tracking-tight text-white shadow-md reel-badge-float ${
-        isBrilliant
-          ? 'bg-emerald-500 ring-2 ring-emerald-200'
-          : 'bg-rose-600 ring-2 ring-rose-200'
-      }`}
+      className={`absolute -top-1.5 -right-1.5 z-[28] pointer-events-none px-1.5 py-0.5 rounded-full text-[11px] font-black tracking-tight text-white shadow-md reel-badge-float ${badgeTone}`}
     >
       {badge}
     </div>

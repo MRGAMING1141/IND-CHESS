@@ -9,7 +9,7 @@ import { chessSound } from '../chess/sound';
 import type { ChessLesson } from '../chess/types';
 
 export function LearnPage() {
-  const { prefs, completedLessons, completeLesson, notify } = useApp();
+  const { prefs, completedLessons, completeLesson, notify, recordQuestEvent } = useApp();
   const lessons = useMemo(() => loadCachedLessons(), []);
 
   const nextRecommended = useMemo(
@@ -66,7 +66,7 @@ export function LearnPage() {
     const uci = from + to + (promotion ?? '');
     if (!selectedLesson.acceptedMoves.includes(uci)) {
       setReelMoveBadge({ square: to, badge: '??', key: `lesson-wrong-${Date.now()}` });
-      setReelTextPop({ text: '*try again ??*', key: Date.now() });
+      setReelTextPop({ text: 'Try again ??', key: Date.now() });
       scheduleReelFeedbackClear();
       chessSound.playCapture();
       setFeedback({
@@ -83,12 +83,13 @@ export function LearnPage() {
     setLastMove({ from, to });
     setReelMoveBadge({ square: to, badge: '!!', key: `lesson-ok-${Date.now()}` });
     setReelTextPop({
-      text: next.isCheckmate() ? '*CHECKMATE #*' : mv.piece === 'n' ? '*knight sac*' : '*clean !!*',
+      text: next.isCheckmate() ? 'CHECKMATE #' : mv.piece === 'n' ? 'Knight Sac!' : 'Clean!',
       key: Date.now(),
     });
     scheduleReelFeedbackClear();
     chessSound.playGameOver(true);
     completeLesson(selectedLesson.id);
+    recordQuestEvent('lesson_completed');
     setFeedback({ tone: 'success', text: selectedLesson.successMessage });
     notify(`Completed lesson ${selectedLesson.number}: ${selectedLesson.title}`, 'success');
   }

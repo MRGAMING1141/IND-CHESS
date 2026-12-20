@@ -20,6 +20,7 @@ import {
   loadBotStreakStats,
   loadCompletedLessons,
   loadDailyHints,
+  loadDailyQuests,
   loadLocalGames,
   loadLocalPrefs,
   loadLocalPuzzleProgress,
@@ -29,6 +30,7 @@ import {
   saveActiveOnlineGameSession,
   saveBotStreakStats,
   saveDailyHints,
+  saveDailyQuests,
   saveLocalPrefs,
   saveLocalPuzzleProgress,
   saveOwnedShopItems,
@@ -41,6 +43,16 @@ import {
   type LocalPreferences,
   type LocalPuzzleProgress,
 } from '../lib/localStore';
+import {
+  claimAllQuestsBonus,
+  claimQuestReward,
+  getQuestStreakSummary,
+  recordQuestProgress,
+  type DailyQuestId,
+  type DailyQuestProgressRecord,
+  type QuestEventKind,
+  type QuestStreakSummary,
+} from '../chess/quests';
 import {
   attemptUseHint,
   computeDailyHintsStatus,
@@ -225,6 +237,11 @@ interface AppContextValue {
   dailyPuzzleRequested: boolean;
   openDailyPuzzle: () => void;
   consumeDailyPuzzleRequest: () => void;
+  dailyQuests: DailyQuestProgressRecord;
+  questStreakSummary: QuestStreakSummary;
+  recordQuestEvent: (event: QuestEventKind) => void;
+  claimDailyQuest: (questId: DailyQuestId) => boolean;
+  claimDailyQuestBonus: () => boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -352,8 +369,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [dailyHintsState],
   );
 
+  const [dailyQuests, setDailyQuests] = useState<DailyQuestProgressRecord>(() => loadDailyQuests(null));
+  const questStreakSummary = useMemo(() => getQuestStreakSummary(dailyQuests), [dailyQuests]);
+
   useEffect(() => {
     setDailyHintsState(loadDailyHints(profile?.uid ?? null));
+    setDailyQuests(loadDailyQuests(profile?.uid ?? null));
   }, [profile?.uid]);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -1134,6 +1155,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setDailyPuzzleRequested(false);
   }, []);
 
+  const recordQuestEvent = useCallback(
+    (event: QuestEventKind) => {
+      const userUid = profile?.uid ?? null;
+      setDailyQuests((prev) => {
+        const res = recordQuestProgress(prev, event);
+        saveDailyQuests(res.nextState, userUid);
+        if (res.newlyCompletedQuest) {
+          notify(`Daily quest ready to claim: ${res.newlyCompletedQuest.title}!`, 'success');
+        }
+        return res.nextState;
+      });
+    },
+    [profile?.uid, notify],
+  );
+
+  const claimDailyQuest = useCallback(
+    (questId: DailyQuestId): boolean => {
+      const userUid = profile?.uid ?? null;
+      const res = claimQuestReward(dailyQuests, questId);
+      if (!res.claimed || !res.reward) return false;
+      setDailyQuests(res.nextState);
+      saveDailyQuests(res.nextState, userUid);
+      grantReward(res.reward);
+      chessSound.playUiClick();
+      notify(
+        `Quest claimed: +${res.reward.coins} Coins, +${res.reward.gems} Gems, +${res.reward.exp} EXP!`,
+        'success',
+      );
+      return true;
+    },
+    [dailyQuests, profile?.uid, grantReward, notify],
+  );
+
+  const claimDailyQuestBonus = useCallback((): boolean => {
+    const userUid = profile?.uid ?? null;
+    const res = claimAllQuestsBonus(dailyQuests);
+    if (!res.claimed || !res.reward) return false;
+    setDailyQuests(res.nextState);
+    saveDailyQuests(res.nextState, userUid);
+    grantReward(res.reward);
+    chessSound.playGameOver(true);
+    notify(
+      `All-Clear Streak Day ${res.newStreak}! +${res.reward.coins} Coins, +${res.reward.gems} Gems, +${res.reward.exp} EXP!`,
+      'success',
+    );
+    return true;
+  }, [dailyQuests, profile?.uid, grantReward, notify]);
+
   const effectiveUserElo = profile ? profile.rating : botStats.practiceElo;
   const adaptiveBot = useMemo(
     () => computeAdaptiveBotProfile(effectiveUserElo, botStats),
@@ -1221,6 +1290,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         dailyPuzzleRequested,
         openDailyPuzzle,
         consumeDailyPuzzleRequest,
+        dailyQuests,
+        questStreakSummary,
+        recordQuestEvent,
+        claimDailyQuest,
+        claimDailyQuestBonus,
       }}
     >
       {children}

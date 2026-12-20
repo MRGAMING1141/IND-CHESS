@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Check, Copy, Download, Share2, Sparkles } from 'lucide-react';
 import type { AnalysisReportSummary } from '../chess/types';
 import { buildMatchOverviewShareText } from '../chess/analysisShare';
-import { getVerifiedAppOrigin } from '../chess/qrLinks';
 import { CreatorBadge } from './CreatorBadge';
 
 interface MatchOverviewCardProps {
@@ -163,7 +162,6 @@ export function MatchOverviewCard({
     resultReason,
     timeControl,
     summary,
-    appUrl: typeof window !== 'undefined' ? getVerifiedAppOrigin(window.location.origin) : undefined,
   });
 
   const handleCopyText = async () => {
@@ -264,10 +262,11 @@ export function MatchOverviewCard({
           <Sparkles size={13} />
           <span>Match Overview</span>
         </div>
-        <div className="text-[11px] font-mono-num text-[#9CA3AF]">
-          {result}
-          {typeof summary.analysisMs === 'number' ? ` · ${summary.analysisMs}ms` : ''}
-        </div>
+        {result && result !== '*' && (
+          <div className="text-[11px] font-mono-num text-[#9CA3AF]">
+            {result}
+          </div>
+        )}
       </div>
 
       {/* Player Accuracies */}
@@ -279,7 +278,7 @@ export function MatchOverviewCard({
           </div>
           <div className="font-mono-num text-lg font-extrabold text-[#E8B400] flex items-baseline gap-1.5">
             <span>{summary.whiteAccuracy}%</span>
-            <span className="text-[10px] font-normal text-[#9CA3AF]">White acc</span>
+            <span className="text-[10px] font-normal text-[#9CA3AF]">Accuracy</span>
           </div>
         </div>
         <div className="p-2.5 rounded-lg bg-[#171717] border border-[#262626]">
@@ -289,7 +288,7 @@ export function MatchOverviewCard({
           </div>
           <div className="font-mono-num text-lg font-extrabold text-[#779952] flex items-baseline gap-1.5">
             <span>{summary.blackAccuracy}%</span>
-            <span className="text-[10px] font-normal text-[#9CA3AF]">Black acc</span>
+            <span className="text-[10px] font-normal text-[#9CA3AF]">Accuracy</span>
           </div>
         </div>
       </div>
@@ -338,26 +337,26 @@ export function MatchOverviewCard({
         </div>
       )}
 
-      {/* Share Controls (Zero window.open; min-44px tap targets) */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      {/* Share Controls (Zero window.open; even 2x2 grid on mobile, min-44px tap targets) */}
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
         <button
           type="button"
           data-testid="share-overview-btn"
           disabled={sharing}
           onClick={() => void handleNativeShare()}
-          className="flex-1 min-w-[110px] min-h-[42px] px-3 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          className="sm:flex-1 sm:min-w-[96px] min-h-[42px] px-3 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
         >
-          <Share2 size={14} />
-          <span>Share Overview</span>
+          <Share2 size={14} className="shrink-0" />
+          <span>Share</span>
         </button>
 
         <button
           type="button"
           data-testid="copy-overview-btn"
           onClick={() => void handleCopyText()}
-          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center gap-1.5"
+          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
-          {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+          {copied ? <Check size={14} className="text-emerald-400 shrink-0" /> : <Copy size={14} className="shrink-0" />}
           <span>{copied ? 'Copied!' : 'Copy'}</span>
         </button>
 
@@ -366,9 +365,9 @@ export function MatchOverviewCard({
           data-testid="download-overview-png-btn"
           disabled={sharing}
           onClick={() => void handleDownloadPng()}
-          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
         >
-          <Download size={14} />
+          <Download size={14} className="shrink-0" />
           <span>PNG</span>
         </button>
 
@@ -376,7 +375,7 @@ export function MatchOverviewCard({
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#779952] hover:bg-[#6A8A48] text-white text-xs font-bold inline-flex items-center gap-1.5"
+          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#779952] hover:bg-[#6A8A48] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           <span>WhatsApp</span>
         </a>

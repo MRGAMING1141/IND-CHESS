@@ -99,10 +99,14 @@ interface ChessBoardProps {
   reelContext?: ReelGameContext;
   reelMode?: ReelModePreference;
   reelSpeed?: ReelSpeedMode;
-  reelMoveBadge?: { square: string; badge: '!!' | '??'; key: string } | null;
+  reelMoveBadge?: { square: string; badge: '!!' | '★' | '??'; key: string } | null;
   reelTextPop?: { text: string; key: string | number } | null;
   expectedMoveUci?: string | null;
   showHintArrows?: boolean;
+  allowPremove?: boolean;
+  premove?: { from: string; to: string } | null;
+  onPremove?: (from: Square, to: Square, promotion?: PieceSymbol) => void;
+  onClearPremove?: () => void;
   onPlayAgain?: () => void;
   onAnalyzeGame?: () => void;
   onShareOverview?: () => void;
@@ -126,11 +130,12 @@ interface BoardSquareProps {
   isHiddenByDrag: boolean;
   isTarget: boolean;
   isHint: boolean;
+  isPremove: boolean;
   isCheckedKing: boolean;
   isCheckmateShowcase: boolean;
   reelEnabled: boolean;
   reelCheckShakeKey: number;
-  reelMoveBadgeValue: '!!' | '??' | null;
+  reelMoveBadgeValue: '!!' | '★' | '??' | null;
   reelMoveBadgeKey: string | null;
   captureEffect: BoardPieceSnapshot | null;
   onSquareClick: (sq: Square) => void;
@@ -153,6 +158,7 @@ const BoardSquare = React.memo(function BoardSquare({
   isHiddenByDrag,
   isTarget,
   isHint,
+  isPremove,
   isCheckedKing,
   isCheckmateShowcase,
   reelEnabled,
@@ -197,6 +203,13 @@ const BoardSquare = React.memo(function BoardSquare({
         <span
           aria-hidden="true"
           className="absolute inset-0.5 rounded-sm border-2 border-[#E8B400] pointer-events-none z-[3]"
+        />
+      )}
+
+      {isPremove && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 bg-sky-400/35 ring-2 ring-inset ring-sky-400/70 pointer-events-none z-[2]"
         />
       )}
 
@@ -300,6 +313,10 @@ export const ChessBoard = React.memo(function ChessBoard({
   reelTextPop = null,
   expectedMoveUci = null,
   showHintArrows = false,
+  allowPremove = false,
+  premove = null,
+  onPremove,
+  onClearPremove,
   onPlayAgain,
   onAnalyzeGame,
   onShareOverview,
@@ -594,6 +611,15 @@ export const ChessBoard = React.memo(function ChessBoard({
     [currentSnapshot],
   );
 
+  const isPremoveTurn = Boolean(
+    allowPremove &&
+      !customState &&
+      interactive &&
+      !isBoardGameOver &&
+      allowedColor !== 'both' &&
+      currentTurn !== allowedColor,
+  );
+
   const canMoveSide = useCallback(
     (color: PieceColor): boolean => {
       if (!interactive || isBoardGameOver) return false;
@@ -601,6 +627,14 @@ export const ChessBoard = React.memo(function ChessBoard({
       return allowedColor === 'both' || allowedColor === color;
     },
     [interactive, isBoardGameOver, currentTurn, allowedColor],
+  );
+
+  const canPickSide = useCallback(
+    (color: PieceColor): boolean => {
+      if (canMoveSide(color)) return true;
+      return isPremoveTurn && allowedColor === color;
+    },
+    [canMoveSide, isPremoveTurn, allowedColor],
   );
 
   const activeSquare = activeDragPiece?.square ?? selected;
@@ -662,6 +696,19 @@ export const ChessBoard = React.memo(function ChessBoard({
   const attemptMove = useCallback(
     (from: Square, to: Square, viaDrag = false) => {
       const piece = getPieceAt(from);
+      if (isPremoveTurn && piece && piece.color === allowedColor && onPremove) {
+        if (from === to) {
+          setSelected(null);
+          return;
+        }
+        const promotion: PieceSymbol | undefined =
+          piece.type === 'p' && ((piece.color === 'w' && to[1] === '8') || (piece.color === 'b' && to[1] === '1'))
+            ? 'q'
+            : undefined;
+        setSelected(null);
+        onPremove(from, to, promotion);
+        return;
+      }
       if (!piece || !canMoveSide(piece.color)) {
         setSelected(null);
         return;
@@ -699,7 +746,7 @@ export const ChessBoard = React.memo(function ChessBoard({
       setSelected(null);
       onMove(from, to);
     },
-    [getPieceAt, canMoveSide, customState, chess, onMove],
+    [getPieceAt, isPremoveTurn, allowedColor, onPremove, canMoveSide, customState, chess, onMove],
   );
 
   const handleSquareClick = useCallback(
@@ -709,6 +756,20 @@ export const ChessBoard = React.memo(function ChessBoard({
         return;
       }
       if (!interactive || isBoardGameOver) return;
+      if (isPremoveTurn && selected) {
+        if (selected === square) {
+          setSelected(null);
+          onClearPremove?.();
+          return;
+        }
+        const targetPiece = getPieceAt(square);
+        if (targetPiece && targetPiece.color === allowedColor) {
+          setSelected(square);
+          return;
+        }
+        attemptMove(selected, square, false);
+        return;
+      }
       if (selected && legalTargets.has(square)) {
         attemptMove(selected, square, false);
         return;
@@ -718,13 +779,26 @@ export const ChessBoard = React.memo(function ChessBoard({
         return;
       }
       const piece = getPieceAt(square);
-      if (piece && canMoveSide(piece.color)) {
+      if (piece && canPickSide(piece.color)) {
         setSelected(square);
       } else {
         setSelected(null);
+        if (premove) onClearPremove?.();
       }
     },
-    [interactive, isBoardGameOver, selected, legalTargets, attemptMove, getPieceAt, canMoveSide],
+    [
+      interactive,
+      isBoardGameOver,
+      isPremoveTurn,
+      selected,
+      allowedColor,
+      legalTargets,
+      attemptMove,
+      getPieceAt,
+      canPickSide,
+      premove,
+      onClearPremove,
+    ],
   );
 
   const finalizeDragMove = useCallback(
@@ -818,7 +892,7 @@ export const ChessBoard = React.memo(function ChessBoard({
       if (!sq) return;
 
       const piece = getPieceAt(sq);
-      if (!piece || !canMoveSide(piece.color)) return;
+      if (!piece || !canPickSide(piece.color)) return;
 
       pointerDragRef.current = {
         pointerId: e.pointerId,
@@ -833,7 +907,7 @@ export const ChessBoard = React.memo(function ChessBoard({
         squareSize: rect.width / 8,
       };
     },
-    [interactive, isBoardGameOver, orientation, getPieceAt, canMoveSide],
+    [interactive, isBoardGameOver, orientation, getPieceAt, canPickSide],
   );
 
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -921,6 +995,12 @@ export const ChessBoard = React.memo(function ChessBoard({
           aria-label="Chessboard"
           data-testid="chessboard"
           onDragStart={(e) => e.preventDefault()}
+          onContextMenu={(e) => {
+            if (premove && onClearPremove) {
+              e.preventDefault();
+              onClearPremove();
+            }
+          }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishPointerDrag(e, false)}
@@ -936,7 +1016,8 @@ export const ChessBoard = React.memo(function ChessBoard({
             const isSelected = selected === square;
             const isLast = lastMove?.from === square || lastMove?.to === square;
             const isHint = hintMove?.from === square || hintMove?.to === square;
-            const isTarget = legalTargets.has(square);
+            const isPremove = premove?.from === square || premove?.to === square;
+            const isTarget = !isPremoveTurn && legalTargets.has(square);
             const isCheckedKing = checkedKingSquares.has(square);
 
             let bgColor = isLight ? theme.light : theme.dark;
@@ -944,7 +1025,7 @@ export const ChessBoard = React.memo(function ChessBoard({
             if (isSelected) bgColor = theme.selected;
 
             const labelColor = isLight ? theme.dark : theme.light;
-            const draggable = Boolean(piece && canMoveSide(piece.color));
+            const draggable = Boolean(piece && canPickSide(piece.color));
             const isHiddenByDrag = activeDragPiece?.square === square;
 
             return (
@@ -965,6 +1046,7 @@ export const ChessBoard = React.memo(function ChessBoard({
                 isHiddenByDrag={isHiddenByDrag}
                 isTarget={isTarget}
                 isHint={isHint}
+                isPremove={isPremove}
                 isCheckedKing={isCheckedKing}
                 isCheckmateShowcase={isCheckmateShowcase}
                 reelEnabled={reelEnabled}

@@ -39,7 +39,7 @@ function extractFenHeader(pgn: string): string | null {
 }
 
 export function AnalysisPage() {
-  const { analysisPgn, setAnalysisPgn, prefs, notify, setPage, profile } = useApp();
+  const { analysisPgn, setAnalysisPgn, prefs, notify, setPage, profile, recordQuestEvent } = useApp();
   const [pgnDraft, setPgnDraft] = useState(analysisPgn);
   const [loadedPgn, setLoadedPgn] = useState(analysisPgn);
   const [plyIndex, setPlyIndex] = useState(0);
@@ -154,6 +154,7 @@ export function AnalysisPage() {
       };
       setReport(fullSummary);
       setPlyIndex(res.moves.length);
+      recordQuestEvent('analysis_run');
       if (!silent) {
         notify(
           `Analysis complete in ${res.analysisMs ?? 200}ms · W ${res.whiteAccuracy}% / B ${res.blackAccuracy}%`,

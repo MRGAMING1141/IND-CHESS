@@ -81,7 +81,7 @@ export function shouldDisableReelAnimations(input: {
 
 export interface ReelMemeEvent {
   text: string | null;
-  badge: '!!' | '??' | null;
+  badge: '!!' | '★' | '??' | null;
 }
 
 export function classifyReelMoveEvent(input: {
@@ -95,25 +95,25 @@ export function classifyReelMoveEvent(input: {
 }): ReelMemeEvent {
   if (input.isCheckmate || input.san.includes('#')) {
     return {
-      text: '*CHECKMATE #*',
+      text: 'CHECKMATE #',
       badge: input.classification === 'best' || input.classification === 'brilliant' ? '!!' : null,
     };
   }
   if (input.classification === 'blunder' || input.classification === 'mistake') {
     return {
-      text: input.capturedPiece === 'q' ? '*free queen*' : null,
+      text: input.capturedPiece === 'q' ? 'Free Queen!' : null,
       badge: '??',
     };
   }
   if (input.classification === 'brilliant') {
     return {
-      text: input.pieceMoved === 'n' ? '*knight sac*' : '*BRILLIANT !!*',
+      text: input.pieceMoved === 'n' ? 'Knight Sac!' : 'BRILLIANT!!',
       badge: '!!',
     };
   }
   if (input.isSacrifice && input.pieceMoved === 'n') {
     return {
-      text: '*knight sac*',
+      text: 'Knight Sac!',
       badge: '!!',
     };
   }
@@ -122,20 +122,20 @@ export function classifyReelMoveEvent(input: {
     (input.classification === 'best' || input.classification === 'excellent' || input.classification === 'tricky')
   ) {
     return {
-      text: '*free queen*',
+      text: 'Free Queen!',
       badge: '!!',
     };
   }
   if (input.classification === 'tricky') {
     return {
-      text: input.isCheck ? '*tricky check!*' : '*tricky!*',
+      text: input.isCheck ? 'Tricky Check!' : 'Tricky!',
       badge: '!!',
     };
   }
   if (input.classification === 'best' || input.classification === 'excellent') {
     return {
-      text: input.isCheck ? '*check!!*' : null,
-      badge: '!!',
+      text: input.isCheck ? 'Check!!' : null,
+      badge: '★',
     };
   }
   return { text: null, badge: null };
@@ -205,26 +205,26 @@ export function buildLiveReelFeedbackForMove(input: {
   if (input.isCheckmate || input.san.includes('#')) {
     return {
       moveBadge: { square: input.to, badge: '!!', key: `mate-${input.moveKey}` },
-      textPop: { text: '*CHECKMATE #*', key: `mate-pop-${input.moveKey}` },
+      textPop: { text: 'CHECKMATE #', key: `mate-pop-${input.moveKey}` },
     };
   }
   if (input.capturedPiece === 'q') {
     return {
       moveBadge: { square: input.to, badge: '!!', key: `q-${input.moveKey}` },
-      textPop: { text: '*free queen*', key: `q-pop-${input.moveKey}` },
+      textPop: { text: 'Free Queen!', key: `q-pop-${input.moveKey}` },
     };
   }
   const isCheck = Boolean(input.isCheck || input.san.includes('+'));
   if (isCheck && input.pieceMoved === 'n' && input.capturedPiece) {
     return {
       moveBadge: { square: input.to, badge: '!!', key: `nsac-${input.moveKey}` },
-      textPop: { text: '*knight sac*', key: `nsac-pop-${input.moveKey}` },
+      textPop: { text: 'Knight Sac!', key: `nsac-pop-${input.moveKey}` },
     };
   }
   if (isCheck) {
     return {
       moveBadge: { square: input.to, badge: '!!', key: `chk-${input.moveKey}` },
-      textPop: { text: '*check!!*', key: `chk-pop-${input.moveKey}` },
+      textPop: { text: 'Check!!', key: `chk-pop-${input.moveKey}` },
     };
   }
   return { moveBadge: null, textPop: null };

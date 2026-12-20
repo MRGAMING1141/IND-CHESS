@@ -60,15 +60,19 @@ test('Reel Mode timings keep regular animations <300ms and checkmate at 800ms', 
 test('Reel Mode classifies meme pop texts, live move pops, and finds SVG AttackArrow for puzzle selection', () => {
   assert.deepEqual(
     classifyReelMoveEvent({ san: 'Nxf7+', pieceMoved: 'n', isSacrifice: true, isCheck: true }),
-    { text: '*knight sac*', badge: '!!' },
+    { text: 'Knight Sac!', badge: '!!' },
   );
   assert.deepEqual(
     classifyReelMoveEvent({ san: 'Qh7#', isCheckmate: true, classification: 'best' }),
-    { text: '*CHECKMATE #*', badge: '!!' },
+    { text: 'CHECKMATE #', badge: '!!' },
+  );
+  assert.deepEqual(
+    classifyReelMoveEvent({ san: 'Nf3', pieceMoved: 'n', classification: 'best' }),
+    { text: null, badge: '★' },
   );
   assert.deepEqual(
     classifyReelMoveEvent({ san: 'Nd5', pieceMoved: 'n', classification: 'tricky' }),
-    { text: '*tricky!*', badge: '!!' },
+    { text: 'Tricky!', badge: '!!' },
   );
 
   const liveQueen = buildLiveReelFeedbackForMove({
@@ -79,7 +83,7 @@ test('Reel Mode classifies meme pop texts, live move pops, and finds SVG AttackA
     moveKey: 'm1',
   });
   assert.equal(liveQueen.moveBadge?.badge, '!!');
-  assert.equal(liveQueen.textPop?.text, '*free queen*');
+  assert.equal(liveQueen.textPop?.text, 'Free Queen!');
 
   const liveQuiet = buildLiveReelFeedbackForMove({
     san: 'e4',

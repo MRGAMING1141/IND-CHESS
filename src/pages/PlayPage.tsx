@@ -48,7 +48,7 @@ import {
   isReelModeActiveForContext,
 } from '../chess/reelLogic';
 import { buildMatchOverviewShareText } from '../chess/analysisShare';
-import { getVerifiedAppOrigin } from '../chess/qrLinks';
+import { tryValidatePremoveExecution, type PremoveMove } from '../chess/premoves';
 import {
   applyCustomMove,
   countKingsOnBoard,
@@ -176,6 +176,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     navigateTicket,
     dailyHintsStatus,
     requestPaidHint,
+    notifications,
+    recordQuestEvent,
   } = useApp();
   const authLoading = !authReady;
 
@@ -243,6 +245,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     from: Square;
     to: Square;
   } | null>(null);
+  const [queuedPremove, setQueuedPremove] = useState<PremoveMove | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -823,6 +826,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           ? { coins: 20, gems: 3, exp: 35 }
           : { coins: 10, gems: 1, exp: 20 },
     );
+    recordQuestEvent('match_played');
     saveLocalGame({
       id: onlineGame.id,
       mode: onlineGame.mode,
@@ -848,7 +852,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         })
         .catch(() => {});
     }
-  }, [onlineGame, profile, saveLocalGame, refreshProfile, grantReward]);
+  }, [onlineGame, profile, saveLocalGame, refreshProfile, grantReward, recordQuestEvent]);
 
   // Active board instance (either synced online game with instant optimistic move or local chess state)
   const displayChess = useMemo(() => {
@@ -1160,6 +1164,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             ? { coins: 15, gems: 2, exp: 25 }
             : { coins: 8, gems: 1, exp: 15 },
       );
+      recordQuestEvent('match_played');
     }
 
     // Update adaptive bot win/loss streak after standard AI games
@@ -1202,6 +1207,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     saveLocalGame,
     recordBotResult,
     grantReward,
+    recordQuestEvent,
   ]);
 
   // Server-timestamp online clock + background-tab timeout claim + 20s disconnect ("Opponent left")
@@ -1748,15 +1754,6 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnlineSession, mode, timeControl, colorChoice, customGame, profile, onlineGame]);
 
-  const stableOnAnalyzeGame = useMemo(() => {
-    const pgn = !customGame
-      ? displayChess.pgn()
-      : !customGame.startingMultiKing && customGame.history.length > 0
-        ? customGameToPgn(customGame)
-        : '';
-    return pgn ? () => openGameInAnalysis(pgn) : undefined;
-  }, [customGame, displayChess, openGameInAnalysis]);
-
   const postMatchPlayers = useMemo(() => {
     if (onlineGame) {
       return {
@@ -1797,6 +1794,42 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       blackCreatorVerified: false,
     };
   }, [onlineGame, mode, humanColor, profile?.username, profile?.creatorTick, activeBotName, aiWhiteLevel, aiBlackLevel]);
+
+  const buildAnalyzablePgn = useCallback(() => {
+    if (customGame) {
+      return !customGame.startingMultiKing && customGame.history.length > 0
+        ? customGameToPgn(customGame)
+        : '';
+    }
+    const raw = displayChess.pgn();
+    if (!raw) return '';
+    try {
+      const g = new Chess();
+      g.loadPgn(raw, { strict: false });
+      const resolvedResult =
+        gameResult.result !== '*'
+          ? gameResult.result
+          : g.isCheckmate()
+            ? g.turn() === 'w'
+              ? '0-1'
+              : '1-0'
+            : g.isDraw()
+              ? '1/2-1/2'
+              : '*';
+      g.setHeader('White', postMatchPlayers.whiteName || 'White');
+      g.setHeader('Black', postMatchPlayers.blackName || 'Black');
+      g.setHeader('Result', resolvedResult);
+      g.setHeader('TimeControl', onlineGame ? onlineGame.timeControl : timeControl);
+      return g.pgn();
+    } catch {
+      return raw;
+    }
+  }, [customGame, displayChess, gameResult.result, postMatchPlayers, onlineGame, timeControl]);
+
+  const stableOnAnalyzeGame = useMemo(() => {
+    const pgn = buildAnalyzablePgn();
+    return pgn ? () => openGameInAnalysis(pgn) : undefined;
+  }, [buildAnalyzablePgn, openGameInAnalysis]);
 
   // Auto-run fast post-match analysis on finish so the Play screen shows the shareable Match Overview directly
   useEffect(() => {
@@ -1845,6 +1878,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     if (onlineGame?.status === 'waiting' && profile && onlineGame.creatorUid === profile.uid) {
       void abortWaitingGame(onlineGame.id, onlineGame.roomCode, profile.uid);
     }
+    setQueuedPremove(null);
     clearActiveOnlineGameSession();
     setActiveOnlineGameId(null);
     handleExitFullScreenPassAndPlay();
@@ -1860,7 +1894,6 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       resultReason: gameResult.reason,
       timeControl: onlineGame ? onlineGame.timeControl : timeControl,
       summary: postMatchReport,
-      appUrl: typeof window !== 'undefined' ? getVerifiedAppOrigin(window.location.origin) : undefined,
     });
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -1910,7 +1943,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   }
 
   function handleUndo() {
-    if (isOnlineSession || moveHistory.length === 0 || thinking) return;
+    if (isOnlineSession || isGameOver || moveHistory.length === 0 || thinking) return;
     if (customGame) {
       let prev = undoCustomMove(customGame);
       if (mode === 'ai' && prev && prev.history.length > 0 && prev.turn !== humanColor) {
@@ -2370,6 +2403,40 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     ? onlineGame.status === 'active' && Boolean(myOnlineColor)
     : !isGameOver && !thinking && mode !== 'ai_vs_ai';
 
+  const canPremoveOnline = Boolean(
+    onlineGame && onlineGame.status === 'active' && myOnlineColor && !isGameOver,
+  );
+
+  // Clear queued premove when switching games or ending a match
+  useEffect(() => {
+    if (!canPremoveOnline) {
+      setQueuedPremove(null);
+    }
+  }, [canPremoveOnline, onlineGame?.id]);
+
+  // Execute queued premove the instant it becomes our turn in an active online match
+  useEffect(() => {
+    if (!queuedPremove || !onlineGame || !myOnlineColor) return;
+    if (onlineGame.status !== 'active') {
+      setQueuedPremove(null);
+      return;
+    }
+    if (onlineGame.turn !== myOnlineColor || onlineMovePendingRef.current) return;
+    const toPlay = tryValidatePremoveExecution(onlineGame.fen, queuedPremove, myOnlineColor);
+    setQueuedPremove(null);
+    if (toPlay) {
+      void handleBoardMoveRef.current(toPlay.from, toPlay.to, toPlay.promotion);
+    }
+  }, [queuedPremove, onlineGame?.id, onlineGame?.status, onlineGame?.turn, onlineGame?.fen, myOnlineColor]);
+
+  const incomingRematchInvite = useMemo(
+    () =>
+      notifications.find(
+        (n) => (n.type === 'rematch' || n.type === 'match_invite') && !n.read && Boolean(n.linkGameId),
+      ) ?? null,
+    [notifications],
+  );
+
   const whiteKingsLeft = customGame ? countKingsOnBoard(customGame.board, 'w') : 1;
   const blackKingsLeft = customGame ? countKingsOnBoard(customGame.board, 'b') : 1;
 
@@ -2521,8 +2588,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6 space-y-6">
             {mode === 'ai' && (
               <>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-xl font-bold text-[#141518] dark:text-[#F4F5F7]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-display text-xl font-bold text-[#141518] dark:text-[#F4F5F7] whitespace-nowrap">
                     Computer Opponent
                   </h2>
                   <div className="inline-flex rounded-lg p-1 bg-[#F0F0EC] dark:bg-[#0F0F0F]">
@@ -2944,6 +3011,31 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   )}
                 </form>
 
+                {incomingRematchInvite && incomingRematchInvite.linkGameId && (
+                  <div
+                    data-testid="incoming-rematch-banner"
+                    className="p-3 rounded-xl border border-[#779952]/50 bg-[#779952]/10 flex flex-wrap items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
+                        {incomingRematchInvite.type === 'rematch' ? 'Rematch Ready' : 'Match Invite'}
+                      </div>
+                      <div className="text-[11px] text-[#52555E] dark:text-[#CBD5E1] truncate">
+                        {incomingRematchInvite.body || incomingRematchInvite.title}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveOnlineGameId(incomingRematchInvite.linkGameId!);
+                      }}
+                      className="min-h-[38px] px-3.5 rounded-lg bg-[#779952] hover:bg-[#6A8A47] text-white text-xs font-bold shrink-0 whitespace-nowrap"
+                    >
+                      Join now
+                    </button>
+                  </div>
+                )}
+
                 {/* Open Public Rooms */}
                 <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -3321,6 +3413,25 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             </div>
           </div>
 
+          {/* Active Online Premove Indicator */}
+          {canPremoveOnline && queuedPremove && (
+            <div
+              data-testid="premove-queued-pill"
+              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-xs"
+            >
+              <span className="font-mono-num font-semibold text-sky-700 dark:text-sky-300">
+                Premove queued: {queuedPremove.from.toUpperCase()} → {queuedPremove.to.toUpperCase()}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQueuedPremove(null)}
+                className="text-[11px] font-bold text-sky-700 dark:text-sky-200 hover:underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+
           {/* EvalBar + ChessBoard */}
           <div className="flex items-stretch gap-2.5">
             {!isOnlineSession && (
@@ -3341,6 +3452,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 allowedColor={allowedColor}
                 lastMove={lastMove}
                 hintMove={hintMove}
+                allowPremove={canPremoveOnline}
+                premove={queuedPremove}
+                onPremove={(from, to, promotion) => setQueuedPremove({ from, to, promotion })}
+                onClearPremove={() => setQueuedPremove(null)}
                 reelMoveBadge={reelMoveBadge}
                 reelTextPop={reelTextPop}
                 isCheck={boardIsCheck}
@@ -3593,8 +3708,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     data-testid="analyze-game-btn"
-                    onClick={() => openGameInAnalysis(displayChess.pgn())}
-                    disabled={!displayChess.pgn()}
+                    onClick={() => {
+                      const pgn = buildAnalyzablePgn();
+                      if (pgn) openGameInAnalysis(pgn);
+                    }}
+                    disabled={!buildAnalyzablePgn()}
                     className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-xs font-semibold disabled:opacity-40"
                   >
                     Analyze game
@@ -3767,25 +3885,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   {prefs.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
                 </button>
 
-                {!isOnlineSession && (
-                  <button
-                    type="button"
-                    onClick={handleEnterFullScreenPassAndPlay}
-                    aria-label="Fullscreen 1v1 Mode"
-                    title="Fullscreen 1v1 Mode"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold text-[#141518] dark:text-[#E5E7EB] transition-colors"
-                  >
-                    <Maximize size={14} className="text-[#B58900] dark:text-[#E8B400]" />
-                    <span>Fullscreen</span>
-                  </button>
-                )}
-
                 {!isOnlineSession && mode !== 'ai_vs_ai' && (
                   <>
                     <button
                       type="button"
                       onClick={handleUndo}
-                      disabled={moveHistory.length === 0 || thinking}
+                      disabled={isGameOver || moveHistory.length === 0 || thinking}
                       title={mode === 'ai' ? 'Undo your last move and the AI reply' : 'Undo last move'}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
                     >
