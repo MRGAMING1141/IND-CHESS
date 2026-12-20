@@ -355,6 +355,7 @@ export function PuzzlesPage() {
     else chessSound.playMove();
 
     const replyUci = activePuzzle.solution[nextStep];
+    if (!replyUci) return;
     clearPendingReply();
     setAwaitingReply(true);
     replyTimerRef.current = window.setTimeout(() => {
@@ -377,11 +378,15 @@ export function PuzzlesPage() {
 
   function handleShowHint() {
     if (status === 'solved' || awaitingReply) return;
+    if (activeHintText) {
+      notify(`Hint already unlocked for piece on ${activeHintText.fromSquare}.`, 'info');
+      return;
+    }
+    const expected = activePuzzle.solution[stepIndex];
+    if (!expected) return;
     const hintRes = requestPaidHint();
     if (!hintRes.ok) return;
 
-    const expected = activePuzzle.solution[stepIndex];
-    if (!expected) return;
     const fromSquare = expected.slice(0, 2);
     setHintsUsed((h) => h + 1);
     setHintMove({ from: fromSquare, to: fromSquare });
@@ -625,10 +630,11 @@ export function PuzzlesPage() {
                     type="button"
                     data-testid="puzzle-hint-btn"
                     onClick={handleShowHint}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap"
+                    disabled={Boolean(activeHintText)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap disabled:opacity-50"
                   >
                     <Lightbulb size={14} />
-                    Hint
+                    {activeHintText ? 'Hint shown' : 'Hint'}
                   </button>
                 )}
                 <button

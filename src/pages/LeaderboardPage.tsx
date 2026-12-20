@@ -255,7 +255,7 @@ export function LeaderboardPage() {
                                 <span className="truncate">@{p.username}</span>
                                 {p.verified && <VerifiedBadge size={14} />}
                                 {p.creatorTick && <CreatorBadge size={14} />}
-                                {isMe && <span className="text-[11px] text-[#E8B400]">(You)</span>}
+                                {isMe && <span className="text-[11px] text-[#8F6A00] dark:text-[#E8B400]">(You)</span>}
                               </div>
                             </div>
                           </button>
@@ -265,7 +265,7 @@ export function LeaderboardPage() {
                             <Globe size={11} /> {p.country}
                           </span>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono-num font-bold text-[#B38700] dark:text-[#E8B400]">
+                        <td className="py-2 px-3 text-right font-mono-num font-bold text-[#8F6A00] dark:text-[#E8B400]">
                           {p.rating}
                         </td>
                         <td className="hidden md:table-cell py-2 px-3 text-right font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
@@ -313,7 +313,7 @@ export function LeaderboardPage() {
             {/* 20-per-page Cursor Pagination Controls */}
             <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#E5E5E2] dark:border-[#242424] text-xs">
               <span className="font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
-                Page {pageIndex + 1} · {players.length}/{LEADERBOARD_PAGE_SIZE}
+                Page {pageIndex + 1} · {players.length} {players.length === 1 ? 'player' : 'players'}
               </span>
               <div className="flex items-center gap-2">
                 <button

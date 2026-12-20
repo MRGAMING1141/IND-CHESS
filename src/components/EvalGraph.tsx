@@ -104,9 +104,11 @@ export const EvalGraph = React.memo(function EvalGraph({
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') {
               e.preventDefault();
+              e.stopPropagation();
               onSelectPly(Math.max(0, activePly - 1));
             } else if (e.key === 'ArrowRight') {
               e.preventDefault();
+              e.stopPropagation();
               onSelectPly(Math.min(geo.points.length - 1, activePly + 1));
             }
           }}

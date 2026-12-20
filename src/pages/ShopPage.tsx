@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Crown,
@@ -100,15 +100,27 @@ export function ShopPage() {
     { id: 'animation', title: 'Animations & Reels', subtitle: 'Capture shockwaves & checkmate reels unlocked with Gems.' },
   ];
 
+  const animSoundTimerRef = useRef<number | null>(null);
+  const animClearTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animSoundTimerRef.current) window.clearTimeout(animSoundTimerRef.current);
+      if (animClearTimerRef.current) window.clearTimeout(animClearTimerRef.current);
+    };
+  }, []);
+
   function triggerAnimationPreview(packId: string) {
     const isReel = packId !== 'animation:standard';
+    if (animSoundTimerRef.current) window.clearTimeout(animSoundTimerRef.current);
+    if (animClearTimerRef.current) window.clearTimeout(animClearTimerRef.current);
     chessSound.playCapture();
     if (isReel) {
-      window.setTimeout(() => chessSound.playCheckmate(true), 120);
+      animSoundTimerRef.current = window.setTimeout(() => chessSound.playCheckmate(true), 120);
     }
     setAnimPreviewId(packId);
     setAnimPreviewTick((t) => t + 1);
-    window.setTimeout(() => {
+    animClearTimerRef.current = window.setTimeout(() => {
       setAnimPreviewId((curr) => (curr === packId ? null : curr));
     }, 1250);
   }

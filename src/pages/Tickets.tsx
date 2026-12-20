@@ -292,12 +292,12 @@ export function TicketsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {firebaseUser && !isRestrictedUser && (
             <button
               type="button"
               onClick={() => navigateTicket('/tickets')}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold border ${
+              className={`px-3 py-2 rounded-lg text-xs font-semibold border whitespace-nowrap ${
                 ticketRoute.view === 'list'
                   ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
                   : 'border-[#D8D8D4] dark:border-[#2C2C2C]'
@@ -309,7 +309,7 @@ export function TicketsPage() {
           <button
             type="button"
             onClick={() => navigateTicket(appealOnlyMode ? '/ticket' : '/ticket/new')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${
               ticketRoute.view === 'new'
                 ? 'bg-[#E8B400] text-[#0F0F0F]'
                 : 'border border-[#D8D8D4] dark:border-[#2C2C2C]'
@@ -320,7 +320,7 @@ export function TicketsPage() {
           <button
             type="button"
             onClick={() => navigateTicket('/ticket/status')}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border ${
+            className={`px-3 py-2 rounded-lg text-xs font-semibold border whitespace-nowrap ${
               ticketRoute.view === 'status'
                 ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
                 : 'border-[#D8D8D4] dark:border-[#2C2C2C]'

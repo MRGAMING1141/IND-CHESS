@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
+  CalendarCheck2,
   Check,
   ChevronRight,
   Cpu,
@@ -10,7 +11,6 @@ import {
   Puzzle,
   Settings2,
   ShoppingBag,
-  Sparkles,
   Swords,
   Trophy,
   UserPlus,
@@ -167,12 +167,12 @@ export function HomePage({ onQuickStart }: HomePageProps) {
           className="rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Sparkles size={16} className="text-[#B58900] dark:text-[#E8B400] shrink-0" />
+            <CalendarCheck2 size={16} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
             <div className="text-xs sm:text-sm font-bold text-[#141518] dark:text-[#F4F5F7] truncate">
               {activeEvents.eventTitle || 'Live Bonus Event Active'}
             </div>
           </div>
-          <span className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+          <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
             {activeEventLabels.join(' · ')}
           </span>
         </div>
@@ -181,7 +181,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
       {/* HERO HEADER & PRIMARY PLAY HUB */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Primary Arena Controls (7 cols) */}
-        <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-5">
+        <div className="lg:col-span-7 rounded-xl border border-[#DFDDD5] dark:border-[#252A32] bg-white dark:bg-[#16191D] p-5 sm:p-6 space-y-5">
           <div className="flex items-center gap-3.5">
             <BrandLogo size="lg" />
             <div className="min-w-0">
@@ -235,7 +235,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
             type="button"
             data-start="true"
             onClick={() => onQuickStart({ mode: 'ai', timeControl: selectedClock })}
-            className="w-full min-h-[64px] flex items-center justify-between gap-4 px-5 py-4 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all text-left"
+            className="w-full min-h-[62px] flex items-center justify-between gap-4 px-5 py-3.5 rounded-lg bg-[#E5B200] hover:bg-[#D4A400] text-[#111315] shadow-[0_3px_0_#9E7800] active:translate-y-[2px] active:shadow-[0_1px_0_#9E7800] transition-colors text-left"
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-10 h-10 rounded-lg bg-[#0F0F0F]/10 flex items-center justify-center shrink-0">
@@ -261,7 +261,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               className="min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <Swords size={20} className="text-[#E8B400] shrink-0" />
+                <Swords size={20} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
                     Play Online
@@ -280,7 +280,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               className="min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <UserPlus size={20} className="text-[#E8B400] shrink-0" />
+                <UserPlus size={20} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
                     Play a Friend
@@ -399,152 +399,151 @@ export function HomePage({ onQuickStart }: HomePageProps) {
             </button>
           </div>
 
-          {/* Large Quick-Launch Standings, Training & Shop Tiles */}
-          <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+          {/* Clean Hairline-Divided Standings, Training & Shop List (No Cards-in-Cards) */}
+          <div className="rounded-xl border border-[#DFDDD5] dark:border-[#252A32] bg-white dark:bg-[#16191D] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2.5 border-b border-[#EAE8E1] dark:border-[#21262D]">
+              <h2 className="font-display text-base font-bold text-[#16181C] dark:text-[#F0F1F3]">
                 Standings, Training &amp; Shop
               </h2>
-              <span className="text-[11px] font-bold text-[#B58900] dark:text-[#E8B400]">
-                Live Ranks
+              <span className="text-[11px] font-semibold text-[#686D76] dark:text-[#8B929E]">
+                Quick links
               </span>
             </div>
 
-            <button
-              type="button"
-              data-testid="home-leaderboard-card"
-              onClick={() => {
-                chessSound.playUiClick();
-                setPage('Leaderboard');
-              }}
-              className="w-full min-h-[60px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#E8B400]/12 hover:bg-[#E8B400]/20 border border-[#E8B400]/50 transition-colors text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-[#E8B400] text-[#0F0F0F] flex items-center justify-center shrink-0">
-                  <Trophy size={18} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#141518] dark:text-[#F4F5F7]">
-                    Leaderboard &amp; Rankings
+            <div className="divide-y divide-[#EAE8E1] dark:divide-[#21262D]">
+              <button
+                type="button"
+                data-testid="home-leaderboard-card"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setPage('Leaderboard');
+                }}
+                className="w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Trophy size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
+                      Leaderboard &amp; Rankings
+                    </div>
+                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] truncate">
+                      Global, weekly, monthly &amp; country standings
+                    </div>
                   </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                    Global, weekly, monthly &amp; country standings
-                  </div>
                 </div>
-              </div>
-              <ChevronRight size={17} className="text-[#B58900] dark:text-[#E8B400] shrink-0" />
-            </button>
+                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+              </button>
 
-            <button
-              type="button"
-              data-testid="home-daily-puzzle-card"
-              onClick={() => {
-                chessSound.playUiClick();
-                openDailyPuzzle();
-              }}
-              className="w-full min-h-[60px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-[#E8B400]/12 via-[#E8B400]/6 to-transparent hover:from-[#E8B400]/20 hover:to-[#E8B400]/8 border border-[#E8B400]/40 transition-all text-left group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-[#E8B400] text-[#0F0F0F] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                  <Sparkles size={18} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2">
-                    <span>Daily Puzzle</span>
-                    <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400]">
-                      {dailyPuzzleStatus.completedToday ? 'Solved' : 'Active'}
-                    </span>
-                  </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    {dailyPuzzleStatus.completedToday ? (
-                      <span className="truncate">
-                        Streak maintained ({dailyPuzzleStatus.effectiveStreak}d) · Next bonus tomorrow
+              <button
+                type="button"
+                data-testid="home-daily-puzzle-card"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  openDailyPuzzle();
+                }}
+                className="w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <CalendarCheck2 size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3] flex items-center gap-1.5">
+                      <span>Daily Puzzle</span>
+                      <span aria-hidden="true" className="text-[#8A8F99] font-normal">·</span>
+                      <span className="text-xs font-semibold text-[#8F6A00] dark:text-[#E5B200]">
+                        {dailyPuzzleStatus.completedToday ? 'Solved' : 'Active'}
                       </span>
-                    ) : (
-                      <>
-                        <span>{todayPuzzle.difficulty} · {todayPuzzle.rating}</span>
-                        <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400]">
-                          <CoinIcon size={12} />+{dailyPuzzleStatus.nextBonus.coins}
+                    </div>
+                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      {dailyPuzzleStatus.completedToday ? (
+                        <span className="truncate">
+                          Streak maintained ({dailyPuzzleStatus.effectiveStreak}d) · Next bonus tomorrow
                         </span>
-                        <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                          <GemIcon size={12} />+{dailyPuzzleStatus.nextBonus.gems}
-                        </span>
-                        <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
-                          <ExpIcon size={12} />+{dailyPuzzleStatus.nextBonus.exp}
-                        </span>
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          <span>{todayPuzzle.difficulty} · {todayPuzzle.rating}</span>
+                          <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#8F6A00] dark:text-[#E5B200]">
+                            <CoinIcon size={12} />+{dailyPuzzleStatus.nextBonus.coins}
+                          </span>
+                          <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                            <GemIcon size={12} />+{dailyPuzzleStatus.nextBonus.gems}
+                          </span>
+                          <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#3D6B48] dark:text-[#6EA86B]">
+                            <ExpIcon size={12} />+{dailyPuzzleStatus.nextBonus.exp}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ChevronRight size={17} className="text-[#B58900] dark:text-[#E8B400] shrink-0 group-hover:translate-x-0.5 transition-transform" />
-            </button>
+                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                chessSound.playUiClick();
-                setPage('Puzzles');
-              }}
-              className="w-full min-h-[56px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Puzzle size={19} className="text-[#E8B400] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
-                    Tactical Puzzles
-                  </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                    {puzzleProgress.solvedIds.length}/{puzzles.length} solved
+              <button
+                type="button"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setPage('Puzzles');
+                }}
+                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Puzzle size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
+                      Tactical Puzzles
+                    </div>
+                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+                      {puzzleProgress.solvedIds.length}/{puzzles.length} solved
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
-            </button>
+                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                chessSound.playUiClick();
-                setPage('Learn');
-              }}
-              className="w-full min-h-[56px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <BookOpen size={19} className="text-[#779952] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
-                    Chess Academy
-                  </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                    {completedLessons.length}/{lessons.length} lessons completed
+              <button
+                type="button"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setPage('Learn');
+                }}
+                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <BookOpen size={18} className="text-[#4E7A45] dark:text-[#78A66C] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
+                      Chess Academy
+                    </div>
+                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+                      {completedLessons.length}/{lessons.length} lessons completed
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
-            </button>
+                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                chessSound.playUiClick();
-                setPage('Shop');
-              }}
-              className="w-full min-h-[56px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <ShoppingBag size={19} className="text-[#E8B400] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
-                    Cosmetic Shop
-                  </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                    Boards, piece styles, sounds &amp; reel effects ({ownedShopItems.length} owned)
+              <button
+                type="button"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setPage('Shop');
+                }}
+                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <ShoppingBag size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
+                      Cosmetic Shop
+                    </div>
+                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] truncate">
+                      Boards, pieces, sounds &amp; VFX · {ownedShopItems.length} owned
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
-            </button>
+                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -564,7 +563,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+            <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
               {questStreakSummary.completedCount}/{DAILY_QUEST_DEFINITIONS.length} done
             </span>
             {questStreakSummary.allClearBonusReady ? (
@@ -585,7 +584,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAE8E1] dark:divide-[#21262D] border-t border-[#EAE8E1] dark:border-[#21262D] -mx-5 sm:-mx-6 px-0">
           {DAILY_QUEST_DEFINITIONS.map((q) => {
             const count = dailyQuests.progress[q.id];
             const done = count >= q.target;
@@ -605,7 +604,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               <div
                 key={q.id}
                 data-testid={`quest-card-${q.id}`}
-                className="rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-[#FAFAF8] dark:bg-[#121212] p-4 flex flex-col justify-between gap-3"
+                className="px-5 sm:px-6 pt-4 pb-1 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
@@ -629,7 +628,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2 font-mono-num text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-0.5 text-[#B58900] dark:text-[#E8B400]">
+                    <span className="inline-flex items-center gap-0.5 text-[#8F6A00] dark:text-[#E8B400]">
                       <CoinIcon size={12} />+{q.coins}
                     </span>
                     <span className="inline-flex items-center gap-0.5 text-[#0284C7] dark:text-[#38BDF8]">
@@ -680,7 +679,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+            <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
               {weeklySummary.completedCount}/{WEEKLY_CHALLENGE_DEFINITIONS.length} done
             </span>
             {weeklySummary.bonusReady ? (
@@ -701,7 +700,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAE8E1] dark:divide-[#21262D] border-t border-[#EAE8E1] dark:border-[#21262D] -mx-5 sm:-mx-6 px-0">
           {WEEKLY_CHALLENGE_DEFINITIONS.map((c) => {
             const count = weeklyChallenges.progress[c.id];
             const done = count >= c.target;
@@ -721,7 +720,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               <div
                 key={c.id}
                 data-testid={`weekly-card-${c.id}`}
-                className="rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-[#FAFAF8] dark:bg-[#121212] p-4 flex flex-col justify-between gap-3"
+                className="px-5 sm:px-6 pt-4 pb-1 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
@@ -745,7 +744,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2 font-mono-num text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-0.5 text-[#B58900] dark:text-[#E8B400]">
+                    <span className="inline-flex items-center gap-0.5 text-[#8F6A00] dark:text-[#E8B400]">
                       <CoinIcon size={12} />+{c.coins}
                     </span>
                     <span className="inline-flex items-center gap-0.5 text-[#0284C7] dark:text-[#38BDF8]">
@@ -841,7 +840,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('History');
                 }}
-                className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                className="text-xs font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline"
               >
                 View all
               </button>
@@ -893,7 +892,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     chessSound.playUiClick();
                     setPage('Leaderboard');
                   }}
-                  className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                  className="text-xs font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline"
                 >
                   Rankings
                 </button>

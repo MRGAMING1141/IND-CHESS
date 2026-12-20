@@ -293,6 +293,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const actionBusyRef = useRef(false);
   const matchPollUnsubRef = useRef<(() => void) | null>(null);
   const matchTicketIdRef = useRef<string | null>(null);
+  const hintFenRef = useRef<string>('');
   const currentSessionIdRef = useRef(`local_${Date.now()}`);
   const onlineGameRef = useRef<ChessGameDoc | null>(null);
   const profileRef = useRef<UserPublicProfile | null>(null);
@@ -1162,7 +1163,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       ratingDelta: 0,
       dateIso: new Date().toISOString(),
     };
-    saveLocalGame(rec);
+    const isSubstantiveMatch = recordMoves >= 2;
+    if (isSubstantiveMatch) {
+      saveLocalGame(rec);
+    }
 
     const userWon =
       (humanColor === 'w' && gameResult.result === '1-0') ||
@@ -1170,7 +1174,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const isDraw = gameResult.result === '1/2-1/2';
     chessSound.playGameOver(userWon, gameResult.reason);
 
-    if (mode !== 'ai_vs_ai') {
+    if (mode !== 'ai_vs_ai' && isSubstantiveMatch) {
       grantReward(
         userWon
           ? { coins: 30, gems: 5, exp: 45 }
@@ -1181,13 +1185,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       recordQuestEvent('match_played');
     }
 
-    // Update adaptive bot win/loss streak after standard AI games
-    if (mode === 'ai' && !customGame) {
+    // Update adaptive bot win/loss streak after substantive standard AI games
+    if (mode === 'ai' && !customGame && isSubstantiveMatch) {
       const outcome = isDraw ? 'draw' : userWon ? 'win' : 'loss';
       recordBotResult(outcome, activeBotElo);
     }
 
-    if (profile && !customGame) {
+    if (profile && !customGame && isSubstantiveMatch) {
       const tc = parseTimeControl(timeControl);
       void archiveFinishedSoloGame(profile, {
         mode,
@@ -1939,11 +1943,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     const hintRes = requestPaidHint();
     if (!hintRes.ok) return;
 
+    const requestedFen = customGame ? customStateToFen(customGame) : chess.fen();
+    hintFenRef.current = requestedFen;
     setThinking(true);
     try {
       if (customGame) {
         const pick = await engineClient.searchCustomMove(customGame, 'Hard', 300);
-        if (pick) {
+        if (pick && hintFenRef.current === requestedFen) {
           setHintMove({ from: pick.move.from, to: pick.move.to });
           setEvalCp(pick.evalCpWhite);
           setMateIn(null);
@@ -1951,8 +1957,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         }
         return;
       }
-      const res = await engineClient.searchBestMove(chess.fen(), 'Hard', 500, true);
-      if (res) {
+      const res = await engineClient.searchBestMove(requestedFen, 'Hard', 500, true);
+      if (res && hintFenRef.current === requestedFen) {
         setHintMove({ from: res.bestMoveUci.slice(0, 2), to: res.bestMoveUci.slice(2, 4) });
         setEvalCp(res.evalCpWhite);
         setMateIn(res.mateIn);
@@ -1981,24 +1987,25 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     }
 
     const verboseHistory = chess.history({ verbose: true });
-    const lastMove = verboseHistory[verboseHistory.length - 1];
-    if (lastMove) {
-      setRedoStack((prev) => [
-        ...prev,
-        {
-          from: lastMove.from,
-          to: lastMove.to,
-          promotion: lastMove.promotion as PieceSymbol | undefined,
-        },
-      ]);
-    }
-
     const next = new Chess();
     if (chess.pgn()) next.loadPgn(chess.pgn());
     next.undo();
-    if (mode === 'ai' && next.history().length > 0 && next.turn() !== humanColor) {
+    const undoBoth = mode === 'ai' && next.history().length > 0 && next.turn() !== humanColor;
+    if (undoBoth) {
       next.undo();
     }
+    const moveToRedo = verboseHistory[verboseHistory.length - (undoBoth ? 2 : 1)];
+    if (moveToRedo) {
+      setRedoStack((prev) => [
+        ...prev,
+        {
+          from: moveToRedo.from,
+          to: moveToRedo.to,
+          promotion: moveToRedo.promotion as PieceSymbol | undefined,
+        },
+      ]);
+    }
+    hintFenRef.current = '';
     setChess(next);
     setManualResult(null);
     setHintMove(null);
@@ -4007,12 +4014,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       <RotateCcw size={13} />
                       {mode === 'ai' ? 'Takeback (You + AI)' : 'Takeback'}
                     </button>
-                    {redoStack.length > 0 && (
+                    {!isGameOver && redoStack.length > 0 && (
                       <button
                         type="button"
                         onClick={handleRedo}
+                        disabled={thinking}
                         title="Redo move"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
                       >
                         <RotateCw size={13} />
                         Redo
@@ -4354,7 +4362,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           onMove={stableOnMove}
           onUndo={handleUndo}
           onRedo={handleRedo}
-          canRedo={redoStack.length > 0}
+          canRedo={!isGameOver && !thinking && redoStack.length > 0}
           onFlipBoard={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
           onToggleAutoFlip={(enabled) => setAutoFlipLocal(enabled)}
           onToggleClockPause={handleToggleOfflineClockPause}

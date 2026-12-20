@@ -69,7 +69,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
   return (
     <header
       data-testid="app-top-bar"
-      className="sticky top-0 z-30 h-14 border-b border-[#E5E5E2] dark:border-[#222222] bg-white/95 dark:bg-[#121212]/95 backdrop-blur-sm px-2 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
+      className="sticky top-0 z-30 h-14 border-b border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#14171B] px-2 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
     >
       {/* Left: Mobile Brand Logo (Home) / Back Button (Sub-pages) */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -86,7 +86,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
         >
           <BrandLogo size="sm" />
           <span className="hidden sm:inline-block ml-2 font-display text-[15px] font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7] whitespace-nowrap">
-            IND <span className="text-[#B58900] dark:text-[#E8B400]">CHESS</span>
+            IND <span className="text-[#8F6A00] dark:text-[#E8B400]">CHESS</span>
           </span>
         </button>
 
@@ -120,7 +120,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
         {activeEventFlags.length > 0 && (
           <span
             data-testid="top-bar-event-pill"
-            className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-[#E8B400]/15 border border-[#E8B400]/40 text-[11px] font-bold text-[#B58900] dark:text-[#E8B400] whitespace-nowrap shrink-0"
+            className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-[#E8B400]/15 border border-[#E8B400]/40 text-[11px] font-bold text-[#8F6A00] dark:text-[#E8B400] whitespace-nowrap shrink-0"
           >
             {activeEventFlags.join(' · ')}
           </span>
@@ -129,19 +129,19 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
 
       {/* Right Cluster: Evenly-Spaced Rounded Currency Pills + Utility + Profile Header */}
       <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-        {/* Currency Bar: Gems & Coins */}
+        {/* Currency Bar: Clean unboxed tabular readouts */}
         <div
           data-testid="currency-bar"
           aria-label="Player currencies"
-          className="flex items-center gap-1 sm:gap-2"
+          className="flex items-center gap-2 sm:gap-3.5 pr-1 sm:pr-2 border-r border-[#E4E2DA] dark:border-[#252A32]"
         >
           <div
             title={`${wallet.gems.toLocaleString()} Gems`}
             data-testid="currency-gems"
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#F2F2EE] dark:bg-[#191919] border border-[#E2E2DC] dark:border-[#292929] min-h-[28px] sm:min-h-[34px]"
+            className="inline-flex items-center gap-1 min-h-[28px]"
           >
             <GemIcon />
-            <span className="font-mono-num text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-[#F4F5F7] leading-none">
+            <span className="font-mono-num text-[11px] sm:text-xs font-bold text-[#16181C] dark:text-[#F0F1F3] leading-none">
               {formatAbbreviatedNumber(wallet.gems)}
             </span>
           </div>
@@ -149,10 +149,10 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           <div
             title={`${wallet.coins.toLocaleString()} Coins`}
             data-testid="currency-coins"
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#F2F2EE] dark:bg-[#191919] border border-[#E2E2DC] dark:border-[#292929] min-h-[28px] sm:min-h-[34px]"
+            className="inline-flex items-center gap-1 min-h-[28px]"
           >
             <CoinIcon />
-            <span className="font-mono-num text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-[#F4F5F7] leading-none">
+            <span className="font-mono-num text-[11px] sm:text-xs font-bold text-[#16181C] dark:text-[#F0F1F3] leading-none">
               {formatAbbreviatedNumber(wallet.coins)}
             </span>
           </div>
@@ -171,7 +171,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           className={`inline-flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 rounded-full border transition-colors shrink-0 ${
             page === 'Leaderboard'
               ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
-              : 'border-[#E2E2DC] dark:border-[#292929] bg-[#F2F2EE] dark:bg-[#191919] text-[#B58900] dark:text-[#E8B400] hover:border-[#E8B400]'
+              : 'border-[#E2E2DC] dark:border-[#292929] bg-[#F2F2EE] dark:bg-[#191919] text-[#8F6A00] dark:text-[#E8B400] hover:border-[#E8B400]'
           }`}
         >
           <Trophy size={14} />
@@ -236,7 +236,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
               ? `${profile.displayName}, Level ${levelInfo.level}, ${elo} ELO`
               : `Guest player, Level ${levelInfo.level}, ${elo} ELO`
           }
-          className="inline-flex items-center gap-1 sm:gap-2 pl-0.5 pr-1.5 sm:pl-1 sm:pr-3 py-0.5 sm:py-1 rounded-full bg-[#F2F2EE] dark:bg-[#1A1A1A] hover:bg-[#E7E7E1] dark:hover:bg-[#232323] border border-[#E2E2DC] dark:border-[#2C2C2C] transition-colors min-h-[30px] sm:min-h-[38px] shrink-0"
+          className="inline-flex items-center gap-1 sm:gap-2 pl-0.5 pr-1.5 sm:pl-1 sm:pr-2.5 py-0.5 sm:py-1 rounded-lg bg-[#F4F3EF] dark:bg-[#1C2026] hover:bg-[#EAE8E1] dark:hover:bg-[#232830] border border-[#DFDDD5] dark:border-[#2A3038] transition-colors min-h-[30px] sm:min-h-[36px] shrink-0"
         >
           {profile ? (
             <AvatarDisplay
@@ -262,7 +262,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
             <span className="text-[#8E93A0]" aria-hidden="true">
               ·
             </span>
-            <span className="text-[#B58900] dark:text-[#E8B400] font-bold">{elo} ELO</span>
+            <span className="text-[#8F6A00] dark:text-[#E8B400] font-bold">{elo} ELO</span>
           </div>
         </button>
       </div>

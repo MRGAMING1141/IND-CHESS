@@ -10,12 +10,12 @@ import {
   Copy,
   Cpu,
   Download,
+  Flag,
   FlipVertical2,
   Loader2,
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -62,7 +62,7 @@ const CLASS_STYLE: Record<
   },
   tricky: {
     label: 'Tricky',
-    color: 'text-[#B58900] dark:text-[#E8B400]',
+    color: 'text-[#8F6A00] dark:text-[#E8B400]',
     cellTint: '',
     mark: '!?',
   },
@@ -113,6 +113,16 @@ export function AnalysisPage() {
   const [pgnError, setPgnError] = useState<string | null>(null);
   const autoAnalyzedRef = useRef<string | null>(null);
   const moveListRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
+  const analysisReqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      analysisReqIdRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (analysisPgn && analysisPgn !== loadedPgn) {
@@ -234,13 +244,18 @@ export function AnalysisPage() {
     return () => window.clearTimeout(timer);
   }, [isAutoPlaying, isExploring, safePly, positions]);
 
-  // Keep active move visible in the two-column move sheet
+  // Keep active move visible inside the move sheet without scrolling the whole page
   useEffect(() => {
     const container = moveListRef.current;
     if (!container) return;
     const activeEl = container.querySelector<HTMLElement>('[data-active-ply="true"]');
-    if (activeEl) {
-      activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!activeEl) return;
+    const cRect = container.getBoundingClientRect();
+    const elRect = activeEl.getBoundingClientRect();
+    if (elRect.top < cRect.top) {
+      container.scrollTop -= cRect.top - elRect.top + 8;
+    } else if (elRect.bottom > cRect.bottom) {
+      container.scrollTop += elRect.bottom - cRect.bottom + 8;
     }
   }, [safePly]);
 
@@ -357,10 +372,13 @@ export function AnalysisPage() {
       if (!silent) setPgnError(check.error || 'Load a valid PGN first.');
       return;
     }
+    const reqId = ++analysisReqIdRef.current;
+    const targetPgn = loadedPgn;
     setAnalyzing(true);
     setPgnError(null);
     try {
-      const res = await engineClient.analyzePgn(loadedPgn, 2);
+      const res = await engineClient.analyzePgn(targetPgn, 2);
+      if (!mountedRef.current || analysisReqIdRef.current !== reqId) return;
       const counts = summarizeMoveQualities(res.moves);
       const fullSummary: AnalysisReportSummary = {
         moves: res.moves,
@@ -374,15 +392,16 @@ export function AnalysisPage() {
         analysisMs: res.analysisMs,
       };
       setReport(fullSummary);
-      setPlyIndex(res.moves.length);
-      recordQuestEvent('analysis_run');
       if (!silent) {
+        setPlyIndex(res.moves.length);
+        recordQuestEvent('analysis_run');
         notify(
           `Analysis complete in ${res.analysisMs ?? 200}ms · W ${res.whiteAccuracy}% / B ${res.blackAccuracy}%`,
           'success',
         );
       }
     } catch (err) {
+      if (!mountedRef.current || analysisReqIdRef.current !== reqId) return;
       if (!silent) {
         const raw = err instanceof Error ? err.message : 'Engine analysis failed.';
         const cleanMsg =
@@ -392,7 +411,9 @@ export function AnalysisPage() {
         notify(cleanMsg, 'info');
       }
     } finally {
-      setAnalyzing(false);
+      if (mountedRef.current && analysisReqIdRef.current === reqId) {
+        setAnalyzing(false);
+      }
     }
   }
 
@@ -758,7 +779,7 @@ export function AnalysisPage() {
                   onClick={() => handleJumpKeyMoment('next', 'all')}
                   className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#E8B400]/12 text-[#9E7500] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/20"
                 >
-                  <Sparkles size={13} />
+                  <Flag size={13} />
                   Jump to next key moment
                 </button>
               </div>

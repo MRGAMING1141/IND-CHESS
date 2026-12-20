@@ -20,15 +20,15 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #f5f5f3;
-    color: #141518;
+    background-color: #f4f3ef;
+    color: #16181c;
     overflow-x: hidden;
   }
 
   .dark body,
   html.dark body {
-    background-color: #0f0f0f;
-    color: #f4f5f7;
+    background-color: #111315;
+    color: #f0f1f3;
   }
 
   button,
@@ -43,7 +43,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #e8b400;
+    outline: 2px solid #b58900;
     outline-offset: 2px;
   }
 
@@ -52,19 +52,70 @@
   .dark input:focus-visible,
   .dark select:focus-visible,
   .dark textarea:focus-visible {
-    outline: 2px solid #e8b400;
+    outline: 2px solid #e5b200;
     outline-offset: 2px;
   }
 }
 
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .font-mono-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes ind-page-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.ind-page-enter {
+  animation: ind-page-fade 150ms ease-out both;
+}
+
+/* Crisp solid matte surfaces across dark mode */
+.dark main .rounded-xl.border.dark\:bg-\[\#161616\],
+.dark main .rounded-2xl.border.dark\:bg-\[\#161616\],
+.dark main .rounded-xl.border.dark\:bg-\[\#17191F\],
+.dark main .rounded-2xl.border.dark\:bg-\[\#17191F\],
+.dark main .rounded-xl.border.dark\:bg-\[\#141414\],
+.dark main .rounded-2xl.border.dark\:bg-\[\#141414\] {
+  background-color: #16191d;
+  border-color: #252a32;
+}
+
+/* Crisp solid warm-paper borders across light mode */
+html:not(.dark) main .rounded-xl.border.bg-white,
+html:not(.dark) main .rounded-2xl.border.bg-white {
+  background-color: #ffffff;
+  border-color: #dfddd5;
+}
+
+/* Clean quiet scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 126, 138, 0.35);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 126, 138, 0.55);
 }
 
 @keyframes ind-captured-shatter {
@@ -200,22 +251,6 @@
   will-change: transform, opacity;
 }
 
-@keyframes ind-hint-arrow {
-  0% {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  100% {
-    opacity: 0.94;
-    transform: scale(1);
-  }
-}
-
-.animate-hint-arrow {
-  animation: ind-hint-arrow 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: transform, opacity;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-captured-shatter,
   .animate-dust-burst,
@@ -225,8 +260,7 @@
   .animate-reel-ring-delayed,
   .animate-reel-stamp,
   .animate-banner-pop,
-  .animate-hint-arrow {
+  .ind-page-enter {
     animation-duration: 1ms !important;
   }
 }
-

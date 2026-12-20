@@ -207,17 +207,23 @@ export default function App() {
         key={item.id}
         type="button"
         onClick={() => handleNavigate(item.id)}
-        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
+        className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
           active
-            ? 'bg-[#EAEAE6] dark:bg-[#1E1E1E] text-[#141518] dark:text-[#FFFFFF] font-semibold'
-            : 'text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#181818] hover:text-[#141518] dark:hover:text-[#F4F5F7] font-medium'
+            ? 'bg-[#EBE9E2] dark:bg-[#20242B] text-[#16181C] dark:text-[#FFFFFF] font-semibold'
+            : 'text-[#5A5E66] dark:text-[#9AA0AC] hover:bg-[#F4F3EF] dark:hover:bg-[#1B1F25] hover:text-[#16181C] dark:hover:text-[#F0F1F3] font-medium'
         }`}
       >
+        {active && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#B58900] dark:bg-[#E5B200]"
+          />
+        )}
         <span className="flex items-center gap-3 min-w-0">
           <Icon
             size={17}
             className={`shrink-0 ${
-              active ? 'text-[#141518] dark:text-[#FFFFFF]' : 'text-[#717580] dark:text-[#737373]'
+              active ? 'text-[#8F6A00] dark:text-[#E5B200]' : 'text-[#737882] dark:text-[#767D8A]'
             }`}
           />
           <span>{item.label}</span>
@@ -242,10 +248,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F5F5F3] dark:bg-[#0F0F0F] text-[#141518] dark:text-[#F4F5F7] flex">
-      {/* Flat Matte Left Navigation Rail (Desktop) */}
-      <aside className="hidden lg:flex lg:flex-col w-56 shrink-0 border-r border-[#E5E5E2] dark:border-[#222222] bg-white dark:bg-[#121212] sticky top-0 h-screen">
-        <div className="h-14 px-4 flex items-center border-b border-[#E5E5E2] dark:border-[#222222]">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F4F3EF] dark:bg-[#111315] text-[#16181C] dark:text-[#F0F1F3] flex">
+      {/* Solid Matte Left Navigation Rail (Desktop) */}
+      <aside className="hidden lg:flex lg:flex-col w-56 shrink-0 border-r border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#14171B] sticky top-0 h-screen">
+        <div className="h-14 px-4 flex items-center border-b border-[#DFDDD5] dark:border-[#242930]">
           <button
             type="button"
             onClick={() => handleNavigate('Home')}
@@ -258,11 +264,11 @@ export default function App() {
         <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4" aria-label="Main navigation">
           <div className="space-y-0.5">{startItems.map(renderNavButton)}</div>
 
-          <div className="border-t border-[#ECECE8] dark:border-[#222222] pt-3 space-y-0.5">
+          <div className="border-t border-[#EAE8E1] dark:border-[#21262D] pt-3 space-y-0.5">
             {competeItems.map(renderNavButton)}
           </div>
 
-          <div className="border-t border-[#ECECE8] dark:border-[#222222] pt-3 space-y-0.5">
+          <div className="border-t border-[#EAE8E1] dark:border-[#21262D] pt-3 space-y-0.5">
             {accountItems.map(renderNavButton)}
           </div>
         </nav>
@@ -304,7 +310,7 @@ export default function App() {
             onClick={() => setNotifOpen(false)}
           >
             <div
-              className="fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] shadow-2xl p-3.5 z-50"
+              className="fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#DFDDD5] dark:border-[#2C323B] bg-white dark:bg-[#16191D] shadow-xl p-3.5 z-50"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#222222]">
@@ -318,7 +324,7 @@ export default function App() {
                         await markAllNotificationsRead(unreadIds);
                         await refreshNotifications();
                       }}
-                      className="text-[11px] font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                      className="text-[11px] font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline"
                     >
                       Mark all read
                     </button>
@@ -431,7 +437,7 @@ export default function App() {
                               setNotifOpen(false);
                               setPage('Friends');
                             }}
-                            className="text-[11px] font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline ml-auto"
+                            className="text-[11px] font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline ml-auto"
                           >
                             View Friends
                           </button>
@@ -472,7 +478,7 @@ export default function App() {
                               setBusyNotifId(null);
                             }
                           }}
-                          className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline disabled:opacity-50"
+                          className="text-xs font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline disabled:opacity-50"
                         >
                           {busyNotifId === n.id ? 'Joining match...' : 'Accept & join match'}
                         </button>
@@ -533,7 +539,7 @@ export default function App() {
                 </div>
               }
             >
-              <>
+              <div key={page} className="ind-page-enter">
                 {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
                 {page === 'Play' && (
                   <PlayPage
@@ -552,7 +558,7 @@ export default function App() {
                 {page === 'Settings' && <SettingsPage />}
                 {page === 'Tickets' && <TicketsPage />}
                 {page === 'Admin' && <AdminPage />}
-              </>
+              </div>
             </Suspense>
           )}
         </main>
@@ -560,7 +566,7 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="app-mobile-nav lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t border-[#E5E5E2] dark:border-[#222222] bg-white dark:bg-[#121212] grid grid-cols-5"
+        className="app-mobile-nav lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#14171B] grid grid-cols-5"
         aria-label="Mobile navigation"
       >
         {[
@@ -578,7 +584,7 @@ export default function App() {
               onClick={() => handleNavigate(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                 active
-                  ? 'text-[#E8B400] font-semibold'
+                  ? 'text-[#8F6A00] dark:text-[#E5B200] font-semibold'
                   : 'text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
@@ -595,7 +601,7 @@ export default function App() {
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             mobileMenuOpen
-              ? 'text-[#E8B400] font-semibold'
+              ? 'text-[#8F6A00] dark:text-[#E5B200] font-semibold'
               : 'text-[#52555E] dark:text-[#8E93A0]'
           }`}
         >
@@ -611,7 +617,7 @@ export default function App() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full rounded-t-2xl bg-white dark:bg-[#161616] border-t border-[#E5E5E2] dark:border-[#262626] p-5 pb-8 space-y-4"
+            className="w-full rounded-t-xl bg-white dark:bg-[#16191D] border-t border-[#DFDDD5] dark:border-[#2C323B] p-5 pb-8 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -706,12 +712,12 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-lg shadow-xl border text-xs font-semibold pointer-events-none ${
+          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-lg shadow-lg border text-xs font-semibold pointer-events-none ${
             toast.tone === 'error'
               ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
               : toast.tone === 'success'
-                ? 'bg-white dark:bg-[#161616] border-[#E8B400] text-[#141518] dark:text-[#F4F5F7]'
-                : 'bg-white dark:bg-[#161616] border-[#E5E5E2] dark:border-[#262626] text-[#141518] dark:text-[#F4F5F7]'
+                ? 'bg-white dark:bg-[#16191D] border-[#E5B200] text-[#16181C] dark:text-[#F0F1F3]'
+                : 'bg-white dark:bg-[#16191D] border-[#DFDDD5] dark:border-[#2C323B] text-[#16181C] dark:text-[#F0F1F3]'
           }`}
         >
           {toast.text}

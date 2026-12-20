@@ -63,6 +63,7 @@ export function LearnPage() {
   }
 
   function handleMove(from: Square, to: Square, promotion?: PieceSymbol) {
+    if (feedback.tone === 'success') return;
     const uci = from + to + (promotion ?? '');
     if (!selectedLesson.acceptedMoves.includes(uci)) {
       setReelMoveBadge({ square: to, badge: '??', key: `lesson-wrong-${Date.now()}` });

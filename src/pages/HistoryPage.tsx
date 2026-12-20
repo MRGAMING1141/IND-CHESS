@@ -300,7 +300,7 @@ export function HistoryPage() {
                     <span className="font-semibold text-sm text-[#141518] dark:text-[#F4F5F7] truncate">
                       {row.whiteName} vs {row.blackName}
                     </span>
-                    <span className="font-mono-num text-xs font-bold text-[#D4A400] dark:text-[#E8B400]">
+                    <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
                       {row.result}
                     </span>
                     {row.ratingDelta !== 0 && (
