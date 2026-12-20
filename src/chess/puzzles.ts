@@ -51,14 +51,14 @@ export const ACTIVE_PUZZLES: ChessPuzzle[] = [
   },
   {
     id: 'ind-puz-005',
-    title: 'Pinning the Queen',
+    title: 'Pinning the Bishop',
     category: 'Pin',
     difficulty: 'Intermediate',
     rating: 1240,
-    fen: '4k3/8/4q3/8/8/8/8/3R2K1 w - - 0 1',
+    fen: '4k3/8/8/4b3/8/8/8/3R2K1 w - - 0 1',
     solution: ['d1e1'],
-    hint: 'Slide the rook onto the same file as the Black king and queen.',
-    explanation: '1. Re1 pins the Black queen directly to the king on e8, winning the queen.',
+    hint: 'Slide the rook onto the same file as the Black king and bishop.',
+    explanation: '1. Re1 pins the Black bishop directly to the king on e8. The bishop cannot capture the rook or escape, and Black’s king is too far away to defend it.',
   },
   {
     id: 'ind-puz-006',

@@ -22,6 +22,7 @@ import {
   validateEconomyMutation,
   validateSuspendExtension,
 } from '../chess/ticketsLogic';
+import { toEpochMs } from '../chess/hardening';
 import type {
   EconomyActionType,
   EconomyCurrencyType,
@@ -59,16 +60,21 @@ export async function adminAdjustUserEconomy(input: {
 
       const userData = userSnap.data() as UserPublicProfile;
       const privData = privSnap.exists()
-        ? (privSnap.data() as { walletCoins?: number; walletGems?: number })
+        ? (privSnap.data() as { walletCoins?: number; walletGems?: number; updatedAt?: unknown })
         : null;
 
-      const fallbackOld =
-        input.type === 'coins' ? (privData?.walletCoins ?? 0) : (privData?.walletGems ?? 0);
-      const rawOld = input.type === 'coins' ? userData.coins : userData.gems;
-      const oldBalance =
-        typeof rawOld === 'number' && Number.isFinite(rawOld)
-          ? Math.max(0, Math.floor(rawOld))
-          : Math.max(0, Math.floor(fallbackOld));
+      const privBalance =
+        input.type === 'coins' ? privData?.walletCoins : privData?.walletGems;
+      const pubBalance = input.type === 'coins' ? userData.coins : userData.gems;
+      const privIsNewer =
+        typeof privBalance === 'number' &&
+        Number.isFinite(privBalance) &&
+        toEpochMs(privData?.updatedAt) > toEpochMs(userData.lastEconomyUpdate);
+      const oldBalance = privIsNewer
+        ? Math.max(0, Math.floor(privBalance))
+        : typeof pubBalance === 'number' && Number.isFinite(pubBalance)
+          ? Math.max(0, Math.floor(pubBalance))
+          : Math.max(0, Math.floor(privBalance ?? 0));
 
       const check = validateEconomyMutation({
         adminUid: input.adminUid,

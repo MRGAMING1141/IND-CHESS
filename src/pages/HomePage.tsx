@@ -197,7 +197,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                 IND CHESS
               </h1>
               <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-                Choose a time control and start your next match.
+                Pick a clock and play.
               </p>
             </div>
           </div>
@@ -411,11 +411,8 @@ export function HomePage({ onQuickStart }: HomePageProps) {
           <div className="rounded-xl border border-[#DFDDD5] dark:border-[#252A32] bg-white dark:bg-[#16191D] overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2.5 border-b border-[#EAE8E1] dark:border-[#21262D]">
               <h2 className="font-display text-base font-bold text-[#16181C] dark:text-[#F0F1F3]">
-                Standings, Training &amp; Shop
+                Quick Access
               </h2>
-              <span className="text-[11px] font-semibold text-[#686D76] dark:text-[#8B929E]">
-                Quick links
-              </span>
             </div>
 
             <div className="divide-y divide-[#EAE8E1] dark:divide-[#21262D]">
@@ -435,7 +432,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                       Leaderboard &amp; Rankings
                     </div>
                     <div className="text-xs text-[#60656E] dark:text-[#969DA9] truncate">
-                      Global, weekly, monthly &amp; country standings
+                      Global &amp; win-streak rankings
                     </div>
                   </div>
                 </div>
@@ -523,7 +520,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                       Chess Academy
                     </div>
                     <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
-                      {completedLessons.length}/{lessons.length} lessons completed
+                      {completedLessons.length}/{lessons.length} lessons
                     </div>
                   </div>
                 </div>
@@ -576,7 +573,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                       Cosmetic Shop
                     </div>
                     <div className="text-xs text-[#60656E] dark:text-[#969DA9] truncate">
-                      Boards, pieces, sounds &amp; VFX · {ownedShopItems.length} owned
+                      Boards, pieces &amp; VFX · {ownedShopItems.length} owned
                     </div>
                   </div>
                 </div>
@@ -655,7 +652,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
             {localGames.length === 0 ? (
               <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] pt-1">
-                No games recorded yet. Tap Play Computer or Play Online to start your first match.
+                No games yet. Start a match to track history.
               </p>
             ) : (
               <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">

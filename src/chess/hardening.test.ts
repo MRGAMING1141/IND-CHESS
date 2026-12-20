@@ -18,6 +18,7 @@ import {
   MAX_ABANDON_CLAIM_ATTEMPTS,
   mergeCloudAndLocalWallet,
   resolveAbandonClaimAttemptResult,
+  resolveEffectiveCloudPrivateWallet,
   resolveLocalHistoryOutcome,
   shouldAttemptAbandonClaim,
   toLegacySafeBoardTheme,
@@ -391,3 +392,31 @@ test('buildOnboardingPrivateSettings emits core 10 keys with legacy-safe boardTh
   assert.equal(full.walletExp, 0);
 });
 
+test('resolveEffectiveCloudPrivateWallet preserves deducted balance after admin coin grant', () => {
+  const adminGrantAt = 1_700_000_000_000;
+  const purchaseAt = adminGrantAt + 5_000;
+
+  // Player received 10k coins, then bought items down to 6,500 coins
+  const afterPurchase = resolveEffectiveCloudPrivateWallet(
+    { coins: 10_000, gems: 500, lastEconomyUpdate: { toMillis: () => adminGrantAt } },
+    { walletCoins: 6_500, walletGems: 475, updatedAt: { toMillis: () => purchaseAt } },
+  );
+  assert.equal(afterPurchase?.walletCoins, 6_500);
+  assert.equal(afterPurchase?.walletGems, 475);
+
+  // Same timestamp also preserves private wallet (admin tx writes both docs with same serverTimestamp)
+  const sameTs = resolveEffectiveCloudPrivateWallet(
+    { coins: 10_000, gems: 500, lastEconomyUpdate: { toMillis: () => adminGrantAt } },
+    { walletCoins: 8_900, walletGems: 500, updatedAt: { toMillis: () => adminGrantAt } },
+  );
+  assert.equal(sameTs?.walletCoins, 8_900);
+
+  // A strictly newer admin economy update overrides stale private wallet
+  const newerGrantAt = purchaseAt + 10_000;
+  const afterNewGrant = resolveEffectiveCloudPrivateWallet(
+    { coins: 15_000, gems: 600, lastEconomyUpdate: { toMillis: () => newerGrantAt } },
+    { walletCoins: 6_500, walletGems: 475, updatedAt: { toMillis: () => purchaseAt } },
+  );
+  assert.equal(afterNewGrant?.walletCoins, 15_000);
+  assert.equal(afterNewGrant?.walletGems, 600);
+});

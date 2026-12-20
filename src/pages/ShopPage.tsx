@@ -142,19 +142,19 @@ export function ShopPage() {
             IND Chess Shop
           </h1>
           <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
-            Preview and unlock {SHOP_ITEMS.length} boards, piece styles, sound packs, and checkmate reel animations.
+            {SHOP_ITEMS.length} boards, pieces, sounds &amp; VFX.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626] shadow-xs">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#16191D] border border-[#DFDDD5] dark:border-[#242930]">
             <CoinIcon size={18} />
             <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Coins</span>
-            <span className="font-mono-num text-sm font-bold text-[#8F6A00] dark:text-[#E8B400]">
+            <span className="font-mono-num text-sm font-bold text-[#8F6A00] dark:text-[#E5B200]">
               {formatAbbreviatedNumber(wallet.coins)}
             </span>
           </div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626] shadow-xs">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#16191D] border border-[#DFDDD5] dark:border-[#242930]">
             <GemIcon size={18} />
             <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Gems</span>
             <span className="font-mono-num text-sm font-bold text-[#0284C7] dark:text-[#38BDF8]">
@@ -165,7 +165,7 @@ export function ShopPage() {
       </div>
 
       {/* Category Filter Tabs */}
-      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#161616] w-fit max-w-full">
+      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#16191D] border border-transparent dark:border-[#242930] w-fit max-w-full">
         {SHOP_TABS.map((t) => {
           const active = category === t.id;
           return (
@@ -231,10 +231,10 @@ export function ShopPage() {
                   <article
                     key={item.id}
                     data-testid={`shop-item-${item.id}`}
-              className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#161616] transition-colors ${
+              className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#16191D] transition-colors ${
                 equipped
-                  ? 'border-[#E8B400]'
-                  : 'border-[#E5E5E2] dark:border-[#242424]'
+                  ? 'border-[#E5B200]'
+                  : 'border-[#DFDDD5] dark:border-[#242930]'
               }`}
             >
               <div className="space-y-3.5">

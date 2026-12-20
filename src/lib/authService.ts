@@ -339,6 +339,8 @@ export async function updateUserProfile(
     showFriendsPublicly?: boolean;
     allowChallenges?: boolean;
     isOnline?: boolean;
+    coins?: number;
+    gems?: number;
   },
 ): Promise<void> {
   const path = `users/${uid}`;
@@ -356,6 +358,12 @@ export async function updateUserProfile(
   if (typeof updates.showFriendsPublicly === 'boolean') clean.showFriendsPublicly = updates.showFriendsPublicly;
   if (typeof updates.allowChallenges === 'boolean') clean.allowChallenges = updates.allowChallenges;
   if (typeof updates.isOnline === 'boolean') clean.isOnline = updates.isOnline;
+  if (typeof updates.coins === 'number' && Number.isFinite(updates.coins)) {
+    clean.coins = Math.max(0, Math.floor(updates.coins));
+  }
+  if (typeof updates.gems === 'number' && Number.isFinite(updates.gems)) {
+    clean.gems = Math.max(0, Math.floor(updates.gems));
+  }
 
   try {
     await updateDoc(doc(db, 'users', uid), clean);
@@ -452,7 +460,7 @@ export async function updateUserPrivateSettings(
   if (Array.isArray(updates.ownedShopItems)) {
     clean.ownedShopItems = Array.from(
       new Set([...DEFAULT_OWNED_SHOP_ITEMS, ...updates.ownedShopItems.filter((x) => typeof x === 'string')]),
-    ).slice(0, 60);
+    ).slice(0, 120);
   }
   try {
     await updateDoc(doc(db, 'userPrivate', uid), clean);

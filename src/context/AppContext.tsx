@@ -108,6 +108,7 @@ import {
   formatReadableError,
   mergeCloudAndLocalWallet,
   RECONNECT_WINDOW_MS,
+  resolveEffectiveCloudPrivateWallet,
 } from '../chess/hardening';
 import { chessSound } from '../chess/sound';
 import type {
@@ -359,6 +360,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [completedLessons, setCompletedLessons] = useState<string[]>(() => loadCompletedLessons());
   const [botStats, setBotStats] = useState<BotStreakStats>(() => loadBotStreakStats());
   const [ownedShopItems, setOwnedShopItems] = useState<string[]>(() => loadOwnedShopItems(null));
+  const ownedShopItemsRef = useRef<string[]>(ownedShopItems);
+  ownedShopItemsRef.current = ownedShopItems;
   const [activeEvents, setActiveEvents] = useState<ActiveEventsConfig>(DEFAULT_EVENTS_CONFIG);
 
   const guestBaselineExp = useMemo(
@@ -454,14 +457,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         })
       : guestBaselineExp;
     const localWallet = loadPlayerWallet(uid, baseline);
-    const effectiveCloudPrivate =
-      profile?.lastEconomyUpdate && (typeof profile.coins === 'number' || typeof profile.gems === 'number')
-        ? {
-            ...privateSettings,
-            walletCoins: typeof profile.coins === 'number' ? profile.coins : privateSettings?.walletCoins,
-            walletGems: typeof profile.gems === 'number' ? profile.gems : privateSettings?.walletGems,
-          }
-        : privateSettings;
+    const effectiveCloudPrivate = resolveEffectiveCloudPrivateWallet(profile, privateSettings);
     const merged = mergeCloudAndLocalWallet(localWallet, effectiveCloudPrivate, baseline);
     walletRef.current = merged.wallet;
     setWallet(merged.wallet);
@@ -630,21 +626,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             lessonsCompleted: loadCompletedLessons().length,
           });
           const localW = loadPlayerWallet(user.uid, baseline);
-          const effectiveCloudPriv =
-            effectivePub.lastEconomyUpdate &&
-            (typeof effectivePub.coins === 'number' || typeof effectivePub.gems === 'number')
-              ? {
-                  ...effectivePriv,
-                  walletCoins:
-                    typeof effectivePub.coins === 'number'
-                      ? Math.max(effectivePub.coins, effectivePriv.walletCoins ?? 0)
-                      : effectivePriv.walletCoins,
-                  walletGems:
-                    typeof effectivePub.gems === 'number'
-                      ? Math.max(effectivePub.gems, effectivePriv.walletGems ?? 0)
-                      : effectivePriv.walletGems,
-                }
-              : effectivePriv;
+          const effectiveCloudPriv = resolveEffectiveCloudPrivateWallet(effectivePub, effectivePriv);
           const merged = mergeCloudAndLocalWallet(localW, effectiveCloudPriv, baseline);
           walletRef.current = merged.wallet;
           setWallet(merged.wallet);
@@ -927,7 +909,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const item = SHOP_ITEMS.find((i) => i.id === itemId);
       if (!item) return { ok: false, message: 'Item not found.' };
 
-      const res = purchaseShopItem(wallet, ownedShopItems, itemId);
+      const res = purchaseShopItem(walletRef.current, ownedShopItemsRef.current, itemId);
       if (res.alreadyOwned) {
         equipShopItem(itemId);
         return { ok: true, message: `Equipped ${item.name}.` };
@@ -938,7 +920,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, message: msg };
       }
 
+      const txMs = Date.now();
       walletRef.current = res.nextWallet;
+      ownedShopItemsRef.current = res.nextOwnedIds;
       setWallet(res.nextWallet);
       savePlayerWallet(res.nextWallet, profile?.uid ?? null);
       setOwnedShopItems(res.nextOwnedIds);
@@ -953,6 +937,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 walletGems: res.nextWallet.gems,
                 walletExp: res.nextWallet.exp,
                 ownedShopItems: res.nextOwnedIds,
+                updatedAt: txMs,
+              }
+            : prev,
+        );
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                coins: res.nextWallet.coins,
+                gems: res.nextWallet.gems,
               }
             : prev,
         );
@@ -961,6 +955,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           walletGems: res.nextWallet.gems,
           walletExp: res.nextWallet.exp,
           ownedShopItems: res.nextOwnedIds,
+        }).catch(() => {});
+        void updateUserProfile(firebaseUser.uid, {
+          coins: res.nextWallet.coins,
+          gems: res.nextWallet.gems,
         }).catch(() => {});
       }
 
@@ -979,7 +977,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(successMsg, 'success');
       return { ok: true, message: successMsg };
     },
-    [wallet, ownedShopItems, equipShopItem, firebaseUser, profile, updatePreferences, notify],
+    [equipShopItem, firebaseUser, profile, updatePreferences, notify],
   );
 
   const grantReward = useCallback(
@@ -999,6 +997,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       savePlayerWallet(next, profile?.uid ?? null);
 
       if (firebaseUser && profile) {
+        const txMs = Date.now();
         setPrivateSettings((ps) =>
           ps
             ? {
@@ -1006,13 +1005,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 walletCoins: next.coins,
                 walletGems: next.gems,
                 walletExp: next.exp,
+                updatedAt: txMs,
               }
             : ps,
+        );
+        setProfile((prev) =>
+          prev ? { ...prev, coins: next.coins, gems: next.gems } : prev,
         );
         void updateUserPrivateSettings(firebaseUser.uid, {
           walletCoins: next.coins,
           walletGems: next.gems,
           walletExp: next.exp,
+        }).catch(() => {});
+        void updateUserProfile(firebaseUser.uid, {
+          coins: next.coins,
+          gems: next.gems,
         }).catch(() => {});
       }
     },
@@ -1039,6 +1046,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     savePlayerWallet(boosted, profile?.uid ?? null);
 
     if (firebaseUser && profile) {
+      const txMs = Date.now();
       setPrivateSettings((ps) =>
         ps
           ? {
@@ -1047,14 +1055,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               walletCoins: boosted.coins,
               walletGems: boosted.gems,
               walletExp: boosted.exp,
+              updatedAt: txMs,
             }
           : ps,
+      );
+      setProfile((prev) =>
+        prev ? { ...prev, coins: boosted.coins, gems: boosted.gems } : prev,
       );
       void updateUserPrivateSettings(firebaseUser.uid, {
         lastDailyClaimDate: boosted.lastDailyClaimDate,
         walletCoins: boosted.coins,
         walletGems: boosted.gems,
         walletExp: boosted.exp,
+      }).catch(() => {});
+      void updateUserProfile(firebaseUser.uid, {
+        coins: boosted.coins,
+        gems: boosted.gems,
       }).catch(() => {});
     }
 
@@ -1117,8 +1133,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setDailyHintsState(nextHintsState);
 
     if (firebaseUser && profile) {
-      setPrivateSettings((ps) => (ps ? { ...ps, walletGems: nextGems } : ps));
+      const txMs = Date.now();
+      setPrivateSettings((ps) =>
+        ps ? { ...ps, walletGems: nextGems, updatedAt: txMs } : ps,
+      );
+      setProfile((prev) =>
+        prev ? { ...prev, gems: nextGems } : prev,
+      );
       void updateUserPrivateSettings(firebaseUser.uid, { walletGems: nextGems }).catch(() => {});
+      void updateUserProfile(firebaseUser.uid, { gems: nextGems }).catch(() => {});
     }
 
     chessSound.playUiClick();

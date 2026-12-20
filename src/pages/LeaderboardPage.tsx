@@ -291,8 +291,8 @@ export function LeaderboardPage() {
           </h1>
           <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
             {isStreakTab
-              ? 'Ranked by active consecutive match wins, then best win streak. Auto-refreshes every 30s.'
-              : 'Verified completed rated matches. Weekly & Monthly reset automatically by UTC timestamp. Auto-refreshes every 30s.'}
+              ? 'Active win streaks · updates every 30s.'
+              : 'Rated standings · updates every 30s.'}
           </p>
         </div>
 

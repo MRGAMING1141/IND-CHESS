@@ -2571,14 +2571,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             </h1>
             <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
               {mode === 'online'
-                ? 'Live 1v1 matchmaking with real-time server clocks and ELO updates.'
+                ? 'Live 1v1 matchmaking with server clocks.'
                 : mode === 'friend'
-                  ? 'Create a private 6-character code, open a public table, or join a friend.'
+                  ? 'Private room code or public table.'
                   : mode === 'local'
-                    ? 'Play two players side by side on the same device with optional clocks.'
+                    ? 'Two players on one device.'
                     : mode === 'ai_vs_ai'
-                      ? 'Watch two chess engines battle head to head across any strength level.'
-                      : 'Adaptive bot starts at 400 ELO and adjusts to your rating and win/loss streaks.'}
+                      ? 'Engine vs engine exhibition.'
+                      : 'Adaptive bot matched to your rating.'}
             </p>
           </div>
           <button

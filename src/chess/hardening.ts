@@ -446,6 +446,44 @@ export interface WalletSnapshot {
   lastDailyClaimDate: string;
 }
 
+export function toEpochMs(value: unknown): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (value && typeof (value as { toMillis?: () => number }).toMillis === 'function') {
+    const ms = (value as { toMillis: () => number }).toMillis();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  return 0;
+}
+
+/**
+ * Applies public profile coins/gems (written by admin economy grants or creator stipends)
+ * ONLY when that economy event happened strictly after the player's latest private wallet update.
+ * Prevents spent coins/gems from snapping back to old admin-granted balances after purchases or hints.
+ */
+export function resolveEffectiveCloudPrivateWallet<
+  T extends { walletCoins?: number; walletGems?: number; updatedAt?: unknown },
+>(
+  pub: { coins?: number; gems?: number; lastEconomyUpdate?: unknown } | null | undefined,
+  priv: T | null | undefined,
+): T | null | undefined {
+  if (!pub?.lastEconomyUpdate) return priv;
+  const hasPubCoins = typeof pub.coins === 'number' && Number.isFinite(pub.coins);
+  const hasPubGems = typeof pub.gems === 'number' && Number.isFinite(pub.gems);
+  if (!hasPubCoins && !hasPubGems) return priv;
+
+  const pubEcoMs = toEpochMs(pub.lastEconomyUpdate);
+  const privUpdatedMs = toEpochMs(priv?.updatedAt);
+  if (priv && privUpdatedMs >= pubEcoMs) {
+    return priv;
+  }
+
+  return {
+    ...((priv ?? {}) as T),
+    walletCoins: hasPubCoins ? Math.max(0, Math.floor(pub.coins!)) : priv?.walletCoins,
+    walletGems: hasPubGems ? Math.max(0, Math.floor(pub.gems!)) : priv?.walletGems,
+  };
+}
+
 /**
  * Merges cloud userPrivate wallet state with local wallet state so daily rewards stay 1x/day
  * across reloads & devices, and cloud currency balances override stale guest caches.

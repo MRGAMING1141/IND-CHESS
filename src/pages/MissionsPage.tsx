@@ -88,7 +88,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
             Quests &amp; Challenges
           </h1>
           <p className="text-sm text-[#60656E] dark:text-[#969DA9] mt-1">
-            Complete daily UTC quests and weekly mini-challenges to earn Coins, Gems, and streak bonuses.
+            Daily quests &amp; weekly challenges.
           </p>
         </div>
 
@@ -176,7 +176,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
               Daily Quests
             </h2>
             <p className="text-xs text-[#60656E] dark:text-[#969DA9] mt-0.5">
-              Complete all 3 UTC quests to grow your streak ({questStreakSummary.effectiveStreak}d active · Best {questStreakSummary.bestStreak}d).
+              Finish all 3 for a streak bonus · {questStreakSummary.effectiveStreak}d active.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -282,7 +282,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
               Weekly Challenges
             </h2>
             <p className="text-xs text-[#60656E] dark:text-[#969DA9] mt-0.5">
-              UTC week {weeklySummary.weekUtc} · Finish all 3 for the Weekly Chest ({weeklySummary.weeksCompleted} weeks cleared).
+              Week {weeklySummary.weekUtc} · Clear all 3 for chest bonus.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">

@@ -22,6 +22,32 @@ test('every puzzle FEN and solution sequence is 100% legal and achieves mate whe
   }
 });
 
+test('ind-puz-005 pins the Black bishop cleanly with no counter-capture or king defense', () => {
+  const pinPuzzle = ACTIVE_PUZZLES.find((p) => p.id === 'ind-puz-005');
+  assert.ok(pinPuzzle, 'ind-puz-005 must exist');
+  const game = new Chess(pinPuzzle.fen);
+  const moved = game.move({ from: 'd1', to: 'e1' });
+  assert.ok(moved, '1. Re1 must be legal');
+  const blackMoves = game.moves({ verbose: true });
+  assert.ok(blackMoves.length > 0, 'Black must not be stalemated');
+  // Pinned bishop on e5 cannot move or capture the rook on e1
+  assert.equal(
+    blackMoves.some((m) => m.from === 'e5' || m.to === 'e1'),
+    false,
+    'Pinned piece must not escape or capture Re1',
+  );
+  // No Black reply can defend e5 so White safely wins the bishop next move
+  for (const reply of blackMoves) {
+    const afterReply = new Chess(game.fen());
+    afterReply.move(reply);
+    assert.equal(
+      afterReply.isAttacked('e5', 'b'),
+      false,
+      `Black reply ${reply.san} should not be able to defend the pinned bishop on e5`,
+    );
+  }
+});
+
 test('daily puzzle selection is deterministic for a given UTC calendar day', () => {
   const d1 = getDailyPuzzle(new Date('2026-12-14T02:00:00Z'));
   const d2 = getDailyPuzzle(new Date('2026-12-14T22:00:00Z'));

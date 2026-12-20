@@ -426,7 +426,7 @@ export function PuzzlesPage() {
             Tactical Puzzles
           </h1>
           <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-            Sorted easiest to hardest so beginners build pattern recognition step by step.
+            Step-by-step tactics from beginner to master.
           </p>
         </div>
 
@@ -476,10 +476,10 @@ export function PuzzlesPage() {
           </div>
           <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
             {dailyPuzzleStatus.completedToday
-              ? `Today's Daily Puzzle (${dailyPuzzle.title}) is complete. Come back tomorrow UTC to extend your streak.`
+              ? `Done today (${dailyPuzzle.title}) · next bonus tomorrow UTC.`
               : dailyPuzzleStatus.atRisk
-                ? `Streak at risk! Solve today's ${dailyPuzzle.difficulty} Daily Puzzle (${dailyPuzzle.rating}) before UTC midnight to reach ${dailyPuzzleStatus.nextStreakIfSolvedToday} days.`
-                : `Solve today's ${dailyPuzzle.difficulty} Daily Puzzle (${dailyPuzzle.rating}) to earn a streak bonus and build daily momentum.`}
+                ? `Streak at risk · solve ${dailyPuzzle.difficulty} (${dailyPuzzle.rating}) before UTC midnight.`
+                : `Today: ${dailyPuzzle.difficulty} (${dailyPuzzle.rating})`}
           </p>
         </div>
 
@@ -599,10 +599,10 @@ export function PuzzlesPage() {
                   : 'border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616]'
             }`}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-                {status === 'solved' && <CheckCircle2 size={20} className="text-emerald-500 shrink-0 mt-0.5 sm:mt-0" />}
-                {status === 'wrong' && <XCircle size={20} className="text-rose-500 shrink-0 mt-0.5 sm:mt-0" />}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                {status === 'solved' && <CheckCircle2 size={18} className="text-emerald-500 shrink-0 mt-0.5" />}
+                {status === 'wrong' && <XCircle size={18} className="text-rose-500 shrink-0 mt-0.5" />}
                 <div className="text-sm min-w-0">
                   {status === 'solved' ? (
                     <div>
@@ -615,11 +615,11 @@ export function PuzzlesPage() {
                     </div>
                   ) : status === 'wrong' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium">
-                      Incorrect move. Look for a forcing check, capture, or threat.
+                      Incorrect — try a check, capture, or threat.
                     </span>
                   ) : (
-                    <span className="font-medium text-[#141518] dark:text-[#D1D5DB]">
-                      {chess.turn() === 'w' ? 'White' : 'Black'} to move — find the best continuation.
+                    <span className="font-semibold text-[#141518] dark:text-[#D1D5DB]">
+                      {chess.turn() === 'w' ? 'White' : 'Black'} to move
                     </span>
                   )}
                 </div>
@@ -721,8 +721,8 @@ export function PuzzlesPage() {
               </button>
             </div>
 
-            {/* Quick Category Filter Chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Quick Category Filter Chips (single clean row) */}
+            <div className="flex flex-nowrap overflow-x-auto items-center gap-1.5 pb-1">
               {categories.map((c) => {
                 const active = categoryFilter === c;
                 const count = categoryCounts[c] ?? 0;
