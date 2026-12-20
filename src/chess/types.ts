@@ -1,6 +1,7 @@
 export type PageId =
   | 'Home'
   | 'Play'
+  | 'Missions'
   | 'Learn'
   | 'Puzzles'
   | 'Shop'

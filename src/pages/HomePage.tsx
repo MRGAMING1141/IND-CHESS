@@ -12,6 +12,7 @@ import {
   Settings2,
   ShoppingBag,
   Swords,
+  Target,
   Trophy,
   UserPlus,
   Users,
@@ -24,11 +25,8 @@ import { chessSound } from '../chess/sound';
 import { getDailyPuzzle } from '../chess/puzzles';
 import { loadCachedLessons, loadCachedPuzzles } from '../lib/localStore';
 import { fetchLivePublicGames } from '../lib/multiplayerService';
-import { DAILY_QUEST_DEFINITIONS, type DailyQuestId } from '../chess/quests';
-import {
-  WEEKLY_CHALLENGE_DEFINITIONS,
-  type WeeklyChallengeId,
-} from '../chess/weeklyChallenges';
+import { DAILY_QUEST_DEFINITIONS } from '../chess/quests';
+import { WEEKLY_CHALLENGE_DEFINITIONS } from '../chess/weeklyChallenges';
 import type { ChessGameDoc, GameMode } from '../chess/types';
 
 interface HomePageProps {
@@ -68,13 +66,23 @@ export function HomePage({ onQuickStart }: HomePageProps) {
     openDailyPuzzle,
     dailyQuests,
     questStreakSummary,
-    claimDailyQuest,
-    claimDailyQuestBonus,
     weeklyChallenges,
     weeklySummary,
-    claimWeeklyChallengeItem,
-    claimWeeklyBonus,
   } = useApp();
+
+  const claimableMissionsCount =
+    DAILY_QUEST_DEFINITIONS.filter(
+      (q) => dailyQuests.progress[q.id] >= q.target && !dailyQuests.claimed[q.id],
+    ).length +
+    (questStreakSummary.allClearBonusReady ? 1 : 0) +
+    WEEKLY_CHALLENGE_DEFINITIONS.filter(
+      (c) => weeklyChallenges.progress[c.id] >= c.target && !weeklyChallenges.claimed[c.id],
+    ).length +
+    (weeklySummary.bonusReady ? 1 : 0);
+  const completedMissionsCount =
+    questStreakSummary.completedCount + weeklySummary.completedCount;
+  const totalMissionsCount =
+    DAILY_QUEST_DEFINITIONS.length + WEEKLY_CHALLENGE_DEFINITIONS.length;
 
   const todayPuzzle = useMemo(() => getDailyPuzzle(), []);
 
@@ -524,6 +532,37 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
               <button
                 type="button"
+                data-testid="home-missions-link"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  setPage('Missions');
+                }}
+                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Target size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3] flex items-center gap-1.5">
+                      <span>Missions &amp; Rewards</span>
+                      {claimableMissionsCount > 0 && (
+                        <>
+                          <span aria-hidden="true" className="text-[#8A8F99]">·</span>
+                          <span className="text-xs font-semibold text-[#4E7A45] dark:text-[#78A66C]">
+                            {claimableMissionsCount} ready
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+                      {completedMissionsCount}/{totalMissionsCount} done · {questStreakSummary.effectiveStreak}d streak
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   chessSound.playUiClick();
                   setPage('Shop');
@@ -545,238 +584,6 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               </button>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* DAILY QUESTS & STREAK REWARDS */}
-      <section
-        data-testid="daily-quests-section"
-        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-[#141518] dark:text-[#F4F5F7]">
-              Daily Quests
-            </h2>
-            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-              Complete all 3 UTC quests to grow your streak ({questStreakSummary.effectiveStreak}d active · Best {questStreakSummary.bestStreak}d).
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
-              {questStreakSummary.completedCount}/{DAILY_QUEST_DEFINITIONS.length} done
-            </span>
-            {questStreakSummary.allClearBonusReady ? (
-              <button
-                type="button"
-                data-testid="claim-all-quests-bonus-btn"
-                onClick={() => claimDailyQuestBonus()}
-                className="min-h-[38px] px-3.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Gift size={14} />
-                <span>Claim Bonus (+{questStreakSummary.bonusReward.coins}c)</span>
-              </button>
-            ) : questStreakSummary.allClearBonusClaimedToday ? (
-              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#779952]/15 text-[#779952] text-xs font-bold whitespace-nowrap">
-                <Check size={13} /> Streak Secured
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAE8E1] dark:divide-[#21262D] border-t border-[#EAE8E1] dark:border-[#21262D] -mx-5 sm:-mx-6 px-0">
-          {DAILY_QUEST_DEFINITIONS.map((q) => {
-            const count = dailyQuests.progress[q.id];
-            const done = count >= q.target;
-            const claimed = dailyQuests.claimed[q.id];
-            const pct = Math.min(100, Math.round((count / q.target) * 100));
-            const goTarget = (id: DailyQuestId) => {
-              chessSound.playUiClick();
-              if (id === 'play_match') {
-                onQuickStart({ mode: 'ai', timeControl: selectedClock });
-              } else if (id === 'solve_puzzle') {
-                openDailyPuzzle();
-              } else {
-                setPage('Learn');
-              }
-            };
-            return (
-              <div
-                key={q.id}
-                data-testid={`quest-card-${q.id}`}
-                className="px-5 sm:px-6 pt-4 pb-1 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
-                      {q.title}
-                    </div>
-                    <span className="font-mono-num text-[11px] font-bold text-[#52555E] dark:text-[#9CA3AF] shrink-0">
-                      {Math.min(count, q.target)}/{q.target}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] leading-snug">
-                    {q.description}
-                  </p>
-                  <div className="w-full h-1.5 rounded-full bg-[#E5E5E2] dark:bg-[#222222] overflow-hidden mt-2">
-                    <div
-                      className={`h-full transition-all duration-300 ${done ? 'bg-[#779952]' : 'bg-[#E8B400]'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-2 font-mono-num text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-0.5 text-[#8F6A00] dark:text-[#E8B400]">
-                      <CoinIcon size={12} />+{q.coins}
-                    </span>
-                    <span className="inline-flex items-center gap-0.5 text-[#0284C7] dark:text-[#38BDF8]">
-                      <GemIcon size={12} />+{q.gems}
-                    </span>
-                  </div>
-                  {claimed ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#779952]/15 text-[#779952] text-[11px] font-bold">
-                      <Check size={12} /> Claimed
-                    </span>
-                  ) : done ? (
-                    <button
-                      type="button"
-                      data-testid={`claim-quest-${q.id}`}
-                      onClick={() => claimDailyQuest(q.id)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#779952] hover:bg-[#6A8A47] text-white text-xs font-bold whitespace-nowrap"
-                    >
-                      Claim
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => goTarget(q.id)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DEDED8] dark:hover:bg-[#2C2C2C] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] whitespace-nowrap"
-                    >
-                      Go
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* WEEKLY MINI-CHALLENGES */}
-      <section
-        data-testid="weekly-challenges-section"
-        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-[#141518] dark:text-[#F4F5F7]">
-              Weekly Challenges
-            </h2>
-            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-              UTC week {weeklySummary.weekUtc} · Finish all 3 for the Weekly Chest ({weeklySummary.weeksCompleted} weeks cleared).
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
-              {weeklySummary.completedCount}/{WEEKLY_CHALLENGE_DEFINITIONS.length} done
-            </span>
-            {weeklySummary.bonusReady ? (
-              <button
-                type="button"
-                data-testid="claim-weekly-bonus-btn"
-                onClick={() => claimWeeklyBonus()}
-                className="min-h-[38px] px-3.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Trophy size={14} />
-                <span>Claim Chest (+{weeklySummary.bonusReward.coins}c)</span>
-              </button>
-            ) : weeklySummary.bonusClaimed ? (
-              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#779952]/15 text-[#779952] text-xs font-bold whitespace-nowrap">
-                <Check size={13} /> Chest Claimed
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAE8E1] dark:divide-[#21262D] border-t border-[#EAE8E1] dark:border-[#21262D] -mx-5 sm:-mx-6 px-0">
-          {WEEKLY_CHALLENGE_DEFINITIONS.map((c) => {
-            const count = weeklyChallenges.progress[c.id];
-            const done = count >= c.target;
-            const claimed = weeklyChallenges.claimed[c.id];
-            const pct = Math.min(100, Math.round((count / c.target) * 100));
-            const goTarget = (id: WeeklyChallengeId) => {
-              chessSound.playUiClick();
-              if (id === 'weekly_matches') {
-                onQuickStart({ mode: 'ai', timeControl: selectedClock });
-              } else if (id === 'weekly_puzzles') {
-                setPage('Puzzles');
-              } else {
-                setPage('Learn');
-              }
-            };
-            return (
-              <div
-                key={c.id}
-                data-testid={`weekly-card-${c.id}`}
-                className="px-5 sm:px-6 pt-4 pb-1 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
-                      {c.title}
-                    </div>
-                    <span className="font-mono-num text-[11px] font-bold text-[#52555E] dark:text-[#9CA3AF] shrink-0">
-                      {Math.min(count, c.target)}/{c.target}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] leading-snug">
-                    {c.description}
-                  </p>
-                  <div className="w-full h-1.5 rounded-full bg-[#E5E5E2] dark:bg-[#222222] overflow-hidden mt-2">
-                    <div
-                      className={`h-full transition-all duration-300 ${done ? 'bg-[#779952]' : 'bg-[#E8B400]'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-2 font-mono-num text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-0.5 text-[#8F6A00] dark:text-[#E8B400]">
-                      <CoinIcon size={12} />+{c.coins}
-                    </span>
-                    <span className="inline-flex items-center gap-0.5 text-[#0284C7] dark:text-[#38BDF8]">
-                      <GemIcon size={12} />+{c.gems}
-                    </span>
-                  </div>
-                  {claimed ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#779952]/15 text-[#779952] text-[11px] font-bold">
-                      <Check size={12} /> Claimed
-                    </span>
-                  ) : done ? (
-                    <button
-                      type="button"
-                      data-testid={`claim-weekly-${c.id}`}
-                      onClick={() => claimWeeklyChallengeItem(c.id)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#779952] hover:bg-[#6A8A47] text-white text-xs font-bold whitespace-nowrap"
-                    >
-                      Claim
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => goTarget(c.id)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DEDED8] dark:hover:bg-[#2C2C2C] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] whitespace-nowrap"
-                    >
-                      Go
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
         </div>
       </section>
 

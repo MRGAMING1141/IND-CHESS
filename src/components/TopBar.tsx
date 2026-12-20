@@ -17,6 +17,7 @@ interface TopBarProps {
 const PAGE_LABELS: Record<PageId, string> = {
   Home: 'Arena Home',
   Play: 'Match Arena',
+  Missions: 'Missions & Rewards',
   Shop: 'Cosmetic Shop',
   Learn: 'Chess Academy',
   Puzzles: 'Tactical Puzzles',
@@ -33,6 +34,7 @@ const PAGE_LABELS: Record<PageId, string> = {
 const COMPACT_PAGE_LABELS: Record<PageId, string> = {
   Home: 'Home',
   Play: 'Play',
+  Missions: 'Missions',
   Shop: 'Shop',
   Learn: 'Learn',
   Puzzles: 'Puzzles',

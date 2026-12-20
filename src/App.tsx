@@ -16,6 +16,7 @@ import {
   ShoppingBag,
   Sun,
   Swords,
+  Target,
   Trash2,
   Trophy,
   UserRound,
@@ -32,6 +33,7 @@ const PlayPage = lazy(() => import('./pages/PlayPage').then((module) => ({ defau
 const ShopPage = lazy(() => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage })));
 const LearnPage = lazy(() => import('./pages/LearnPage').then((module) => ({ default: module.LearnPage })));
 const PuzzlesPage = lazy(() => import('./pages/PuzzlesPage').then((module) => ({ default: module.PuzzlesPage })));
+const MissionsPage = lazy(() => import('./pages/MissionsPage').then((module) => ({ default: module.MissionsPage })));
 const AnalysisPage = lazy(() => import('./pages/AnalysisPage').then((module) => ({ default: module.AnalysisPage })));
 const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage').then((module) => ({ default: module.LeaderboardPage })));
 const FriendsPage = lazy(() => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage })));
@@ -50,6 +52,8 @@ import {
   respondFriendRequestByUsers,
 } from './lib/socialService';
 import { fetchGameById, joinWaitingGame } from './lib/multiplayerService';
+import { DAILY_QUEST_DEFINITIONS } from './chess/quests';
+import { WEEKLY_CHALLENGE_DEFINITIONS } from './chess/weeklyChallenges';
 import type { GameMode, PageId } from './chess/types';
 
 interface NavItem {
@@ -65,6 +69,7 @@ const PRIMARY_NAV: NavItem[] = [
   { id: 'Leaderboard', label: 'Leaderboard', icon: Trophy, group: 'start' },
   { id: 'Shop', label: 'Shop', icon: ShoppingBag, group: 'start' },
   { id: 'Puzzles', label: 'Puzzles', icon: Puzzle, group: 'start' },
+  { id: 'Missions', label: 'Missions', icon: Target, group: 'start' },
   { id: 'Learn', label: 'Learn', icon: BookOpen, group: 'start' },
   { id: 'History', label: 'History', icon: History, group: 'compete' },
   { id: 'Analysis', label: 'Analysis', icon: Microscope, group: 'compete' },
@@ -97,7 +102,21 @@ export default function App() {
     setActiveOnlineGameId,
     setPendingFriendUsername,
     notify,
+    dailyQuests,
+    questStreakSummary,
+    weeklyChallenges,
+    weeklySummary,
   } = useApp();
+
+  const claimableMissionsCount =
+    DAILY_QUEST_DEFINITIONS.filter(
+      (q) => dailyQuests.progress[q.id] >= q.target && !dailyQuests.claimed[q.id],
+    ).length +
+    (questStreakSummary.allClearBonusReady ? 1 : 0) +
+    WEEKLY_CHALLENGE_DEFINITIONS.filter(
+      (c) => weeklyChallenges.progress[c.id] >= c.target && !weeklyChallenges.claimed[c.id],
+    ).length +
+    (weeklySummary.bonusReady ? 1 : 0);
 
   const isRestrictedAccount = Boolean(
     !isAdmin && profile && (profile.status === 'banned' || profile.status === 'suspended'),
@@ -228,7 +247,14 @@ export default function App() {
           />
           <span>{item.label}</span>
         </span>
-        {isFriends && profile && pendingFriendReqCount > 0 ? (
+        {item.id === 'Missions' && claimableMissionsCount > 0 ? (
+          <span
+            data-testid="nav-missions-ready-badge"
+            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E5B200] text-[#0F0F0F]"
+          >
+            {claimableMissionsCount}
+          </span>
+        ) : isFriends && profile && pendingFriendReqCount > 0 ? (
           <span
             data-testid="nav-friends-pending-badge"
             className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E8B400] text-[#0F0F0F]"
@@ -550,6 +576,7 @@ export default function App() {
                 {page === 'Shop' && <ShopPage />}
                 {page === 'Learn' && <LearnPage />}
                 {page === 'Puzzles' && <PuzzlesPage />}
+                {page === 'Missions' && <MissionsPage onQuickStart={handleQuickStart} />}
                 {page === 'Analysis' && <AnalysisPage />}
                 {page === 'Leaderboard' && <LeaderboardPage />}
                 {page === 'Friends' && <FriendsPage />}
