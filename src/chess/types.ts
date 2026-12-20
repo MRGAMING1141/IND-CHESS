@@ -30,6 +30,12 @@ export type BoardThemeId =
   | 'midnight_indigo'
   | 'cherry_blossom'
   | 'cyber_carbon'
+  | 'oceanic_teal'
+  | 'sunset_terracotta'
+  | 'arctic_frost'
+  | 'imperial_amethyst'
+  | 'lotus_jade'
+  | 'champagne_bronze'
   | 'reel_pink';
 
 export type PieceStyleId =
@@ -38,7 +44,11 @@ export type PieceStyleId =
   | 'neo_minimal'
   | 'jade_emperor'
   | 'ivory_walnut'
-  | 'obsidian_ruby';
+  | 'obsidian_ruby'
+  | 'sapphire_silver'
+  | 'rose_copper'
+  | 'frost_crystal'
+  | 'imperial_bronze';
 
 export type SoundPackId =
   | 'classic_wood'
@@ -46,13 +56,21 @@ export type SoundPackId =
   | 'studio_bass'
   | 'crystal_chime'
   | 'blitz_percussion'
-  | 'grandmaster_felt';
+  | 'grandmaster_felt'
+  | 'bamboo_tap'
+  | 'vinyl_snap'
+  | 'brass_bell'
+  | 'thunder_board';
 
 export type AnimationPackId =
   | 'standard'
   | 'cinema_reel'
   | 'emerald_surge'
-  | 'royal_lightning';
+  | 'royal_lightning'
+  | 'sapphire_nova'
+  | 'amber_comet'
+  | 'aurora_pulse'
+  | 'solar_crown';
 
 export type PieceAnimationStyle = 'slide' | 'jump' | 'off';
 
@@ -467,6 +485,54 @@ export const BOARD_THEMES: Record<
     dark: '#273043',
     lastLight: '#BAE6FD',
     lastDark: '#0284C7',
+    selected: '#E8B400',
+  },
+  oceanic_teal: {
+    name: 'Oceanic Teal',
+    light: '#E3F2F1',
+    dark: '#2D6A73',
+    lastLight: '#A5F3FC',
+    lastDark: '#0E7490',
+    selected: '#E8B400',
+  },
+  sunset_terracotta: {
+    name: 'Sunset Terracotta',
+    light: '#F8EAE0',
+    dark: '#B55D3D',
+    lastLight: '#FDE68A',
+    lastDark: '#D97706',
+    selected: '#E8B400',
+  },
+  arctic_frost: {
+    name: 'Arctic Frost',
+    light: '#F1F5F9',
+    dark: '#647D99',
+    lastLight: '#BFDBFE',
+    lastDark: '#3B82F6',
+    selected: '#E8B400',
+  },
+  imperial_amethyst: {
+    name: 'Imperial Amethyst',
+    light: '#F0EBF8',
+    dark: '#5C3D7A',
+    lastLight: '#DDD6FE',
+    lastDark: '#7C3AED',
+    selected: '#E8B400',
+  },
+  lotus_jade: {
+    name: 'Lotus Jade',
+    light: '#E8F3EC',
+    dark: '#2F6E57',
+    lastLight: '#BBF7D0',
+    lastDark: '#16A34A',
+    selected: '#E8B400',
+  },
+  champagne_bronze: {
+    name: 'Champagne Bronze',
+    light: '#F5EDE1',
+    dark: '#6E5538',
+    lastLight: '#FDE68A',
+    lastDark: '#B45309',
     selected: '#E8B400',
   },
   reel_pink: {

@@ -40,8 +40,17 @@ import { CustomGameModal } from '../components/CustomGameModal';
 import { EvalBar } from '../components/EvalBar';
 import { MatchOverviewCard } from '../components/MatchOverviewCard';
 import { CreatorBadge } from '../components/CreatorBadge';
+import { CapturedMaterialStrip } from '../components/CapturedMaterialStrip';
 import { engineClient } from '../chess/engineClient';
 import { DIFFICULTY_CONFIG, evaluatePositionWhiteCp } from '../chess/engine';
+import {
+  BOT_PERSONALITIES,
+  getBotPersonalityById,
+  getDefaultBotForDifficulty,
+  type BotPersonalityId,
+} from '../chess/bots';
+import { computeCapturedMaterial } from '../chess/material';
+import { detectOpeningFromMoves, formatOpeningLabel } from '../chess/openings';
 import {
   buildLiveReelFeedbackForMove,
   getReelSpeedTiming,
@@ -192,6 +201,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   // AI settings: Adaptive 400-ELO+ Bot ON by default (never 1400 default!)
   const [adaptiveBotEnabled, setAdaptiveBotEnabled] = useState(true);
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('Beginner');
+  const [selectedBotId, setSelectedBotId] = useState<BotPersonalityId>('rohan');
   const [aiThinkMs, setAiThinkMs] = useState(DIFFICULTY_CONFIG.Beginner.defaultTimeMs);
   const [aiWhiteLevel, setAiWhiteLevel] = useState<AiDifficulty>('Beginner');
   const [aiBlackLevel, setAiBlackLevel] = useState<AiDifficulty>('Easy');
@@ -1052,14 +1062,18 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     return { result: '*', label: `${chess.turn() === 'w' ? 'White' : 'Black'} to move`, reason: '' };
   }, [onlineGame, manualResult, customGame, chess, displayChess]);
 
-  // Active bot ELO and label (adaptive by default, or manual override)
-  const activeBotElo = adaptiveBotEnabled
-    ? adaptiveBot.targetElo
-    : DIFFICULTY_CONFIG[aiDifficulty].estimatedElo;
-  const activeBotDifficulty: AiDifficulty = adaptiveBotEnabled ? adaptiveBot.difficulty : aiDifficulty;
+  // Active bot ELO, personality, and label (adaptive by default, or named bot override)
+  const selectedBot = useMemo(() => getBotPersonalityById(selectedBotId), [selectedBotId]);
+  const activeBotPersonality = adaptiveBotEnabled
+    ? getDefaultBotForDifficulty(adaptiveBot.difficulty)
+    : selectedBot;
+  const activeBotElo = adaptiveBotEnabled ? adaptiveBot.targetElo : selectedBot.elo;
+  const activeBotDifficulty: AiDifficulty = adaptiveBotEnabled
+    ? adaptiveBot.difficulty
+    : selectedBot.difficulty;
   const activeBotName = adaptiveBotEnabled
-    ? `IND Bot (${adaptiveBot.targetElo} ELO)`
-    : `IND Engine (${aiDifficulty})`;
+    ? `${activeBotPersonality.name} (${adaptiveBot.targetElo})`
+    : `${selectedBot.name} · ${selectedBot.title}`;
 
   const boardIsCheck = useMemo(() => {
     if (isGameOver) return false;
@@ -1397,15 +1411,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           ? adaptiveBot.thinkTimeMs
           : aiThinkMs;
     const delayMs = mode === 'ai_vs_ai' ? 350 : 180;
-    const adaptiveOverrides =
-      mode === 'ai' && adaptiveBotEnabled
-        ? {
-            maxDepth: adaptiveBot.maxDepth,
-            noiseCp: adaptiveBot.noiseCp,
-            blunderRate: adaptiveBot.blunderRate,
-            skipQuiescence: adaptiveBot.skipQuiescence,
-            useBook: adaptiveBot.useBook,
-          }
+    const searchOverrides =
+      mode === 'ai'
+        ? adaptiveBotEnabled
+          ? {
+              maxDepth: adaptiveBot.maxDepth,
+              noiseCp: adaptiveBot.noiseCp,
+              blunderRate: adaptiveBot.blunderRate,
+              skipQuiescence: adaptiveBot.skipQuiescence,
+              useBook: adaptiveBot.useBook,
+              personalityId: activeBotPersonality.id,
+            }
+          : {
+              personalityId: selectedBot.id,
+            }
         : undefined;
 
     const timeout = window.setTimeout(async () => {
@@ -1455,7 +1474,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           level,
           thinkBudget,
           false,
-          adaptiveOverrides,
+          searchOverrides,
         );
         if (cancelled || !res) return;
         const next = new Chess();
@@ -1527,6 +1546,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     aiWhiteLevel,
     aiBlackLevel,
     activeBotDifficulty,
+    activeBotPersonality.id,
+    selectedBot.id,
     adaptiveBotEnabled,
     adaptiveBot,
     aiThinkMs,
@@ -2442,8 +2463,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   // Player banners (top vs bottom based on board orientation)
   const botSubtitle = adaptiveBotEnabled
-    ? `${adaptiveBot.targetElo} ELO · ${adaptiveBot.streakStatus}`
-    : `~${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo} ELO · Manual`;
+    ? `${activeBotPersonality.styleTag} · ${adaptiveBot.streakStatus}`
+    : `${selectedBot.elo} ELO · ${selectedBot.styleTag}`;
 
   const whiteIsCreator = onlineGame
     ? Boolean(
@@ -2461,9 +2482,19 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       )
     : Boolean(mode === 'ai' && humanColor === 'b' ? profile?.creatorTick : false);
 
+  const liveCapturedMaterial = useMemo(
+    () => (customGame ? null : computeCapturedMaterial(boardFen)),
+    [customGame, boardFen],
+  );
+  const liveOpeningMatch = useMemo(
+    () => (customGame ? null : detectOpeningFromMoves(moveHistory)),
+    [customGame, moveHistory],
+  );
+
   const whiteBanner = onlineGame
-    ? { name: onlineGame.whiteName, sub: `${onlineGame.whiteRating} ELO`, time: whiteTimeMs, isTurn: activeTurn === 'w', isCreator: whiteIsCreator }
+    ? { color: 'w' as const, name: onlineGame.whiteName, sub: `${onlineGame.whiteRating} ELO`, time: whiteTimeMs, isTurn: activeTurn === 'w', isCreator: whiteIsCreator }
     : {
+        color: 'w' as const,
         name:
           mode === 'ai'
             ? humanColor === 'w'
@@ -2490,8 +2521,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       };
 
   const blackBanner = onlineGame
-    ? { name: onlineGame.blackName, sub: `${onlineGame.blackRating} ELO`, time: blackTimeMs, isTurn: activeTurn === 'b', isCreator: blackIsCreator }
+    ? { color: 'b' as const, name: onlineGame.blackName, sub: `${onlineGame.blackRating} ELO`, time: blackTimeMs, isTurn: activeTurn === 'b', isCreator: blackIsCreator }
     : {
+        color: 'b' as const,
         name:
           mode === 'ai'
             ? humanColor === 'b'
@@ -2654,32 +2686,55 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     </div>
                   </div>
                 ) : (
-                  <div>
-                    <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2.5">
-                      Bot Strength (Easiest → Hardest)
+                  <div className="space-y-3">
+                    <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
+                      Choose Bot Personality (450 → 2300 ELO)
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {AI_LEVELS.map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => {
-                            setAiDifficulty(lvl);
-                            setAiThinkMs(DIFFICULTY_CONFIG[lvl].defaultTimeMs);
-                          }}
-                          className={`p-3 rounded-lg border text-left transition-colors ${
-                            aiDifficulty === lvl
-                              ? 'border-[#E8B400] bg-[#F5F5F3] dark:bg-[#222222]'
-                              : 'border-[#E5E5E2] dark:border-[#242424] bg-[#F8F8F6] dark:bg-[#121212] hover:border-[#737373]'
-                          }`}
-                        >
-                          <div className="text-sm font-semibold">{lvl}</div>
-                          <div className="text-xs font-mono-num text-[#B58900] dark:text-[#E8B400]">
-                            {DIFFICULTY_CONFIG[lvl].estimatedElo} ELO
-                          </div>
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {BOT_PERSONALITIES.map((bot) => {
+                        const active = selectedBotId === bot.id;
+                        return (
+                          <button
+                            key={bot.id}
+                            type="button"
+                            data-testid={`bot-card-${bot.id}`}
+                            onClick={() => {
+                              setSelectedBotId(bot.id);
+                              setAiDifficulty(bot.difficulty);
+                              setAiThinkMs(DIFFICULTY_CONFIG[bot.difficulty].defaultTimeMs);
+                            }}
+                            className={`p-3 rounded-xl border text-left transition-colors ${
+                              active
+                                ? 'border-[#E8B400] bg-[#FAF7EA] dark:bg-[#221F14]'
+                                : 'border-[#E5E5E2] dark:border-[#242424] bg-[#F8F8F6] dark:bg-[#121212] hover:border-[#737373]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="w-7 h-7 rounded-lg text-[11px] font-bold text-[#0F0F0F] flex items-center justify-center shrink-0"
+                                style={{ backgroundColor: bot.accentHex }}
+                              >
+                                {bot.avatarCode}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold truncate text-[#141518] dark:text-[#F4F5F7]">
+                                  {bot.name}
+                                </div>
+                                <div className="text-[11px] font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400]">
+                                  {bot.elo} ELO
+                                </div>
+                              </div>
+                            </div>
+                            <div className="mt-2 text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF] truncate">
+                              {bot.styleTag}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
+                    <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] bg-[#F8F8F6] dark:bg-[#121212] border border-[#E5E5E2] dark:border-[#242424] rounded-lg px-3 py-2">
+                      <strong className="text-[#141518] dark:text-[#F4F5F7]">{selectedBot.name}</strong> ({selectedBot.title}): {selectedBot.description}
+                    </p>
                   </div>
                 )}
 
@@ -2732,8 +2787,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
                   >
                     {adaptiveBotEnabled
-                      ? `Start vs ${adaptiveBot.targetElo} ELO`
-                      : `Start vs ${aiDifficulty} (${DIFFICULTY_CONFIG[aiDifficulty].estimatedElo})`}
+                      ? `Start vs ${activeBotPersonality.name} (${adaptiveBot.targetElo})`
+                      : `Start vs ${selectedBot.name} (${selectedBot.elo})`}
                   </button>
                   <button
                     type="button"
@@ -3355,6 +3410,21 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start lg:items-stretch">
         {/* Board Column */}
         <div className="lg:col-span-7 flex flex-col gap-2.5 max-w-[640px] w-full mx-auto lg:mx-0">
+          {/* Live Opening Detection Badge */}
+          {liveOpeningMatch && (
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div
+                data-testid="live-opening-badge"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] text-[11px] font-semibold text-[#52555E] dark:text-[#D1D5DB] max-w-full"
+              >
+                <span className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400] shrink-0">
+                  {liveOpeningMatch.eco}
+                </span>
+                <span className="truncate">{formatOpeningLabel(liveOpeningMatch)}</span>
+              </div>
+            </div>
+          )}
+
           {/* Top Player Bar */}
           <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="min-w-0">
@@ -3369,13 +3439,33 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 )}
               </div>
               <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">{topPlayer.sub}</div>
+              {liveCapturedMaterial && (
+                <CapturedMaterialStrip
+                  testId="top-captured-material"
+                  captured={
+                    topPlayer.color === 'w'
+                      ? liveCapturedMaterial.whiteCaptured
+                      : liveCapturedMaterial.blackCaptured
+                  }
+                  advantage={
+                    topPlayer.color === 'w'
+                      ? liveCapturedMaterial.whiteLead
+                      : liveCapturedMaterial.blackLead
+                  }
+                  capturedColor={topPlayer.color === 'w' ? 'b' : 'w'}
+                />
+              )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <div
                 className={`px-3.5 py-1.5 rounded-lg font-mono-num text-base font-bold transition-colors ${
-                  topPlayer.isTurn && !isGameOver
-                    ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
-                    : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
+                  !isUnlimitedTime && !isGameOver && topPlayer.isTurn && topPlayer.time <= 10_000
+                    ? 'bg-red-600 text-white animate-pulse'
+                    : !isUnlimitedTime && !isGameOver && topPlayer.isTurn && topPlayer.time <= 30_000
+                      ? 'bg-amber-500 text-[#0F0F0F]'
+                      : topPlayer.isTurn && !isGameOver
+                        ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
+                        : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
                 }`}
               >
                 {isOnlineSession ? (
@@ -3481,12 +3571,32 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 {bottomPlayer.isCreator && <CreatorBadge size={14} className="shrink-0" />}
               </div>
               <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">{bottomPlayer.sub}</div>
+              {liveCapturedMaterial && (
+                <CapturedMaterialStrip
+                  testId="bottom-captured-material"
+                  captured={
+                    bottomPlayer.color === 'w'
+                      ? liveCapturedMaterial.whiteCaptured
+                      : liveCapturedMaterial.blackCaptured
+                  }
+                  advantage={
+                    bottomPlayer.color === 'w'
+                      ? liveCapturedMaterial.whiteLead
+                      : liveCapturedMaterial.blackLead
+                  }
+                  capturedColor={bottomPlayer.color === 'w' ? 'b' : 'w'}
+                />
+              )}
             </div>
             <div
               className={`px-3.5 py-1.5 rounded-lg font-mono-num text-base font-bold shrink-0 transition-colors ${
-                bottomPlayer.isTurn && !isGameOver
-                  ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
-                  : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
+                !isUnlimitedTime && !isGameOver && bottomPlayer.isTurn && bottomPlayer.time <= 10_000
+                  ? 'bg-red-600 text-white animate-pulse'
+                  : !isUnlimitedTime && !isGameOver && bottomPlayer.isTurn && bottomPlayer.time <= 30_000
+                    ? 'bg-amber-500 text-[#0F0F0F]'
+                    : bottomPlayer.isTurn && !isGameOver
+                      ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
+                      : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
               {isOnlineSession ? (

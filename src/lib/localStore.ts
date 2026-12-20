@@ -31,6 +31,11 @@ import {
   normalizeQuestState,
   type DailyQuestProgressRecord,
 } from '../chess/quests';
+import {
+  createInitialWeeklyState,
+  normalizeWeeklyState,
+  type WeeklyChallengeProgressRecord,
+} from '../chess/weeklyChallenges';
 
 const KEYS = {
   prefs: 'indchess_prefs_v4',
@@ -48,6 +53,7 @@ const KEYS = {
   lessonsCatalogCache: 'indchess_lessons_catalog_v1',
   dailyHintsPrefix: 'indchess_daily_hints_v1_',
   dailyQuestsPrefix: 'indchess_daily_quests_v1_',
+  weeklyChallengesPrefix: 'indchess_weekly_challenges_v1_',
 };
 
 export const PUZZLES_CACHE_VERSION = '2026-12-puzzles-18';
@@ -96,6 +102,12 @@ export const VALID_BOARDS = new Set<BoardThemeId>([
   'midnight_indigo',
   'cherry_blossom',
   'cyber_carbon',
+  'oceanic_teal',
+  'sunset_terracotta',
+  'arctic_frost',
+  'imperial_amethyst',
+  'lotus_jade',
+  'champagne_bronze',
   'reel_pink',
 ]);
 export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
@@ -105,6 +117,10 @@ export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
   'jade_emperor',
   'ivory_walnut',
   'obsidian_ruby',
+  'sapphire_silver',
+  'rose_copper',
+  'frost_crystal',
+  'imperial_bronze',
 ]);
 export const VALID_SOUND_PACKS = new Set<SoundPackId>([
   'classic_wood',
@@ -113,12 +129,20 @@ export const VALID_SOUND_PACKS = new Set<SoundPackId>([
   'crystal_chime',
   'blitz_percussion',
   'grandmaster_felt',
+  'bamboo_tap',
+  'vinyl_snap',
+  'brass_bell',
+  'thunder_board',
 ]);
 export const VALID_ANIMATION_PACKS = new Set<AnimationPackId>([
   'standard',
   'cinema_reel',
   'emerald_surge',
   'royal_lightning',
+  'sapphire_nova',
+  'amber_comet',
+  'aurora_pulse',
+  'solar_crown',
 ]);
 export const VALID_ANIMATIONS = new Set<PieceAnimationStyle>(['slide', 'jump', 'off']);
 
@@ -311,6 +335,33 @@ export function loadDailyQuests(uid?: string | null, nowMs: number = Date.now())
 
 export function saveDailyQuests(state: DailyQuestProgressRecord, uid?: string | null): void {
   const key = `${KEYS.dailyQuestsPrefix}${uid || 'guest'}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadWeeklyChallenges(
+  uid?: string | null,
+  nowMs: number = Date.now(),
+): WeeklyChallengeProgressRecord {
+  const key = `${KEYS.weeklyChallengesPrefix}${uid || 'guest'}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return createInitialWeeklyState(nowMs);
+    const parsed = JSON.parse(raw) as Partial<WeeklyChallengeProgressRecord>;
+    return normalizeWeeklyState(parsed, nowMs);
+  } catch {
+    return createInitialWeeklyState(nowMs);
+  }
+}
+
+export function saveWeeklyChallenges(
+  state: WeeklyChallengeProgressRecord,
+  uid?: string | null,
+): void {
+  const key = `${KEYS.weeklyChallengesPrefix}${uid || 'guest'}`;
   try {
     localStorage.setItem(key, JSON.stringify(state));
   } catch {

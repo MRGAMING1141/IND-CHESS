@@ -80,20 +80,39 @@ test('applyEventMultipliers doubles coins, gems, and EXP independently when acti
 });
 
 test('all new shop items across all 4 categories can be unlocked with Coins or Gems', () => {
-  const richWallet = { ...INITIAL_PLAYER_WALLET, coins: 4000, gems: 500 };
+  assert.equal(SHOP_ITEMS.length, 45);
+  const richWallet = { ...INITIAL_PLAYER_WALLET, coins: 9000, gems: 1200 };
   const newIds = [
     'board:royal_crimson',
     'board:cherry_blossom',
     'board:midnight_indigo',
     'board:cyber_carbon',
+    'board:oceanic_teal',
+    'board:sunset_terracotta',
+    'board:arctic_frost',
+    'board:imperial_amethyst',
+    'board:lotus_jade',
+    'board:champagne_bronze',
     'pieces:ivory_walnut',
     'pieces:jade_emperor',
     'pieces:obsidian_ruby',
+    'pieces:sapphire_silver',
+    'pieces:rose_copper',
+    'pieces:frost_crystal',
+    'pieces:imperial_bronze',
     'sound:blitz_percussion',
     'sound:crystal_chime',
     'sound:grandmaster_felt',
+    'sound:bamboo_tap',
+    'sound:vinyl_snap',
+    'sound:brass_bell',
+    'sound:thunder_board',
     'animation:emerald_surge',
     'animation:royal_lightning',
+    'animation:sapphire_nova',
+    'animation:amber_comet',
+    'animation:aurora_pulse',
+    'animation:solar_crown',
   ];
   let wallet = richWallet;
   let owned = [...DEFAULT_OWNED_SHOP_ITEMS];

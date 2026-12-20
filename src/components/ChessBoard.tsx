@@ -28,14 +28,12 @@ import type {
   ReelSpeedMode,
 } from '../chess/types';
 import {
-  findBestAttackArrowForSelectedSquare,
   getReelSpeedTiming,
   shouldDisableReelAnimations,
   type ReelGameContext,
 } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import {
-  ReelAttackArrow,
   ReelBoardFrame,
   ReelCapturePop,
   ReelCheckmateKingSkull,
@@ -131,6 +129,7 @@ interface BoardSquareProps {
   isTarget: boolean;
   isHint: boolean;
   isPremove: boolean;
+  markColor: 'rose' | 'amber' | 'emerald' | null;
   isCheckedKing: boolean;
   isCheckmateShowcase: boolean;
   reelEnabled: boolean;
@@ -159,6 +158,7 @@ const BoardSquare = React.memo(function BoardSquare({
   isTarget,
   isHint,
   isPremove,
+  markColor,
   isCheckedKing,
   isCheckmateShowcase,
   reelEnabled,
@@ -210,6 +210,20 @@ const BoardSquare = React.memo(function BoardSquare({
         <span
           aria-hidden="true"
           className="absolute inset-0 bg-sky-400/35 ring-2 ring-inset ring-sky-400/70 pointer-events-none z-[2]"
+        />
+      )}
+
+      {markColor && (
+        <span
+          aria-hidden="true"
+          data-testid="square-mark-highlight"
+          className={`absolute inset-0 pointer-events-none z-[2] ${
+            markColor === 'emerald'
+              ? 'bg-emerald-500/40 ring-2 ring-inset ring-emerald-400/80'
+              : markColor === 'amber'
+                ? 'bg-amber-400/40 ring-2 ring-inset ring-amber-400/80'
+                : 'bg-rose-500/42 ring-2 ring-inset ring-rose-400/80'
+          }`}
         />
       )}
 
@@ -311,8 +325,8 @@ export const ChessBoard = React.memo(function ChessBoard({
   reelSpeed = 'fast',
   reelMoveBadge = null,
   reelTextPop = null,
-  expectedMoveUci = null,
-  showHintArrows = false,
+  expectedMoveUci: _expectedMoveUci = null,
+  showHintArrows: _showHintArrows = false,
   allowPremove = false,
   premove = null,
   onPremove,
@@ -324,6 +338,9 @@ export const ChessBoard = React.memo(function ChessBoard({
   onMove,
 }: ChessBoardProps) {
   const [selected, setSelected] = useState<Square | null>(null);
+  const [markedSquares, setMarkedSquares] = useState<
+    Record<string, 'rose' | 'amber' | 'emerald'>
+  >({});
   const [activeDragPiece, setActiveDragPiece] = useState<{
     square: Square;
     type: PieceSymbol;
@@ -470,6 +487,7 @@ export const ChessBoard = React.memo(function ChessBoard({
 
   useEffect(() => {
     setSelected(null);
+    setMarkedSquares((curr) => (Object.keys(curr).length > 0 ? {} : curr));
     setActiveDragPiece(null);
     pointerDragRef.current = null;
     suppressNextClickRef.current = false;
@@ -665,34 +683,6 @@ export const ChessBoard = React.memo(function ChessBoard({
     return new Set<Square>();
   }, [chess, customState]);
 
-  const attackArrow = useMemo(() => {
-    if (
-      !reelEnabled ||
-      !selected ||
-      activeDragPiece ||
-      customState ||
-      !chess ||
-      (reelContext === 'puzzles' && !expectedMoveUci) ||
-      (reelContext !== 'puzzles' &&
-        reelContext !== 'lessons' &&
-        reelContext !== 'analysis' &&
-        !showHintArrows)
-    ) {
-      return null;
-    }
-    return findBestAttackArrowForSelectedSquare(fen, selected, expectedMoveUci);
-  }, [
-    reelEnabled,
-    selected,
-    activeDragPiece,
-    customState,
-    chess,
-    reelContext,
-    showHintArrows,
-    fen,
-    expectedMoveUci,
-  ]);
-
   const attemptMove = useCallback(
     (from: Square, to: Square, viaDrag = false) => {
       const piece = getPieceAt(from);
@@ -751,6 +741,7 @@ export const ChessBoard = React.memo(function ChessBoard({
 
   const handleSquareClick = useCallback(
     (square: Square) => {
+      setMarkedSquares((curr) => (Object.keys(curr).length > 0 ? {} : curr));
       if (suppressNextClickRef.current) {
         suppressNextClickRef.current = false;
         return;
@@ -996,10 +987,29 @@ export const ChessBoard = React.memo(function ChessBoard({
           data-testid="chessboard"
           onDragStart={(e) => e.preventDefault()}
           onContextMenu={(e) => {
+            e.preventDefault();
             if (premove && onClearPremove) {
-              e.preventDefault();
               onClearPremove();
             }
+            const grid = boardGridRef.current;
+            if (!grid) return;
+            const rect = grid.getBoundingClientRect();
+            const sq = pointToSquare(e.clientX, e.clientY, rect, orientation);
+            if (!sq) return;
+            const color: 'rose' | 'amber' | 'emerald' = e.shiftKey
+              ? 'emerald'
+              : e.altKey
+                ? 'amber'
+                : 'rose';
+            setMarkedSquares((curr) => {
+              const next = { ...curr };
+              if (next[sq] === color) {
+                delete next[sq];
+              } else {
+                next[sq] = color;
+              }
+              return next;
+            });
           }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -1047,6 +1057,7 @@ export const ChessBoard = React.memo(function ChessBoard({
                 isTarget={isTarget}
                 isHint={isHint}
                 isPremove={isPremove}
+                markColor={markedSquares[square] ?? null}
                 isCheckedKing={isCheckedKing}
                 isCheckmateShowcase={isCheckmateShowcase}
                 reelEnabled={reelEnabled}
@@ -1092,14 +1103,6 @@ export const ChessBoard = React.memo(function ChessBoard({
             </div>,
             document.body,
           )}
-
-        {attackArrow && (
-          <ReelAttackArrow
-            from={attackArrow.from}
-            to={attackArrow.to}
-            orientation={orientation}
-          />
-        )}
 
         {reelEnabled && reelTextPop && (
           <ReelTextPop text={reelTextPop.text} popKey={reelTextPop.key} />
@@ -1181,7 +1184,15 @@ export const ChessBoard = React.memo(function ChessBoard({
                     ? 'bg-[#06281E]/95 border-[#10B981] text-[#34D399]'
                     : animationPack === 'royal_lightning'
                       ? 'bg-[#1D0910]/95 border-[#F43F5E] text-[#FFD54F]'
-                      : 'bg-[#161616]/95 border-white/25 text-white'
+                      : animationPack === 'sapphire_nova'
+                        ? 'bg-[#0B1933]/95 border-[#3B82F6] text-[#93C5FD]'
+                        : animationPack === 'amber_comet'
+                          ? 'bg-[#281306]/95 border-[#F97316] text-[#FDBA74]'
+                          : animationPack === 'aurora_pulse'
+                            ? 'bg-[#0B1F24]/95 border-[#2DD4BF] text-[#C4B5FD]'
+                            : animationPack === 'solar_crown'
+                              ? 'bg-[#1F1704]/95 border-[#FACC15] text-[#FEF08A]'
+                              : 'bg-[#161616]/95 border-white/25 text-white'
               }`}
             >
               CHECKMATE!
@@ -1205,7 +1216,15 @@ export const ChessBoard = React.memo(function ChessBoard({
                     ? 'border-[#10B981] ring-2 ring-[#10B981]/30'
                     : animationPack === 'royal_lightning'
                       ? 'border-[#F43F5E] ring-2 ring-[#E8B400]/40'
-                      : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
+                      : animationPack === 'sapphire_nova'
+                        ? 'border-[#3B82F6] ring-2 ring-[#60A5FA]/35'
+                        : animationPack === 'amber_comet'
+                          ? 'border-[#F97316] ring-2 ring-[#FB923C]/35'
+                          : animationPack === 'aurora_pulse'
+                            ? 'border-[#2DD4BF] ring-2 ring-[#A78BFA]/35'
+                            : animationPack === 'solar_crown'
+                              ? 'border-[#FACC15] ring-2 ring-[#FDE047]/45'
+                              : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
               }`}
             >
               <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold uppercase tracking-wider">

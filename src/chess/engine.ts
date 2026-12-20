@@ -1,5 +1,11 @@
 import { Chess, type Move, type PieceSymbol } from 'chess.js';
 import type { AiDifficulty, AnalyzedMove, MoveClassification } from './types';
+import {
+  getBotPersonalityById,
+  pickBotPreferredOpeningMove,
+  type BotEvalBias,
+  type BotPersonalityId,
+} from './bots';
 
 export const PIECE_VALUES: Record<PieceSymbol, number> = {
   p: 100,
@@ -141,11 +147,19 @@ const OPENING_BOOK: Record<string, string[]> = {
 
 const MATE_SCORE = 100000;
 
+const DEFAULT_EVAL_BIAS: BotEvalBias = {
+  centerWeight: 1.0,
+  attackWeight: 1.0,
+  endgameWeight: 1.0,
+  bishopPairBonus: 32,
+  knightOutpostBonus: 12,
+};
+
 /**
  * Fast static evaluation without triggering full legal move generation (checkmate/stalemate).
  * Used at search leaves and quiescence stand-pat for 3x–5x search throughput.
  */
-function evaluateStaticWhiteCp(game: Chess): number {
+function evaluateStaticWhiteCp(game: Chess, bias: BotEvalBias = DEFAULT_EVAL_BIAS): number {
   const board = game.board();
   let whiteMaterial = 0;
   let blackMaterial = 0;
@@ -210,9 +224,47 @@ function evaluateStaticWhiteCp(game: Chess): number {
     }
   }
 
-  // Bishop pair bonus
-  if (whiteBishops >= 2) score += 32;
-  if (blackBishops >= 2) score -= 32;
+  // Bishop pair bonus (scaled by bot personality)
+  if (whiteBishops >= 2) score += bias.bishopPairBonus;
+  if (blackBishops >= 2) score -= bias.bishopPairBonus;
+
+  // Center control (pawns and minor pieces occupying central 4 squares)
+  const centerBonus = Math.round(10 * bias.centerWeight);
+  for (let cr = 3; cr <= 4; cr++) {
+    for (let cc = 3; cc <= 4; cc++) {
+      const cp = board[cr][cc];
+      if (!cp) continue;
+      if (cp.type === 'p') score += cp.color === 'w' ? centerBonus : -centerBonus;
+      else if (cp.type === 'n' || cp.type === 'b') {
+        const minorCenter = Math.round(centerBonus * 0.6);
+        score += cp.color === 'w' ? minorCenter : -minorCenter;
+      }
+    }
+  }
+
+  // Knight outposts (ranks 4-6 for White, 3-5 for Black, supported by own pawn)
+  for (let r = 2; r <= 4; r++) {
+    for (let c = 1; c <= 6; c++) {
+      const pc = board[r][c];
+      if (pc?.type === 'n' && pc.color === 'w') {
+        const supported =
+          (c > 0 && board[r + 1][c - 1]?.type === 'p' && board[r + 1][c - 1]?.color === 'w') ||
+          (c < 7 && board[r + 1][c + 1]?.type === 'p' && board[r + 1][c + 1]?.color === 'w');
+        if (supported) score += bias.knightOutpostBonus;
+      }
+    }
+  }
+  for (let r = 3; r <= 5; r++) {
+    for (let c = 1; c <= 6; c++) {
+      const pc = board[r][c];
+      if (pc?.type === 'n' && pc.color === 'b') {
+        const supported =
+          (c > 0 && board[r - 1][c - 1]?.type === 'p' && board[r - 1][c - 1]?.color === 'b') ||
+          (c < 7 && board[r - 1][c + 1]?.type === 'p' && board[r - 1][c + 1]?.color === 'b');
+        if (supported) score -= bias.knightOutpostBonus;
+      }
+    }
+  }
 
   // Pawn structure: doubled, isolated, and passed pawns
   for (let c = 0; c < 8; c++) {
@@ -235,7 +287,8 @@ function evaluateStaticWhiteCp(game: Chess): number {
     }
     if (!blocked) {
       const advance = 6 - p.r; // 0..5
-      score += (isEndgame ? 22 : 12) + advance * advance * (isEndgame ? 4 : 2);
+      const passedScale = isEndgame ? bias.endgameWeight : 1.0;
+      score += Math.round(((isEndgame ? 24 : 12) + advance * advance * (isEndgame ? 4.5 : 2)) * passedScale);
     }
   }
 
@@ -253,7 +306,8 @@ function evaluateStaticWhiteCp(game: Chess): number {
     }
     if (!blocked) {
       const advance = p.r - 1; // 0..5
-      score -= (isEndgame ? 22 : 12) + advance * advance * (isEndgame ? 4 : 2);
+      const passedScale = isEndgame ? bias.endgameWeight : 1.0;
+      score -= Math.round(((isEndgame ? 24 : 12) + advance * advance * (isEndgame ? 4.5 : 2)) * passedScale);
     }
   }
 
@@ -270,9 +324,19 @@ function evaluateStaticWhiteCp(game: Chess): number {
     }
     if (rk.r === 6) score -= 24;
   }
+  // Connected rooks bonus on same rank or file
+  if (whiteRooks.length >= 2) {
+    const [r1, r2] = whiteRooks;
+    if (r1.r === r2.r || r1.c === r2.c) score += 10;
+  }
+  if (blackRooks.length >= 2) {
+    const [r1, r2] = blackRooks;
+    if (r1.r === r2.r || r1.c === r2.c) score -= 10;
+  }
 
   // Middlegame King safety (pawn shield vs exposed center king)
   if (!isEndgame) {
+    const kingPen = Math.round(24 * bias.attackWeight);
     if (whiteKing && blackQueens > 0) {
       if (whiteKing.r === 7 && (whiteKing.c <= 2 || whiteKing.c >= 5)) {
         for (let dc = -1; dc <= 1; dc++) {
@@ -283,7 +347,7 @@ function evaluateStaticWhiteCp(game: Chess): number {
           }
         }
       } else if (whiteKing.c >= 3 && whiteKing.c <= 4) {
-        score -= 24;
+        score -= kingPen;
       }
     }
     if (blackKing && whiteQueens > 0) {
@@ -296,7 +360,7 @@ function evaluateStaticWhiteCp(game: Chess): number {
           }
         }
       } else if (blackKing.c >= 3 && blackKing.c <= 4) {
-        score += 24;
+        score += kingPen;
       }
     }
   }
@@ -343,6 +407,7 @@ interface SearchContext {
   deadlineMs: number;
   aborted: boolean;
   skipQuiescence: boolean;
+  bias: BotEvalBias;
   tt: Map<string, TTEntry>;
   killers: string[][];
   history: Map<string, number>;
@@ -394,7 +459,7 @@ function quiescence(
   const sideSign = game.turn() === 'w' ? 1 : -1;
 
   if (!inCheck) {
-    const standPat = sideSign * evaluateStaticWhiteCp(game);
+    const standPat = sideSign * evaluateStaticWhiteCp(game, ctx.bias);
     if (standPat >= beta) return beta;
     if (standPat > alpha) alpha = standPat;
     if (qDepth <= 0) return alpha;
@@ -420,7 +485,7 @@ function quiescence(
     return -(MATE_SCORE - ply);
   }
   if (qDepth <= -2) {
-    return sideSign * evaluateStaticWhiteCp(game);
+    return sideSign * evaluateStaticWhiteCp(game, ctx.bias);
   }
 
   for (const move of evasions) {
@@ -469,7 +534,7 @@ function negamax(
   if (depth <= 0 && !inCheck) {
     if (ctx.skipQuiescence) {
       const sideSign = game.turn() === 'w' ? 1 : -1;
-      return sideSign * evaluateStaticWhiteCp(game);
+      return sideSign * evaluateStaticWhiteCp(game, ctx.bias);
     }
     return quiescence(game, alpha, beta, ply, ctx, 6);
   }
@@ -535,6 +600,7 @@ export interface EngineSearchOptions {
   blunderRate?: number;
   skipQuiescence?: boolean;
   useBook?: boolean;
+  personalityId?: BotPersonalityId;
 }
 
 export const DIFFICULTY_CONFIG: Record<
@@ -586,22 +652,22 @@ export const DIFFICULTY_CONFIG: Record<
     estimatedElo: 1450,
   },
   Expert: {
-    maxDepth: 4,
-    defaultTimeMs: 1500,
+    maxDepth: 5,
+    defaultTimeMs: 1800,
     noiseCp: 0,
     blunderRate: 0,
     skipQuiescence: false,
     useBook: true,
-    estimatedElo: 1800,
+    estimatedElo: 1950,
   },
   Max: {
-    maxDepth: 5,
-    defaultTimeMs: 2400,
+    maxDepth: 6,
+    defaultTimeMs: 2800,
     noiseCp: 0,
     blunderRate: 0,
     skipQuiescence: false,
     useBook: true,
-    estimatedElo: 2150,
+    estimatedElo: 2300,
   },
 };
 
@@ -621,8 +687,28 @@ export function findBestMove(
   const blunderRate = options.deterministic ? 0 : (options.blunderRate ?? preset.blunderRate);
   const skipQuiescence = options.deterministic ? false : (options.skipQuiescence ?? preset.skipQuiescence);
   const useBook = options.deterministic ? false : (options.useBook ?? preset.useBook);
+  const personality = options.personalityId ? getBotPersonalityById(options.personalityId) : null;
+  const activeBias = personality?.evalBias ?? DEFAULT_EVAL_BIAS;
 
-  // Check opening book for natural varied openings
+  // Check personality opening repertoire first, then general opening book
+  if (useBook && personality) {
+    const legalUcis = legalMoves.map(moveUci);
+    const prefUci = pickBotPreferredOpeningMove(fen, personality, legalUcis, false);
+    if (prefUci) {
+      const match = legalMoves.find((m) => moveUci(m) === prefUci);
+      if (match) {
+        return {
+          bestMoveUci: prefUci,
+          bestMoveSan: match.san,
+          evalCpWhite: evaluatePositionWhiteCp(game),
+          mateIn: null,
+          depthReached: 1,
+          nodes: 1,
+        };
+      }
+    }
+  }
+
   if (useBook) {
     const bookKey = fen.split(' ').slice(0, 4).join(' ');
     const bookMoves = OPENING_BOOK[bookKey];
@@ -648,6 +734,7 @@ export function findBestMove(
     deadlineMs: Date.now() + Math.max(80, timeLimitMs),
     aborted: false,
     skipQuiescence,
+    bias: activeBias,
     tt: new Map(),
     killers: [],
     history: new Map(),
@@ -785,6 +872,7 @@ function fastEvaluateSinglePosition(
     deadlineMs: Date.now() + Math.max(6, timeLimitMs),
     aborted: false,
     skipQuiescence: maxDepth <= 1,
+    bias: DEFAULT_EVAL_BIAS,
     tt,
     killers: [],
     history: new Map(),

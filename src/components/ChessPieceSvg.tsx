@@ -32,6 +32,10 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
   const isJade = pieceStyle === 'jade_emperor';
   const isIvoryWalnut = pieceStyle === 'ivory_walnut';
   const isObsidianRuby = pieceStyle === 'obsidian_ruby';
+  const isSapphireSilver = pieceStyle === 'sapphire_silver';
+  const isRoseCopper = pieceStyle === 'rose_copper';
+  const isFrostCrystal = pieceStyle === 'frost_crystal';
+  const isImperialBronze = pieceStyle === 'imperial_bronze';
 
   const stroke = isRoyal
     ? isWhite
@@ -49,13 +53,29 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
           ? isWhite
             ? '#334155'
             : '#FB7185'
-          : isNeo
+          : isSapphireSilver
             ? isWhite
-              ? '#141518'
-              : '#090A0D'
-            : isWhite
-              ? '#181A20'
-              : '#0A0B0E';
+              ? '#1E3A8A'
+              : '#93C5FD'
+            : isRoseCopper
+              ? isWhite
+                ? '#7C2D12'
+                : '#FDBA74'
+              : isFrostCrystal
+                ? isWhite
+                  ? '#0369A1'
+                  : '#7DD3FC'
+                : isImperialBronze
+                  ? isWhite
+                    ? '#78350F'
+                    : '#FCD34D'
+                  : isNeo
+                    ? isWhite
+                      ? '#141518'
+                      : '#090A0D'
+                    : isWhite
+                      ? '#181A20'
+                      : '#0A0B0E';
 
   const accent = isRoyal
     ? isWhite
@@ -73,13 +93,29 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
           ? isWhite
             ? '#E11D48'
             : '#FB7185'
-          : isNeo
+          : isSapphireSilver
             ? isWhite
-              ? '#2B303A'
-              : '#F4F5F7'
-            : isWhite
-              ? '#374151'
-              : '#D4D8E0';
+              ? '#2563EB'
+              : '#60A5FA'
+            : isRoseCopper
+              ? isWhite
+                ? '#C2410C'
+                : '#FB923C'
+              : isFrostCrystal
+                ? isWhite
+                  ? '#0284C7'
+                  : '#38BDF8'
+                : isImperialBronze
+                  ? isWhite
+                    ? '#B45309'
+                    : '#FBBF24'
+                  : isNeo
+                    ? isWhite
+                      ? '#2B303A'
+                      : '#F4F5F7'
+                    : isWhite
+                      ? '#374151'
+                      : '#D4D8E0';
 
   const gemFill = isRoyal
     ? '#E8B400'
@@ -89,16 +125,32 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
         ? '#C28B42'
         : isObsidianRuby
           ? '#F43F5E'
-          : fill;
+          : isSapphireSilver
+            ? '#3B82F6'
+            : isRoseCopper
+              ? '#EA580C'
+              : isFrostCrystal
+                ? '#38BDF8'
+                : isImperialBronze
+                  ? '#D97706'
+                  : fill;
+  const hasPremiumTrim =
+    isRoyal ||
+    isJade ||
+    isIvoryWalnut ||
+    isObsidianRuby ||
+    isSapphireSilver ||
+    isRoseCopper ||
+    isFrostCrystal ||
+    isImperialBronze;
   const strokeWidth = cartoonOutline
     ? 2.15
     : isNeo
       ? 1.75
-      : isRoyal || isJade || isIvoryWalnut || isObsidianRuby
+      : hasPremiumTrim
         ? 1.55
         : 1.45;
   const effectiveStroke = cartoonOutline ? '#0A0B0E' : stroke;
-  const hasPremiumTrim = isRoyal || isJade || isIvoryWalnut || isObsidianRuby;
 
   return (
     <svg
@@ -164,6 +216,62 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
               <stop offset="0%" stopColor="#312E3B" />
               <stop offset="52%" stopColor="#17151E" />
               <stop offset="100%" stopColor="#09080C" />
+            </linearGradient>
+          )
+        ) : isSapphireSilver ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#F8FAFC" />
+              <stop offset="55%" stopColor="#DBEAFE" />
+              <stop offset="100%" stopColor="#93C5FD" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#2563EB" />
+              <stop offset="52%" stopColor="#1E3A8A" />
+              <stop offset="100%" stopColor="#0F172A" />
+            </linearGradient>
+          )
+        ) : isRoseCopper ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFF7ED" />
+              <stop offset="55%" stopColor="#FFEDD5" />
+              <stop offset="100%" stopColor="#FDBA74" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#9A3412" />
+              <stop offset="52%" stopColor="#5C2010" />
+              <stop offset="100%" stopColor="#2A0F07" />
+            </linearGradient>
+          )
+        ) : isFrostCrystal ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="52%" stopColor="#E0F2FE" />
+              <stop offset="100%" stopColor="#7DD3FC" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0C4A6E" />
+              <stop offset="52%" stopColor="#082F49" />
+              <stop offset="100%" stopColor="#041524" />
+            </linearGradient>
+          )
+        ) : isImperialBronze ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFFBEB" />
+              <stop offset="55%" stopColor="#FDE68A" />
+              <stop offset="100%" stopColor="#D97706" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#78350F" />
+              <stop offset="52%" stopColor="#451A03" />
+              <stop offset="100%" stopColor="#1C0B02" />
             </linearGradient>
           )
         ) : isNeo ? (

@@ -101,8 +101,7 @@ export function ShopPage() {
   ];
 
   function triggerAnimationPreview(packId: string) {
-    const isReel =
-      packId.includes('cinema') || packId.includes('emerald') || packId.includes('royal_lightning');
+    const isReel = packId !== 'animation:standard';
     chessSound.playCapture();
     if (isReel) {
       window.setTimeout(() => chessSound.playCheckmate(true), 120);
@@ -131,7 +130,7 @@ export function ShopPage() {
             IND Chess Shop
           </h1>
           <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
-            Preview and unlock boards, piece styles, wooden/studio sound packs, and checkmate reel animations.
+            Preview and unlock {SHOP_ITEMS.length} boards, piece styles, sound packs, and checkmate reel animations.
           </p>
         </div>
 
@@ -300,10 +299,86 @@ export function ShopPage() {
 
                 {item.category === 'animation' && (() => {
                   const isPlaying = animPreviewId === item.id;
-                  const isCinema = item.itemKey === 'cinema_reel';
-                  const isEmerald = item.itemKey === 'emerald_surge';
-                  const isLightning = item.itemKey === 'royal_lightning';
-                  const isReel = isCinema || isEmerald || isLightning;
+                  const key = item.itemKey as AnimationPackId;
+                  const isReel = key !== 'standard';
+                  const vfxMap: Record<
+                    AnimationPackId,
+                    { label: string; flash: string; ring1: string; ring2: string; dust: string; kingRing: string; text: string }
+                  > = {
+                    standard: {
+                      label: 'Standard',
+                      flash: 'bg-[#FFF7D6]/80',
+                      ring1: 'border-[#E8B400]',
+                      ring2: 'border-[#FFF3B0]',
+                      dust: '#E8B400',
+                      kingRing: 'bg-rose-600/45 ring-rose-500',
+                      text: 'text-[#E8B400]',
+                    },
+                    cinema_reel: {
+                      label: 'Reel Impact',
+                      flash: 'bg-[#FFF7D6]/80',
+                      ring1: 'border-[#E8B400]',
+                      ring2: 'border-[#FFF3B0]',
+                      dust: '#E8B400',
+                      kingRing: 'bg-rose-600/45 ring-rose-500',
+                      text: 'text-[#E8B400]',
+                    },
+                    emerald_surge: {
+                      label: 'Emerald Surge',
+                      flash: 'bg-[#6EE7B7]/80',
+                      ring1: 'border-[#10B981]',
+                      ring2: 'border-[#6EE7B7]',
+                      dust: '#10B981',
+                      kingRing: 'bg-emerald-600/40 ring-emerald-400',
+                      text: 'text-[#34D399]',
+                    },
+                    royal_lightning: {
+                      label: 'Royal Lightning',
+                      flash: 'bg-[#FB7185]/85',
+                      ring1: 'border-[#F43F5E]',
+                      ring2: 'border-[#FFD54F]',
+                      dust: '#F43F5E',
+                      kingRing: 'bg-rose-600/55 ring-[#FFD54F]',
+                      text: 'text-[#FB7185]',
+                    },
+                    sapphire_nova: {
+                      label: 'Sapphire Nova',
+                      flash: 'bg-[#93C5FD]/85',
+                      ring1: 'border-[#3B82F6]',
+                      ring2: 'border-[#BAE6FD]',
+                      dust: '#3B82F6',
+                      kingRing: 'bg-blue-600/45 ring-[#93C5FD]',
+                      text: 'text-[#60A5FA]',
+                    },
+                    amber_comet: {
+                      label: 'Amber Comet',
+                      flash: 'bg-[#FED7AA]/85',
+                      ring1: 'border-[#F97316]',
+                      ring2: 'border-[#FDE68A]',
+                      dust: '#F97316',
+                      kingRing: 'bg-orange-600/45 ring-[#FDBA74]',
+                      text: 'text-[#FB923C]',
+                    },
+                    aurora_pulse: {
+                      label: 'Aurora Pulse',
+                      flash: 'bg-[#99F6E4]/85',
+                      ring1: 'border-[#2DD4BF]',
+                      ring2: 'border-[#C4B5FD]',
+                      dust: '#2DD4BF',
+                      kingRing: 'bg-teal-600/45 ring-[#C4B5FD]',
+                      text: 'text-[#2DD4BF]',
+                    },
+                    solar_crown: {
+                      label: 'Solar Crown',
+                      flash: 'bg-[#FEF08A]/90',
+                      ring1: 'border-[#FACC15]',
+                      ring2: 'border-[#F59E0B]',
+                      dust: '#FACC15',
+                      kingRing: 'bg-amber-500/50 ring-[#FEF08A]',
+                      text: 'text-[#FACC15]',
+                    },
+                  };
+                  const vfx = vfxMap[key] ?? vfxMap.standard;
                   const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
                   return (
                     <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 relative flex items-center justify-between px-4 bg-[#121212]">
@@ -333,13 +408,7 @@ export function ShopPage() {
                                 className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
                               >
                                 <span
-                                  className={`absolute w-9 h-9 rounded-full animate-impact-flash ${
-                                    isEmerald
-                                      ? 'bg-[#6EE7B7]/80'
-                                      : isLightning
-                                        ? 'bg-[#FB7185]/85'
-                                        : 'bg-[#FFF7D6]/80'
-                                  }`}
+                                  className={`absolute w-9 h-9 rounded-full animate-impact-flash ${vfx.flash}`}
                                 />
                                 <span className="absolute inset-0 flex items-center justify-center animate-captured-shatter">
                                   <ChessPieceSvg type="p" color="b" pieceStyle={prefs.pieceStyle} className="w-7 h-7" />
@@ -347,22 +416,10 @@ export function ShopPage() {
                                 {isReel && (
                                   <>
                                     <span
-                                      className={`absolute w-11 h-11 rounded-full border-2 animate-reel-ring ${
-                                        isEmerald
-                                          ? 'border-[#10B981]'
-                                          : isLightning
-                                            ? 'border-[#F43F5E]'
-                                            : 'border-[#E8B400]'
-                                      }`}
+                                      className={`absolute w-11 h-11 rounded-full border-2 animate-reel-ring ${vfx.ring1}`}
                                     />
                                     <span
-                                      className={`absolute w-11 h-11 rounded-full border animate-reel-ring-delayed ${
-                                        isEmerald
-                                          ? 'border-[#6EE7B7]'
-                                          : isLightning
-                                            ? 'border-[#FFD54F]'
-                                            : 'border-[#FFF3B0]'
-                                      }`}
+                                      className={`absolute w-11 h-11 rounded-full border animate-reel-ring-delayed ${vfx.ring2}`}
                                     />
                                   </>
                                 )}
@@ -374,14 +431,7 @@ export function ShopPage() {
                                       {
                                         width: `${p.sizePx}px`,
                                         height: `${p.sizePx}px`,
-                                        backgroundColor:
-                                          isEmerald && p.id % 2 === 0
-                                            ? '#10B981'
-                                            : isLightning && p.id % 2 === 0
-                                              ? '#F43F5E'
-                                              : (isCinema || isLightning) && p.id % 3 === 0
-                                                ? '#E8B400'
-                                                : p.color,
+                                        backgroundColor: isReel && p.id % 2 === 0 ? vfx.dust : p.color,
                                         animationDelay: `${p.delayMs}ms`,
                                         '--dust-x': `${p.dxPx}px`,
                                         '--dust-y': `${p.dyPx}px`,
@@ -405,36 +455,16 @@ export function ShopPage() {
                           <ChessPieceSvg type="k" color="b" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />
                           {isPlaying && isReel && (
                             <span
-                              className={`absolute inset-0 pointer-events-none ring-2 ring-inset ${
-                                isEmerald
-                                  ? 'bg-emerald-600/40 ring-emerald-400'
-                                  : isLightning
-                                    ? 'bg-rose-600/55 ring-[#FFD54F]'
-                                    : 'bg-rose-600/45 ring-rose-500'
-                              }`}
+                              className={`absolute inset-0 pointer-events-none ring-2 ring-inset ${vfx.kingRing}`}
                             />
                           )}
                         </div>
                       </div>
 
                       <div className="pl-3 flex-1 flex flex-col items-end gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                            isEmerald
-                              ? 'text-[#34D399]'
-                              : isLightning
-                                ? 'text-[#FB7185]'
-                                : 'text-[#E8B400]'
-                          }`}
-                        >
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold ${vfx.text}`}>
                           <Sparkles size={13} />
-                          {isEmerald
-                            ? 'Emerald Surge'
-                            : isLightning
-                              ? 'Royal Lightning'
-                              : isCinema
-                                ? 'Reel Impact'
-                                : 'Standard'}
+                          {vfx.label}
                         </span>
                         <button
                           type="button"

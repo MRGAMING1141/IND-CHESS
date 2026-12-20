@@ -1,36 +1,95 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chess } from 'chess.js';
+import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import {
   ArrowLeft,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  Compass,
+  Copy,
   Cpu,
   Download,
+  FlipVertical2,
   Loader2,
+  Pause,
   Play,
+  RotateCcw,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
 import { EvalBar } from '../components/EvalBar';
+import { EvalGraph } from '../components/EvalGraph';
 import { MatchOverviewCard } from '../components/MatchOverviewCard';
+import { CapturedMaterialStrip } from '../components/CapturedMaterialStrip';
 import { engineClient } from '../chess/engineClient';
 import { summarizeMoveQualities } from '../chess/analysisShare';
+import {
+  buildMoveSheetRows,
+  describeCoachMove,
+  findNextKeyMomentPly,
+} from '../chess/evalGraph';
 import { classifyReelMoveEvent } from '../chess/reelLogic';
+import { computeCapturedMaterial } from '../chess/material';
+import { detectOpeningFromMoves, formatOpeningLabel } from '../chess/openings';
+import { chessSound } from '../chess/sound';
 import { validatePgnInput } from '../chess/validation';
 import type { AnalysisReportSummary, MoveClassification } from '../chess/types';
 
-const CLASS_STYLE: Record<MoveClassification, { label: string; color: string; mark: string }> = {
-  brilliant: { label: 'Brilliant', color: 'text-cyan-400', mark: '!!' },
-  best: { label: 'Best', color: 'text-emerald-600 dark:text-emerald-400', mark: '★' },
-  excellent: { label: 'Excellent', color: 'text-[#779952]', mark: '!' },
-  tricky: { label: 'Tricky', color: 'text-[#B58900] dark:text-[#E8B400]', mark: '!?' },
-  good: { label: 'Good', color: 'text-[#52555E] dark:text-[#9CA3AF]', mark: '' },
-  inaccuracy: { label: 'Inaccuracy', color: 'text-amber-600 dark:text-amber-400', mark: '?!' },
-  mistake: { label: 'Mistake', color: 'text-orange-600 dark:text-orange-400', mark: '?' },
-  blunder: { label: 'Blunder', color: 'text-red-600 dark:text-red-400', mark: '??' },
+const CLASS_STYLE: Record<
+  MoveClassification,
+  { label: string; color: string; cellTint: string; mark: string }
+> = {
+  brilliant: {
+    label: 'Brilliant',
+    color: 'text-cyan-500 dark:text-cyan-400',
+    cellTint: 'bg-cyan-500/12 text-cyan-600 dark:text-cyan-300',
+    mark: '!!',
+  },
+  best: {
+    label: 'Best',
+    color: 'text-emerald-600 dark:text-emerald-400',
+    cellTint: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    mark: '★',
+  },
+  excellent: {
+    label: 'Excellent',
+    color: 'text-[#668443] dark:text-[#8FB565]',
+    cellTint: '',
+    mark: '!',
+  },
+  tricky: {
+    label: 'Tricky',
+    color: 'text-[#B58900] dark:text-[#E8B400]',
+    cellTint: '',
+    mark: '!?',
+  },
+  good: {
+    label: 'Good',
+    color: 'text-[#52555E] dark:text-[#9CA3AF]',
+    cellTint: '',
+    mark: '',
+  },
+  inaccuracy: {
+    label: 'Inaccuracy',
+    color: 'text-amber-600 dark:text-amber-400',
+    cellTint: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    mark: '?!',
+  },
+  mistake: {
+    label: 'Mistake',
+    color: 'text-orange-600 dark:text-orange-400',
+    cellTint: 'bg-orange-500/12 text-orange-700 dark:text-orange-300',
+    mark: '?',
+  },
+  blunder: {
+    label: 'Blunder',
+    color: 'text-rose-600 dark:text-rose-400',
+    cellTint: 'bg-rose-500/14 text-rose-700 dark:text-rose-300',
+    mark: '??',
+  },
 };
 
 function extractFenHeader(pgn: string): string | null {
@@ -39,14 +98,21 @@ function extractFenHeader(pgn: string): string | null {
 }
 
 export function AnalysisPage() {
-  const { analysisPgn, setAnalysisPgn, prefs, notify, setPage, profile, recordQuestEvent } = useApp();
+  const { analysisPgn, setAnalysisPgn, prefs, notify, setPage, profile, recordQuestEvent } =
+    useApp();
   const [pgnDraft, setPgnDraft] = useState(analysisPgn);
   const [loadedPgn, setLoadedPgn] = useState(analysisPgn);
   const [plyIndex, setPlyIndex] = useState(0);
+  const [orientation, setOrientation] = useState<'white' | 'black'>('white');
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [exploreFen, setExploreFen] = useState<string | null>(null);
+  const [exploreLastMove, setExploreLastMove] = useState<{ from: string; to: string } | null>(null);
+  const [exploreHistory, setExploreHistory] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState<AnalysisReportSummary | null>(null);
   const [pgnError, setPgnError] = useState<string | null>(null);
   const autoAnalyzedRef = useRef<string | null>(null);
+  const moveListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (analysisPgn && analysisPgn !== loadedPgn) {
@@ -54,6 +120,10 @@ export function AnalysisPage() {
       setLoadedPgn(analysisPgn);
       setReport(null);
       setPlyIndex(0);
+      setExploreFen(null);
+      setExploreLastMove(null);
+      setExploreHistory([]);
+      setIsAutoPlaying(false);
     }
   }, [analysisPgn, loadedPgn]);
 
@@ -99,12 +169,19 @@ export function AnalysisPage() {
       const headers = g.header();
       const result =
         headers.Result ||
-        (g.isCheckmate() ? (g.turn() === 'w' ? '0-1' : '1-0') : g.isDraw() ? '1/2-1/2' : '*');
+        (g.isCheckmate()
+          ? g.turn() === 'w'
+            ? '0-1'
+            : '1-0'
+          : g.isDraw()
+            ? '1/2-1/2'
+            : '*');
       return {
         whiteName: headers.White && headers.White !== '?' ? headers.White : 'White',
         blackName: headers.Black && headers.Black !== '?' ? headers.Black : 'Black',
         result,
-        timeControl: headers.TimeControl && headers.TimeControl !== '?' ? headers.TimeControl : undefined,
+        timeControl:
+          headers.TimeControl && headers.TimeControl !== '?' ? headers.TimeControl : undefined,
       };
     } catch {
       return { whiteName: 'White', blackName: 'Black', result: '*', timeControl: undefined };
@@ -113,7 +190,148 @@ export function AnalysisPage() {
 
   const safePly = Math.min(plyIndex, positions.length - 1);
   const currentPos = positions[safePly] ?? positions[0];
-  const currentAnalysis = report?.moves[safePly - 1] ?? null;
+  const activeFen = exploreFen ?? currentPos.fen;
+  const activeLastMove = exploreFen
+    ? exploreLastMove
+    : currentPos.from && currentPos.to
+      ? { from: currentPos.from, to: currentPos.to }
+      : null;
+  const currentAnalysis = exploreFen ? null : report?.moves[safePly - 1] ?? null;
+
+  const isExploring = exploreFen !== null;
+
+  const capturedMaterial = useMemo(() => computeCapturedMaterial(activeFen), [activeFen]);
+  const openingMatch = useMemo(
+    () => detectOpeningFromMoves(positions.slice(1, Math.max(1, safePly + 1)).map((p) => p.san)),
+    [positions, safePly],
+  );
+  const moveRows = useMemo(
+    () => buildMoveSheetRows(positions, report?.moves ?? null),
+    [positions, report],
+  );
+  const coachVerdict = useMemo(
+    () => (currentAnalysis ? describeCoachMove(currentAnalysis) : null),
+    [currentAnalysis],
+  );
+
+  // Stop auto-play if exploring or at end of game
+  useEffect(() => {
+    if (!isAutoPlaying) return;
+    if (isExploring || safePly >= positions.length - 1) {
+      setIsAutoPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const next = Math.min(positions.length - 1, safePly + 1);
+      const nextSan = positions[next]?.san ?? '';
+      if (nextSan.includes('#')) chessSound.playCheck();
+      else if (nextSan.includes('+')) chessSound.playCheck();
+      else if (nextSan.includes('x')) chessSound.playCapture();
+      else if (nextSan.includes('O-O')) chessSound.playCastle();
+      else chessSound.playMove();
+      setPlyIndex(next);
+    }, 820);
+    return () => window.clearTimeout(timer);
+  }, [isAutoPlaying, isExploring, safePly, positions]);
+
+  // Keep active move visible in the two-column move sheet
+  useEffect(() => {
+    const container = moveListRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector<HTMLElement>('[data-active-ply="true"]');
+    if (activeEl) {
+      activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [safePly]);
+
+  // Keyboard shortcuts matching Chess.com Analysis
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setIsAutoPlaying(false);
+        setExploreFen(null);
+        setExploreHistory([]);
+        setPlyIndex((p) => Math.max(0, p - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setIsAutoPlaying(false);
+        setExploreFen(null);
+        setExploreHistory([]);
+        setPlyIndex((p) => Math.min(positions.length - 1, p + 1));
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setIsAutoPlaying(false);
+        setExploreFen(null);
+        setExploreHistory([]);
+        setPlyIndex(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setIsAutoPlaying(false);
+        setExploreFen(null);
+        setExploreHistory([]);
+        setPlyIndex(positions.length - 1);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        if (isExploring) return;
+        setIsAutoPlaying((playing) => {
+          if (!playing && safePly >= positions.length - 1) {
+            setPlyIndex(0);
+          }
+          return !playing;
+        });
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setOrientation((o) => (o === 'white' ? 'black' : 'white'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [positions.length, safePly, isExploring]);
+
+  function selectPly(nextPly: number) {
+    setIsAutoPlaying(false);
+    setExploreFen(null);
+    setExploreLastMove(null);
+    setExploreHistory([]);
+    setPlyIndex(Math.max(0, Math.min(positions.length - 1, nextPly)));
+  }
+
+  function handleExploreMove(from: Square, to: Square, promotion?: PieceSymbol) {
+    try {
+      const g = new Chess(activeFen);
+      const mv = g.move({ from, to, promotion: promotion ?? 'q' });
+      if (!mv) return;
+      setIsAutoPlaying(false);
+      setExploreFen(g.fen());
+      setExploreLastMove({ from: mv.from, to: mv.to });
+      setExploreHistory((h) => [...h, mv.san]);
+      if (mv.captured) chessSound.playCapture();
+      else if (mv.san.includes('O-O')) chessSound.playCastle();
+      else if (mv.san.includes('+')) chessSound.playCheck();
+      else chessSound.playMove();
+    } catch {
+      // Ignore invalid sandbox moves
+    }
+  }
+
+  function handleResetExplore() {
+    setExploreFen(null);
+    setExploreLastMove(null);
+    setExploreHistory([]);
+  }
+
+  function handleJumpKeyMoment(direction: 'next' | 'prev', filter: 'errors' | 'all' = 'errors') {
+    if (!report?.moves.length) return;
+    const nextPly = findNextKeyMomentPly(report.moves, safePly, direction, filter);
+    if (nextPly !== null) {
+      selectPly(nextPly);
+    } else {
+      notify('No key moments of that type found in this game.', 'info');
+    }
+  }
 
   function handleImportPgn(e: React.FormEvent) {
     e.preventDefault();
@@ -127,6 +345,9 @@ export function AnalysisPage() {
     setAnalysisPgn(pgnDraft.trim());
     setReport(null);
     setPlyIndex(0);
+    setExploreFen(null);
+    setExploreHistory([]);
+    setIsAutoPlaying(false);
     notify(`Loaded ${check.moves.length} half-moves for review.`, 'success');
   }
 
@@ -188,15 +409,33 @@ export function AnalysisPage() {
     notify('PGN copied to clipboard.', 'success');
   }
 
+  function handleCopyFen() {
+    void navigator.clipboard?.writeText(activeFen);
+    notify('Current position FEN copied.', 'success');
+  }
+
+  const topPlayer = orientation === 'white'
+    ? { name: gameMeta.blackName, captured: capturedMaterial.blackCaptured, lead: capturedMaterial.blackLead, color: 'w' as const, testId: 'analysis-black-material' }
+    : { name: gameMeta.whiteName, captured: capturedMaterial.whiteCaptured, lead: capturedMaterial.whiteLead, color: 'b' as const, testId: 'analysis-white-material' };
+  const bottomPlayer = orientation === 'white'
+    ? { name: gameMeta.whiteName, captured: capturedMaterial.whiteCaptured, lead: capturedMaterial.whiteLead, color: 'b' as const, testId: 'analysis-white-material' }
+    : { name: gameMeta.blackName, captured: capturedMaterial.blackCaptured, lead: capturedMaterial.blackLead, color: 'w' as const, testId: 'analysis-black-material' };
+
+  const currentEvalCp = currentAnalysis ? currentAnalysis.evalAfterCp : report?.moves[safePly - 1]?.evalAfterCp ?? 0;
+
+  const moveBtnClass =
+    'px-2 py-1.5 rounded-md font-mono-num text-xs text-left truncate transition-colors flex items-center justify-between gap-1';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
-            Game Analysis
+            Game Review
           </h1>
           <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
-            Fast tactical engine review with Best, Excellent, Tricky, Blunder breakdown and 1-tap shareable match cards.
+            Review every swing with the advantage graph, coach feedback, and a live what-if board.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -206,15 +445,23 @@ export function AnalysisPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#E8B400]"
           >
             <ArrowLeft size={14} />
-            Leave to Play
+            Play
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyFen}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#E8B400]"
+          >
+            <Copy size={13} />
+            Copy FEN
           </button>
           <button
             type="button"
             onClick={handleExportPgn}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#E8B400]"
           >
-            <Download size={14} />
-            Export PGN
+            <Download size={13} />
+            Copy PGN
           </button>
           <button
             type="button"
@@ -224,15 +471,43 @@ export function AnalysisPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
           >
             {analyzing ? <Loader2 size={14} className="animate-spin" /> : <Cpu size={14} />}
-            {analyzing ? 'Analyzing...' : 'Run fast analysis'}
+            {analyzing ? 'Analyzing...' : 'Run Review'}
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 max-w-[630px] w-full mx-auto lg:mx-0 space-y-3">
+        {/* Left: Board + EvalBar + Player Bars + Replay Controls */}
+        <div className="lg:col-span-7 max-w-[640px] w-full mx-auto lg:mx-0 space-y-2.5">
+          {/* Top Player Bar + Opening */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 min-h-[24px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] truncate">
+                {topPlayer.name}
+              </span>
+              <CapturedMaterialStrip
+                testId={topPlayer.testId}
+                captured={topPlayer.captured}
+                advantage={topPlayer.lead}
+                capturedColor={topPlayer.color}
+              />
+            </div>
+            {openingMatch && (
+              <div
+                data-testid="analysis-opening-badge"
+                className="flex items-center gap-1.5 text-[11px] text-[#52555E] dark:text-[#9CA3AF] truncate max-w-full"
+              >
+                <span className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400]">
+                  {openingMatch.eco}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate font-medium">{formatOpeningLabel(openingMatch)}</span>
+              </div>
+            )}
+          </div>
+
           <div className="flex items-stretch gap-2.5">
-            <EvalBar evalCpWhite={currentAnalysis ? currentAnalysis.evalAfterCp : 0} />
+            <EvalBar evalCpWhite={currentEvalCp} orientation={orientation} />
             <div className="flex-1 min-w-0">
               {(() => {
                 const meme = currentAnalysis
@@ -245,7 +520,8 @@ export function AnalysisPage() {
                   : null;
                 return (
                   <ChessBoard
-                    fen={currentPos.fen}
+                    fen={activeFen}
+                    orientation={orientation}
                     boardTheme={prefs.boardTheme}
                     pieceStyle={prefs.pieceStyle}
                     animationStyle={prefs.pieceAnimation}
@@ -253,11 +529,10 @@ export function AnalysisPage() {
                     reelContext="analysis"
                     reelMode={prefs.reelMode}
                     reelSpeed={prefs.reelSpeed}
-                    showHintArrows={prefs.showHintArrows}
                     reelMoveBadge={
-                      currentAnalysis && currentPos.to && meme?.badge
+                      currentAnalysis && activeLastMove?.to && meme?.badge
                         ? {
-                            square: currentPos.to,
+                            square: activeLastMove.to,
                             badge: meme.badge,
                             key: `ana-${safePly}-${meme.badge}`,
                           }
@@ -267,13 +542,11 @@ export function AnalysisPage() {
                       meme?.text ? { text: meme.text, key: `ana-txt-${safePly}` } : null
                     }
                     showCoordinates={prefs.showCoordinates}
-                    interactive={false}
-                    lastMove={
-                      currentPos.from && currentPos.to
-                        ? { from: currentPos.from, to: currentPos.to }
-                        : null
-                    }
+                    interactive={true}
+                    allowedColor="both"
+                    lastMove={activeLastMove}
                     hintMove={
+                      !isExploring &&
                       currentAnalysis &&
                       currentAnalysis.classification !== 'best' &&
                       currentAnalysis.classification !== 'brilliant'
@@ -283,21 +556,66 @@ export function AnalysisPage() {
                           }
                         : null
                     }
-                    onMove={() => {}}
+                    onMove={handleExploreMove}
                   />
                 );
               })()}
             </div>
           </div>
 
+          {/* Bottom Player Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 min-h-[20px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] truncate">
+                {bottomPlayer.name}
+              </span>
+              <CapturedMaterialStrip
+                testId={bottomPlayer.testId}
+                captured={bottomPlayer.captured}
+                advantage={bottomPlayer.lead}
+                capturedColor={bottomPlayer.color}
+              />
+            </div>
+            <span className="text-[11px] text-[#6B7280] hidden sm:inline">
+              Right-click squares to highlight · Drag pieces to explore
+            </span>
+          </div>
+
+          {/* Sandbox Explore Banner */}
+          {isExploring && (
+            <div
+              data-testid="analysis-explore-banner"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Compass size={15} className="text-amber-500 shrink-0" />
+                <span className="font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                  Exploring variation
+                </span>
+                <span className="font-mono-num text-[#52555E] dark:text-[#D1D5DB] truncate">
+                  {exploreHistory.join(' ')}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetExplore}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E8B400] text-[#0F0F0F] font-bold hover:bg-[#D4A400]"
+              >
+                <RotateCcw size={12} />
+                Back to game
+              </button>
+            </div>
+          )}
+
           {/* Replay Navigation Bar */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] px-3 py-2">
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] px-2.5 py-2">
+            <div className="flex items-center gap-0.5">
               <button
                 type="button"
                 aria-label="First move"
-                onClick={() => setPlyIndex(0)}
-                disabled={safePly === 0}
+                title="First move (Home)"
+                onClick={() => selectPly(0)}
+                disabled={safePly === 0 && !isExploring}
                 className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronFirst size={17} />
@@ -305,17 +623,36 @@ export function AnalysisPage() {
               <button
                 type="button"
                 aria-label="Previous move"
-                onClick={() => setPlyIndex((p) => Math.max(0, p - 1))}
-                disabled={safePly === 0}
+                title="Previous move (←)"
+                onClick={() => selectPly(safePly - 1)}
+                disabled={safePly === 0 && !isExploring}
                 className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronLeft size={17} />
               </button>
               <button
                 type="button"
+                data-testid="analysis-autoplay-btn"
+                aria-label={isAutoPlaying ? 'Pause replay' : 'Auto-play replay'}
+                title={isAutoPlaying ? 'Pause (Space)' : 'Auto-play (Space)'}
+                onClick={() => {
+                  if (isExploring) handleResetExplore();
+                  setIsAutoPlaying((playing) => {
+                    if (!playing && safePly >= positions.length - 1) setPlyIndex(0);
+                    return !playing;
+                  });
+                }}
+                disabled={positions.length <= 1}
+                className="p-2 rounded-lg bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] hover:bg-[#E8B400]/25 disabled:opacity-35"
+              >
+                {isAutoPlaying ? <Pause size={17} /> : <Play size={17} />}
+              </button>
+              <button
+                type="button"
                 aria-label="Next move"
-                onClick={() => setPlyIndex((p) => Math.min(positions.length - 1, p + 1))}
-                disabled={safePly >= positions.length - 1}
+                title="Next move (→)"
+                onClick={() => selectPly(safePly + 1)}
+                disabled={safePly >= positions.length - 1 && !isExploring}
                 className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronRight size={17} />
@@ -323,107 +660,222 @@ export function AnalysisPage() {
               <button
                 type="button"
                 aria-label="Last move"
-                onClick={() => setPlyIndex(positions.length - 1)}
-                disabled={safePly >= positions.length - 1}
+                title="Last move (End)"
+                onClick={() => selectPly(positions.length - 1)}
+                disabled={safePly >= positions.length - 1 && !isExploring}
                 className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922] disabled:opacity-35"
               >
                 <ChevronLast size={17} />
               </button>
+              <div className="w-px h-5 bg-[#E5E5E2] dark:bg-[#2C303C] mx-1" aria-hidden="true" />
+              <button
+                type="button"
+                data-testid="analysis-flip-btn"
+                aria-label="Flip board"
+                title="Flip board (F)"
+                onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+                className="p-2 rounded-lg hover:bg-[#F5F5F3] dark:hover:bg-[#1E2922]"
+              >
+                <FlipVertical2 size={16} />
+              </button>
             </div>
-            <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
-              Move {safePly} / {positions.length - 1} · {currentPos.san}
+            <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF] pr-1">
+              {isExploring
+                ? 'Variation'
+                : `Move ${safePly} / ${positions.length - 1} · ${currentPos.san}`}
             </span>
           </div>
+
+          {/* Interactive Advantage Graph */}
+          {report && report.moves.length > 0 && (
+            <EvalGraph
+              moves={report.moves}
+              activePly={safePly}
+              onSelectPly={selectPly}
+            />
+          )}
         </div>
 
+        {/* Right: Coach Verdict + Key Moments + 2-Col Move Sheet + Summary Card + PGN */}
         <aside className="lg:col-span-5 space-y-4">
+          {/* Coach Verdict & Key Moments Navigator */}
+          {report && (
+            <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-3">
+              {coachVerdict && currentAnalysis ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+                      {currentAnalysis.moveNumber}.{currentAnalysis.color === 'b' ? '..' : ''}{' '}
+                      {currentAnalysis.san}
+                    </span>
+                    <span
+                      className={`text-xs font-bold ${CLASS_STYLE[currentAnalysis.classification].color}`}
+                    >
+                      {CLASS_STYLE[currentAnalysis.classification].label}{' '}
+                      {CLASS_STYLE[currentAnalysis.classification].mark}
+                    </span>
+                  </div>
+                  <h2 className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                    {coachVerdict.headline}
+                  </h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] leading-relaxed">
+                    {coachVerdict.detail}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <h2 className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                    {isExploring ? 'Free Exploration Mode' : 'Starting Position'}
+                  </h2>
+                  <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                    Click any move, scrub the advantage graph, or jump straight to key moments below.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-1 border-t border-[#ECECE8] dark:border-[#242731]">
+                <button
+                  type="button"
+                  data-testid="analysis-prev-mistake-btn"
+                  onClick={() => handleJumpKeyMoment('prev', 'errors')}
+                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
+                >
+                  <ChevronLeft size={13} />
+                  Prev mistake
+                </button>
+                <button
+                  type="button"
+                  data-testid="analysis-next-mistake-btn"
+                  onClick={() => handleJumpKeyMoment('next', 'errors')}
+                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
+                >
+                  Next mistake
+                  <ChevronRight size={13} />
+                </button>
+                <button
+                  type="button"
+                  data-testid="analysis-key-moment-btn"
+                  onClick={() => handleJumpKeyMoment('next', 'all')}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#E8B400]/12 text-[#9E7500] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/20"
+                >
+                  <Sparkles size={13} />
+                  Jump to next key moment
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Classic Two-Column Move Sheet */}
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Move Sheet</h2>
+              <span className="text-[11px] font-mono-num text-[#6B7280]">
+                {moveRows.length} moves
+              </span>
+            </div>
+            <div
+              ref={moveListRef}
+              data-testid="analysis-move-sheet"
+              className="max-h-80 overflow-y-auto scroll-py-1 divide-y divide-[#F0F0EC] dark:divide-[#20232B] pr-1"
+            >
+              {moveRows.length === 0 ? (
+                <p className="text-xs text-[#6B7280] py-3">Load a PGN below to inspect moves.</p>
+              ) : (
+                moveRows.map((row) => {
+                  const wActive = !isExploring && row.white?.ply === safePly;
+                  const bActive = !isExploring && row.black?.ply === safePly;
+                  const wCls = row.white?.classification
+                    ? CLASS_STYLE[row.white.classification].cellTint
+                    : '';
+                  const bCls = row.black?.classification
+                    ? CLASS_STYLE[row.black.classification].cellTint
+                    : '';
+
+                  return (
+                    <div
+                      key={row.moveNumber}
+                      className="grid grid-cols-[32px_1fr_1fr] items-center gap-1 py-0.5 text-xs"
+                    >
+                      <span className="font-mono-num text-[#8A8F98] text-[11px] pl-1">
+                        {row.moveNumber}.
+                      </span>
+                      {row.white ? (
+                        <button
+                          type="button"
+                          data-active-ply={wActive ? 'true' : undefined}
+                          onClick={() => selectPly(row.white!.ply)}
+                          className={`${moveBtnClass} ${
+                            wActive
+                              ? 'bg-[#E8B400] text-[#0F0F0F] font-bold'
+                              : `${wCls} hover:bg-[#F3F4F6] dark:hover:bg-[#232630]`
+                          }`}
+                        >
+                          <span className="truncate">{row.white.san}</span>
+                          {row.white.mark && (
+                            <span className="text-[10px] font-bold shrink-0 opacity-90">
+                              {row.white.mark}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      {row.black ? (
+                        <button
+                          type="button"
+                          data-active-ply={bActive ? 'true' : undefined}
+                          onClick={() => selectPly(row.black!.ply)}
+                          className={`${moveBtnClass} ${
+                            bActive
+                              ? 'bg-[#E8B400] text-[#0F0F0F] font-bold'
+                              : `${bCls} hover:bg-[#F3F4F6] dark:hover:bg-[#232630]`
+                          }`}
+                        >
+                          <span className="truncate">{row.black.san}</span>
+                          {row.black.mark && (
+                            <span className="text-[10px] font-bold shrink-0 opacity-90">
+                              {row.black.mark}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
           {/* Shareable Engine Match Overview Card */}
           {report && (
             <div className="space-y-3">
               <MatchOverviewCard
                 whiteName={gameMeta.whiteName}
                 blackName={gameMeta.blackName}
-                whiteCreatorVerified={Boolean(profile?.creatorTick && gameMeta.whiteName === profile.username)}
-                blackCreatorVerified={Boolean(profile?.creatorTick && gameMeta.blackName === profile.username)}
+                whiteCreatorVerified={Boolean(
+                  profile?.creatorTick && gameMeta.whiteName === profile.username,
+                )}
+                blackCreatorVerified={Boolean(
+                  profile?.creatorTick && gameMeta.blackName === profile.username,
+                )}
                 result={gameMeta.result}
                 timeControl={gameMeta.timeControl}
                 summary={report}
                 onNotify={notify}
               />
 
-              {currentAnalysis && (
-                <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-3.5 text-xs space-y-1">
-                  <div>
-                    <span className="font-semibold">
-                      {currentAnalysis.moveNumber}.{currentAnalysis.color === 'b' ? '..' : ''}{' '}
-                      {currentAnalysis.san}
-                    </span>
-                    <span className="mx-1.5">·</span>
-                    <span className={`font-bold ${CLASS_STYLE[currentAnalysis.classification].color}`}>
-                      {CLASS_STYLE[currentAnalysis.classification].label}{' '}
-                      {CLASS_STYLE[currentAnalysis.classification].mark}
-                    </span>
-                    <span className="text-[#52555E] dark:text-[#9CA3AF] ml-1.5 font-mono-num">
-                      ({currentAnalysis.cpLoss} cp loss)
-                    </span>
-                  </div>
-                  <div className="text-[#52555E] dark:text-[#9CA3AF]">
-                    Best move:{' '}
-                    <strong className="font-mono-num text-[#141518] dark:text-[#F4F5F7]">
-                      {currentAnalysis.bestMoveSan}
-                    </strong>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPage('Play')}
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
-                >
-                  <Play size={13} />
-                  Play New Match
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPage('Play')}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
-                >
-                  Leave
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setPage('Play')}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+              >
+                <Play size={13} />
+                Play New Match
+              </button>
             </div>
           )}
-
-          {/* Clickable Move List */}
-          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4">
-            <h2 className="text-sm font-semibold mb-2">Move Timeline</h2>
-            <div className="max-h-52 overflow-y-auto flex flex-wrap gap-1.5">
-              {positions.slice(1).map((pos, idx) => {
-                const ply = idx + 1;
-                const ann = report?.moves[idx];
-                const isSelected = ply === safePly;
-                const badge = ann ? CLASS_STYLE[ann.classification].mark : '';
-                return (
-                  <button
-                    key={ply}
-                    type="button"
-                    onClick={() => setPlyIndex(ply)}
-                    className={`px-2 py-1 rounded-md font-mono-num text-xs transition-colors ${
-                      isSelected
-                        ? 'bg-[#E8B400] text-[#0F0F0F] font-bold'
-                        : 'bg-[#F8F8F6] dark:bg-[#1E1E1E] hover:bg-[#EAEFE8] dark:hover:bg-[#262626]'
-                    }`}
-                  >
-                    {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}
-                    {pos.san}
-                    {badge}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* PGN Importer */}
           <form
@@ -435,7 +887,7 @@ export function AnalysisPage() {
             </label>
             <textarea
               id="pgn-import"
-              rows={4}
+              rows={3}
               value={pgnDraft}
               onChange={(e) => setPgnDraft(e.target.value)}
               placeholder="Paste standard PGN move notation..."
@@ -455,4 +907,3 @@ export function AnalysisPage() {
     </div>
   );
 }
-

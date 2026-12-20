@@ -35,6 +35,8 @@ import {
   saveLocalPuzzleProgress,
   saveOwnedShopItems,
   savePlayerWallet,
+  loadWeeklyChallenges,
+  saveWeeklyChallenges,
   VALID_ANIMATION_PACKS,
   VALID_ANIMATIONS,
   VALID_BOARDS,
@@ -53,6 +55,15 @@ import {
   type QuestEventKind,
   type QuestStreakSummary,
 } from '../chess/quests';
+import {
+  claimWeeklyAllClearBonus,
+  claimWeeklyChallenge,
+  getWeeklySummary,
+  recordWeeklyProgress,
+  type WeeklyChallengeId,
+  type WeeklyChallengeProgressRecord,
+  type WeeklySummary,
+} from '../chess/weeklyChallenges';
 import {
   attemptUseHint,
   computeDailyHintsStatus,
@@ -242,6 +253,10 @@ interface AppContextValue {
   recordQuestEvent: (event: QuestEventKind) => void;
   claimDailyQuest: (questId: DailyQuestId) => boolean;
   claimDailyQuestBonus: () => boolean;
+  weeklyChallenges: WeeklyChallengeProgressRecord;
+  weeklySummary: WeeklySummary;
+  claimWeeklyChallengeItem: (id: WeeklyChallengeId) => boolean;
+  claimWeeklyBonus: () => boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -372,9 +387,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [dailyQuests, setDailyQuests] = useState<DailyQuestProgressRecord>(() => loadDailyQuests(null));
   const questStreakSummary = useMemo(() => getQuestStreakSummary(dailyQuests), [dailyQuests]);
 
+  const [weeklyChallenges, setWeeklyChallenges] = useState<WeeklyChallengeProgressRecord>(() =>
+    loadWeeklyChallenges(null),
+  );
+  const weeklySummary = useMemo(() => getWeeklySummary(weeklyChallenges), [weeklyChallenges]);
+
   useEffect(() => {
     setDailyHintsState(loadDailyHints(profile?.uid ?? null));
     setDailyQuests(loadDailyQuests(profile?.uid ?? null));
+    setWeeklyChallenges(loadWeeklyChallenges(profile?.uid ?? null));
   }, [profile?.uid]);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -1166,6 +1187,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return res.nextState;
       });
+      setWeeklyChallenges((prev) => {
+        const res = recordWeeklyProgress(prev, event);
+        saveWeeklyChallenges(res.nextState, userUid);
+        if (res.newlyCompleted) {
+          notify(`Weekly challenge ready to claim: ${res.newlyCompleted.title}!`, 'success');
+        }
+        return res.nextState;
+      });
     },
     [profile?.uid, notify],
   );
@@ -1202,6 +1231,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
     return true;
   }, [dailyQuests, profile?.uid, grantReward, notify]);
+
+  const claimWeeklyChallengeItem = useCallback(
+    (id: WeeklyChallengeId): boolean => {
+      const userUid = profile?.uid ?? null;
+      const res = claimWeeklyChallenge(weeklyChallenges, id);
+      if (!res.claimed || !res.reward) return false;
+      setWeeklyChallenges(res.nextState);
+      saveWeeklyChallenges(res.nextState, userUid);
+      grantReward(res.reward);
+      chessSound.playUiClick();
+      notify(
+        `Weekly reward claimed: +${res.reward.coins} Coins, +${res.reward.gems} Gems, +${res.reward.exp} EXP!`,
+        'success',
+      );
+      return true;
+    },
+    [weeklyChallenges, profile?.uid, grantReward, notify],
+  );
+
+  const claimWeeklyBonus = useCallback((): boolean => {
+    const userUid = profile?.uid ?? null;
+    const res = claimWeeklyAllClearBonus(weeklyChallenges);
+    if (!res.claimed || !res.reward) return false;
+    setWeeklyChallenges(res.nextState);
+    saveWeeklyChallenges(res.nextState, userUid);
+    grantReward(res.reward);
+    chessSound.playGameOver(true);
+    notify(
+      `Weekly All-Clear Chest! +${res.reward.coins} Coins, +${res.reward.gems} Gems, +${res.reward.exp} EXP!`,
+      'success',
+    );
+    return true;
+  }, [weeklyChallenges, profile?.uid, grantReward, notify]);
 
   const effectiveUserElo = profile ? profile.rating : botStats.practiceElo;
   const adaptiveBot = useMemo(
@@ -1295,6 +1357,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         recordQuestEvent,
         claimDailyQuest,
         claimDailyQuestBonus,
+        weeklyChallenges,
+        weeklySummary,
+        claimWeeklyChallengeItem,
+        claimWeeklyBonus,
       }}
     >
       {children}
