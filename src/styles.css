@@ -99,6 +99,82 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
   border-color: #dfddd5;
 }
 
+/* Larger, more comfortable typography on laptops (1024px+) and desktop PCs (1440px+)
+   without altering html root font-size (keeps rem layout/board sizing intact) or mobile. */
+@media (min-width: 1024px) {
+  :root {
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-base: 1.0625rem;
+    --text-lg: 1.1875rem;
+    --text-xl: 1.3125rem;
+    --text-2xl: 1.5625rem;
+    --text-3xl: 1.9375rem;
+    --text-4xl: 2.375rem;
+  }
+
+  body {
+    font-size: 16.5px;
+  }
+
+  .text-\[10px\]:not(.board-grid *):not([aria-label^="Engine evaluation"] *):not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 11.5px;
+  }
+
+  .text-\[11px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 12.5px;
+  }
+
+  .text-\[13px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 14px;
+  }
+
+  .text-\[14px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 15px;
+  }
+
+  .text-\[15px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 16.5px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --text-xs: 0.875rem;
+    --text-sm: 1rem;
+    --text-base: 1.125rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.375rem;
+    --text-2xl: 1.625rem;
+    --text-3xl: 2rem;
+    --text-4xl: 2.5rem;
+  }
+
+  body {
+    font-size: 17px;
+  }
+
+  .text-\[10px\]:not(.board-grid *):not([aria-label^="Engine evaluation"] *):not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 12px;
+  }
+
+  .text-\[11px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 13px;
+  }
+
+  .text-\[13px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 14.5px;
+  }
+
+  .text-\[14px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 15.5px;
+  }
+
+  .text-\[15px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]):not([class*="xl:text-"]) {
+    font-size: 17.5px;
+  }
+}
+
 /* Clean quiet scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
