@@ -122,7 +122,11 @@ export function AnimationPreviewBoard({
                     ? 'Aurora Pulse FX'
                     : animationPack === 'solar_crown'
                       ? 'Solar Crown FX'
-                      : 'Standard FX';
+                      : animationPack === 'crimson_eclipse'
+                        ? 'Crimson Eclipse FX'
+                        : animationPack === 'obsidian_legend'
+                          ? 'Obsidian Legend FX'
+                          : 'Standard FX';
       setStatusNote(
         usedStyle === 'off'
           ? `Running "${scenario.label}" with Piece Animation Off`

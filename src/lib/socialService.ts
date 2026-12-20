@@ -32,12 +32,14 @@ import type {
   ActiveEventsConfig,
   AdminLogDoc,
   AnnouncementDoc,
+  ChessGameDoc,
   FriendRequestDoc,
   FriendshipDoc,
   NotificationDoc,
   ReportDoc,
   UserPublicProfile,
 } from '../chess/types';
+import { computeWinStreakLeaderboard, type WinStreakEntry } from '../chess/winStreak';
 
 export const LEADERBOARD_PAGE_SIZE = 20;
 
@@ -130,6 +132,48 @@ export async function fetchLeaderboardPage(options: {
       return { players: [], lastCursor: null, hasMore: false };
     }
   }
+}
+
+/**
+ * Computes the winning streak leaderboard from completed public matches.
+ * Uses only existing read rules (no Firestore schema or rules changes).
+ */
+export async function fetchWinStreakLeaderboard(): Promise<WinStreakEntry[]> {
+  let games: ChessGameDoc[] = [];
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'games'),
+        where('visibility', '==', 'public'),
+        where('status', '==', 'completed'),
+        limit(200),
+      ),
+    );
+    games = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }));
+  } catch {
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'games'), where('visibility', '==', 'public'), limit(200)),
+      );
+      games = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<ChessGameDoc, 'id'>) }))
+        .filter((g) => g.status === 'completed');
+    } catch {
+      return [];
+    }
+  }
+
+  let profiles: UserPublicProfile[] = [];
+  try {
+    const usersSnap = await getDocs(
+      query(collection(db, 'users'), where('status', '==', 'active'), limit(100)),
+    );
+    profiles = usersSnap.docs.map((d) => d.data() as UserPublicProfile);
+  } catch {
+    // Non-fatal: streak entries can still render names from game docs
+  }
+
+  return computeWinStreakLeaderboard(games, profiles);
 }
 
 export async function searchPlayerByUsername(rawQuery: string): Promise<UserPublicProfile[]> {

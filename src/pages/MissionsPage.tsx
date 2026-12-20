@@ -37,7 +37,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
     claimWeeklyBonus,
   } = useApp();
 
-  const dailyPreview = applyEventMultipliers({ coins: 60, gems: 12, exp: 40 }, activeEvents);
+  const dailyPreview = applyEventMultipliers({ coins: 40, gems: 6, exp: 35 }, activeEvents);
 
   const readyDailyCount =
     DAILY_QUEST_DEFINITIONS.filter(

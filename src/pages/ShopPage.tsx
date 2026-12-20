@@ -150,7 +150,7 @@ export function ShopPage() {
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#262626] shadow-xs">
             <CoinIcon size={18} />
             <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Coins</span>
-            <span className="font-mono-num text-sm font-bold text-[#B58900] dark:text-[#E8B400]">
+            <span className="font-mono-num text-sm font-bold text-[#8F6A00] dark:text-[#E8B400]">
               {formatAbbreviatedNumber(wallet.coins)}
             </span>
           </div>
@@ -389,6 +389,24 @@ export function ShopPage() {
                       kingRing: 'bg-amber-500/50 ring-[#FEF08A]',
                       text: 'text-[#FACC15]',
                     },
+                    crimson_eclipse: {
+                      label: 'Crimson Eclipse',
+                      flash: 'bg-[#FCA5A5]/85',
+                      ring1: 'border-[#DC2626]',
+                      ring2: 'border-[#F59E0B]',
+                      dust: '#DC2626',
+                      kingRing: 'bg-red-700/55 ring-[#F59E0B]',
+                      text: 'text-[#F87171]',
+                    },
+                    obsidian_legend: {
+                      label: 'Obsidian Legend',
+                      flash: 'bg-[#FDE68A]/90',
+                      ring1: 'border-[#E5B200]',
+                      ring2: 'border-[#A3A3A3]',
+                      dust: '#E5B200',
+                      kingRing: 'bg-amber-600/50 ring-[#E5B200]',
+                      text: 'text-[#E5B200]',
+                    },
                   };
                   const vfx = vfxMap[key] ?? vfxMap.standard;
                   const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
@@ -509,9 +527,15 @@ export function ShopPage() {
                         {item.category === 'animation' && <Sparkles size={15} />}
                       </span>
                       <span className="truncate">{item.name}</span>
-                      {item.badgeText === 'New' && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] shrink-0">
-                          New
+                      {(item.badgeText === 'New' || item.badgeText === 'Rare') && (
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                            item.badgeText === 'Rare'
+                              ? 'bg-[#4E7A45]/15 text-[#4E7A45] dark:text-[#78A66C]'
+                              : 'bg-[#E8B400]/20 text-[#8F6A00] dark:text-[#E8B400]'
+                          }`}
+                        >
+                          {item.badgeText}
                         </span>
                       )}
                     </h2>
@@ -527,12 +551,12 @@ export function ShopPage() {
                       <span
                         className={`font-mono-num text-xs font-bold inline-flex items-center gap-1 shrink-0 ${
                           item.currency === 'coins'
-                            ? 'text-[#B58900] dark:text-[#E8B400]'
+                            ? 'text-[#8F6A00] dark:text-[#E8B400]'
                             : 'text-[#0284C7] dark:text-[#38BDF8]'
                         }`}
                       >
                         {item.currency === 'coins' ? <CoinIcon size={14} /> : <GemIcon size={14} />}
-                        {item.price}
+                        {item.price.toLocaleString()}
                       </span>
                     )}
                   </div>
@@ -575,7 +599,7 @@ export function ShopPage() {
                   <span>{affordable ? 'Buy ·' : 'Need'}</span>
                   {item.currency === 'coins' ? <CoinIcon size={14} /> : <GemIcon size={14} />}
                   <span className="font-mono-num">
-                    {item.price} {item.currency === 'coins' ? 'Coins' : 'Gems'}
+                    {item.price.toLocaleString()} {item.currency === 'coins' ? 'Coins' : 'Gems'}
                   </span>
                 </button>
               )}

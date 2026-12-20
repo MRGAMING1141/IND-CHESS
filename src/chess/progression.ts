@@ -105,8 +105,8 @@ export interface DailyPuzzleStreakStatus {
 
 export function getDailyPuzzleBonusForStreak(streak: number): DailyPuzzleBonus {
   const safe = Number.isFinite(streak) ? Math.max(1, Math.floor(streak)) : 1;
-  const coins = 20 + Math.min(safe - 1, 7) * 5;
-  const gems = 4 + Math.floor(Math.min(safe - 1, 8) / 2);
+  const coins = 15 + Math.min(safe - 1, 7) * 4;
+  const gems = 3 + Math.floor(Math.min(safe - 1, 8) / 2);
   const exp = 25 + Math.min(safe - 1, 6) * 5;
   const tierLabel =
     safe >= 14

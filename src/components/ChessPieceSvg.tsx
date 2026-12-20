@@ -36,6 +36,9 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
   const isRoseCopper = pieceStyle === 'rose_copper';
   const isFrostCrystal = pieceStyle === 'frost_crystal';
   const isImperialBronze = pieceStyle === 'imperial_bronze';
+  const isOnyxIvory = pieceStyle === 'onyx_ivory';
+  const isAmethystCrown = pieceStyle === 'amethyst_crown';
+  const isGildedPlatinum = pieceStyle === 'gilded_platinum';
 
   const stroke = isRoyal
     ? isWhite
@@ -69,13 +72,25 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
                   ? isWhite
                     ? '#78350F'
                     : '#FCD34D'
-                  : isNeo
+                  : isOnyxIvory
                     ? isWhite
-                      ? '#141518'
-                      : '#090A0D'
-                    : isWhite
-                      ? '#181A20'
-                      : '#0A0B0E';
+                      ? '#44403C'
+                      : '#D4AF37'
+                    : isAmethystCrown
+                      ? isWhite
+                        ? '#581C87'
+                        : '#D8B4FE'
+                      : isGildedPlatinum
+                        ? isWhite
+                          ? '#374151'
+                          : '#F5D061'
+                        : isNeo
+                          ? isWhite
+                            ? '#141518'
+                            : '#090A0D'
+                          : isWhite
+                            ? '#181A20'
+                            : '#0A0B0E';
 
   const accent = isRoyal
     ? isWhite
@@ -109,13 +124,25 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
                   ? isWhite
                     ? '#B45309'
                     : '#FBBF24'
-                  : isNeo
+                  : isOnyxIvory
                     ? isWhite
-                      ? '#2B303A'
-                      : '#F4F5F7'
-                    : isWhite
-                      ? '#374151'
-                      : '#D4D8E0';
+                      ? '#9E7800'
+                      : '#F2C94C'
+                    : isAmethystCrown
+                      ? isWhite
+                        ? '#7E22CE'
+                        : '#C084FC'
+                      : isGildedPlatinum
+                        ? isWhite
+                          ? '#B58900'
+                          : '#FCD34D'
+                        : isNeo
+                          ? isWhite
+                            ? '#2B303A'
+                            : '#F4F5F7'
+                          : isWhite
+                            ? '#374151'
+                            : '#D4D8E0';
 
   const gemFill = isRoyal
     ? '#E8B400'
@@ -133,7 +160,13 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
                 ? '#38BDF8'
                 : isImperialBronze
                   ? '#D97706'
-                  : fill;
+                  : isOnyxIvory
+                    ? '#D4AF37'
+                    : isAmethystCrown
+                      ? '#9333EA'
+                      : isGildedPlatinum
+                        ? '#EAB308'
+                        : fill;
   const hasPremiumTrim =
     isRoyal ||
     isJade ||
@@ -142,7 +175,10 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
     isSapphireSilver ||
     isRoseCopper ||
     isFrostCrystal ||
-    isImperialBronze;
+    isImperialBronze ||
+    isOnyxIvory ||
+    isAmethystCrown ||
+    isGildedPlatinum;
   const strokeWidth = cartoonOutline
     ? 2.15
     : isNeo
@@ -272,6 +308,48 @@ export const ChessPieceSvg = React.memo(function ChessPieceSvg({
               <stop offset="0%" stopColor="#78350F" />
               <stop offset="52%" stopColor="#451A03" />
               <stop offset="100%" stopColor="#1C0B02" />
+            </linearGradient>
+          )
+        ) : isOnyxIvory ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFC" />
+              <stop offset="58%" stopColor="#F4EFE2" />
+              <stop offset="100%" stopColor="#DDD3B9" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#2B2A29" />
+              <stop offset="55%" stopColor="#141312" />
+              <stop offset="100%" stopColor="#070706" />
+            </linearGradient>
+          )
+        ) : isAmethystCrown ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FAF5FF" />
+              <stop offset="55%" stopColor="#E9D5FF" />
+              <stop offset="100%" stopColor="#C084FC" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#581C87" />
+              <stop offset="52%" stopColor="#3B0764" />
+              <stop offset="100%" stopColor="#1E0535" />
+            </linearGradient>
+          )
+        ) : isGildedPlatinum ? (
+          isWhite ? (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="55%" stopColor="#E5E7EB" />
+              <stop offset="100%" stopColor="#9CA3AF" />
+            </linearGradient>
+          ) : (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#374151" />
+              <stop offset="52%" stopColor="#181C22" />
+              <stop offset="100%" stopColor="#0A0C0F" />
             </linearGradient>
           )
         ) : isNeo ? (

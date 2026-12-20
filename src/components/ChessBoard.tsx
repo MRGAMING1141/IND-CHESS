@@ -1192,7 +1192,11 @@ export const ChessBoard = React.memo(function ChessBoard({
                             ? 'bg-[#0B1F24]/95 border-[#2DD4BF] text-[#C4B5FD]'
                             : animationPack === 'solar_crown'
                               ? 'bg-[#1F1704]/95 border-[#FACC15] text-[#FEF08A]'
-                              : 'bg-[#161616]/95 border-white/25 text-white'
+                              : animationPack === 'crimson_eclipse'
+                                ? 'bg-[#210A0E]/95 border-[#DC2626] text-[#FCD34D]'
+                                : animationPack === 'obsidian_legend'
+                                  ? 'bg-[#0D0F12]/95 border-[#E5B200] text-[#F7E59A]'
+                                  : 'bg-[#161616]/95 border-white/25 text-white'
               }`}
             >
               CHECKMATE!
@@ -1224,7 +1228,11 @@ export const ChessBoard = React.memo(function ChessBoard({
                             ? 'border-[#2DD4BF] ring-2 ring-[#A78BFA]/35'
                             : animationPack === 'solar_crown'
                               ? 'border-[#FACC15] ring-2 ring-[#FDE047]/45'
-                              : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
+                              : animationPack === 'crimson_eclipse'
+                                ? 'border-[#DC2626] ring-2 ring-[#F59E0B]/40'
+                                : animationPack === 'obsidian_legend'
+                                  ? 'border-[#E5B200] ring-2 ring-[#E5B200]/35'
+                                  : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
               }`}
             >
               <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold uppercase tracking-wider">

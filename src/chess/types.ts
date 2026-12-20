@@ -37,6 +37,10 @@ export type BoardThemeId =
   | 'imperial_amethyst'
   | 'lotus_jade'
   | 'champagne_bronze'
+  | 'vintage_mahogany'
+  | 'emerald_obsidian'
+  | 'gilded_marble'
+  | 'grandmaster_noir'
   | 'reel_pink';
 
 export type PieceStyleId =
@@ -49,7 +53,10 @@ export type PieceStyleId =
   | 'sapphire_silver'
   | 'rose_copper'
   | 'frost_crystal'
-  | 'imperial_bronze';
+  | 'imperial_bronze'
+  | 'onyx_ivory'
+  | 'amethyst_crown'
+  | 'gilded_platinum';
 
 export type SoundPackId =
   | 'classic_wood'
@@ -61,7 +68,10 @@ export type SoundPackId =
   | 'bamboo_tap'
   | 'vinyl_snap'
   | 'brass_bell'
-  | 'thunder_board';
+  | 'thunder_board'
+  | 'oak_tournament'
+  | 'porcelain_click'
+  | 'imperial_gong';
 
 export type AnimationPackId =
   | 'standard'
@@ -71,7 +81,9 @@ export type AnimationPackId =
   | 'sapphire_nova'
   | 'amber_comet'
   | 'aurora_pulse'
-  | 'solar_crown';
+  | 'solar_crown'
+  | 'crimson_eclipse'
+  | 'obsidian_legend';
 
 export type PieceAnimationStyle = 'slide' | 'jump' | 'off';
 
@@ -534,6 +546,38 @@ export const BOARD_THEMES: Record<
     dark: '#6E5538',
     lastLight: '#FDE68A',
     lastDark: '#B45309',
+    selected: '#E8B400',
+  },
+  vintage_mahogany: {
+    name: 'Vintage Mahogany',
+    light: '#F4E8D6',
+    dark: '#6E3226',
+    lastLight: '#F5D68E',
+    lastDark: '#A85B32',
+    selected: '#E8B400',
+  },
+  emerald_obsidian: {
+    name: 'Emerald Obsidian',
+    light: '#DFE6E3',
+    dark: '#1F3A34',
+    lastLight: '#B6E6CA',
+    lastDark: '#2E7D5E',
+    selected: '#E8B400',
+  },
+  gilded_marble: {
+    name: 'Gilded Marble',
+    light: '#F2EFE9',
+    dark: '#4A4E57',
+    lastLight: '#F3DF91',
+    lastDark: '#A48224',
+    selected: '#E8B400',
+  },
+  grandmaster_noir: {
+    name: 'Grandmaster Noir',
+    light: '#E3E2DD',
+    dark: '#22252A',
+    lastLight: '#E8D083',
+    lastDark: '#8F6F16',
     selected: '#E8B400',
   },
   reel_pink: {

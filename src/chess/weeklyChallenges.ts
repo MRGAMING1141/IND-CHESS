@@ -23,37 +23,37 @@ export interface WeeklyChallengeProgressRecord {
 export const WEEKLY_CHALLENGE_DEFINITIONS: WeeklyChallengeDefinition[] = [
   {
     id: 'weekly_matches',
-    title: 'Play 3 Matches',
-    description: 'Finish 3 games against friends, online players, or bots this week.',
-    target: 3,
-    coins: 120,
-    gems: 20,
-    exp: 120,
-  },
-  {
-    id: 'weekly_puzzles',
-    title: 'Solve 5 Puzzles',
-    description: 'Sharpen your tactics by solving 5 puzzles before the UTC week resets.',
+    title: 'Play 5 Matches',
+    description: 'Finish 5 games against friends, online players, or bots this week.',
     target: 5,
-    coins: 100,
-    gems: 25,
+    coins: 110,
+    gems: 14,
     exp: 140,
   },
   {
+    id: 'weekly_puzzles',
+    title: 'Solve 8 Puzzles',
+    description: 'Sharpen your tactics by solving 8 puzzles before the UTC week resets.',
+    target: 8,
+    coins: 95,
+    gems: 16,
+    exp: 150,
+  },
+  {
     id: 'weekly_study',
-    title: 'Study or Review 2',
-    description: 'Complete 2 lessons or run 2 game analyses to lock in improvement.',
-    target: 2,
-    coins: 90,
-    gems: 18,
-    exp: 110,
+    title: 'Study or Review 3',
+    description: 'Complete 3 lessons or run 3 game analyses to lock in improvement.',
+    target: 3,
+    coins: 85,
+    gems: 12,
+    exp: 120,
   },
 ];
 
 export const WEEKLY_ALL_CLEAR_BONUS = {
-  coins: 150,
-  gems: 30,
-  exp: 200,
+  coins: 140,
+  gems: 24,
+  exp: 220,
 };
 
 /** Returns ISO 8601 UTC week key, e.g. "2026-W51". Weeks start Monday 00:00 UTC. */

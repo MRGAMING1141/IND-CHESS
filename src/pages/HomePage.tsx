@@ -86,7 +86,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
   const todayPuzzle = useMemo(() => getDailyPuzzle(), []);
 
-  const dailyPreview = applyEventMultipliers({ coins: 60, gems: 12, exp: 40 }, activeEvents);
+  const dailyPreview = applyEventMultipliers({ coins: 40, gems: 6, exp: 35 }, activeEvents);
   const activeEventLabels = [
     activeEvents.doubleCoins ? '2x Coins' : '',
     activeEvents.doubleExp ? '2x EXP' : '',

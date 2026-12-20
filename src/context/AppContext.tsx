@@ -1026,7 +1026,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
 
-    const multiplied = applyEventMultipliers({ coins: 60, gems: 12, exp: 35 }, activeEvents);
+    const multiplied = applyEventMultipliers({ coins: 40, gems: 6, exp: 35 }, activeEvents);
     const boosted: PlayerWallet = {
       ...nextWallet,
       coins: current.coins + multiplied.coins,
@@ -1122,7 +1122,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     chessSound.playUiClick();
-    notify(`Hint unlocked (-10 Gems · ${result.hintsRemaining} left today)`, 'info');
+    notify(`Hint unlocked (-${HINT_COST_GEMS} Gems · ${result.hintsRemaining} left today)`, 'info');
     return { ok: true, hintsRemainingAfter: result.hintsRemaining };
   }, [profile, firebaseUser, notify]);
 
@@ -1141,7 +1141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const already = prev.includes(lessonId);
         const updated = markLessonCompleted(lessonId);
         if (!already) {
-          grantReward({ coins: 25, gems: 4, exp: 35 });
+          grantReward({ coins: 20, gems: 2, exp: 35 });
         }
         return updated;
       });

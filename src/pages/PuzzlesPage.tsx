@@ -14,6 +14,7 @@ import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
 import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
 import { getDailyPuzzle } from '../chess/puzzles';
+import { HINT_COST_GEMS } from '../chess/hints';
 import { computeDailyPuzzleStreakUpdate } from '../chess/progression';
 import { loadCachedPuzzles } from '../lib/localStore';
 import { getReelSpeedTiming } from '../chess/reelLogic';
@@ -242,8 +243,8 @@ export function PuzzlesPage() {
     });
 
     if (solved) {
-      const baseCoins = alreadySolved ? 5 : 15;
-      const baseGems = alreadySolved ? 0 : 3;
+      const baseCoins = alreadySolved ? 3 : 10;
+      const baseGems = alreadySolved ? 0 : 2;
       const baseExp = alreadySolved ? 5 : 20;
       const bonus = dailyUpdate?.awardedToday ? dailyUpdate.bonus : null;
       const totalCoins = baseCoins + (bonus?.coins ?? 0);
@@ -634,7 +635,7 @@ export function PuzzlesPage() {
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap disabled:opacity-50"
                   >
                     <Lightbulb size={14} />
-                    {activeHintText ? 'Hint shown' : 'Hint'}
+                    {activeHintText ? 'Hint shown' : `Hint (${HINT_COST_GEMS}g)`}
                   </button>
                 )}
                 <button

@@ -38,7 +38,7 @@ test('daily quests track completion, claims, and all-clear streak across UTC day
   const bonus1 = claimAllQuestsBonus(state, day1Ms);
   assert.equal(bonus1.claimed, true);
   assert.equal(bonus1.newStreak, 1);
-  assert.equal(bonus1.reward?.coins, 50);
+  assert.equal(bonus1.reward?.coins, 40);
   state = bonus1.nextState;
 
   // Next day keeps streak alive and resets daily counts
@@ -51,7 +51,7 @@ test('daily quests track completion, claims, and all-clear streak across UTC day
   day2 = recordQuestProgress(day2, 'analysis_run', day2Ms).nextState;
   const bonus2 = claimAllQuestsBonus(day2, day2Ms);
   assert.equal(bonus2.newStreak, 2);
-  assert.equal(bonus2.reward?.coins, 60);
+  assert.equal(bonus2.reward?.coins, 48);
 
   // Skipping a day breaks effective streak
   assert.equal(getQuestStreakSummary(bonus2.nextState, day4Ms).effectiveStreak, 0);

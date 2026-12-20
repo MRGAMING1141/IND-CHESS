@@ -26,33 +26,33 @@ test('SHOP_ITEMS provides boards, piece styles, sound packs, and animation packs
   }
 });
 
-test('purchaseShopItem deducts upgraded coins or gems once and blocks insufficient balance', () => {
-  const wallet = { ...INITIAL_PLAYER_WALLET, coins: 350, gems: 60 };
+test('purchaseShopItem deducts rebalanced coins or gems once and blocks insufficient balance', () => {
+  const wallet = { ...INITIAL_PLAYER_WALLET, coins: 700, gems: 150 };
 
-  // Buy Slate board (200 coins)
+  // Buy Slate board (450 coins)
   const boardBuy = purchaseShopItem(wallet, DEFAULT_OWNED_SHOP_ITEMS, 'board:slate');
   assert.equal(boardBuy.purchased, true);
-  assert.equal(boardBuy.nextWallet.coins, 150);
-  assert.equal(boardBuy.nextWallet.gems, 60);
+  assert.equal(boardBuy.nextWallet.coins, 250);
+  assert.equal(boardBuy.nextWallet.gems, 150);
   assert.equal(boardBuy.nextOwnedIds.includes('board:slate'), true);
 
-  // Insufficient coins for Obsidian Gold (450 coins)
+  // Insufficient coins for Obsidian Gold (1200 coins)
   const tooExpensive = purchaseShopItem(
     boardBuy.nextWallet,
     boardBuy.nextOwnedIds,
     'board:obsidian_gold',
   );
   assert.equal(tooExpensive.purchased, false);
-  assert.equal(tooExpensive.nextWallet.coins, 150);
+  assert.equal(tooExpensive.nextWallet.coins, 250);
 
-  // Buy Cinema Reel Impact Pack (50 gems)
+  // Buy Cinema Reel Impact Pack (120 gems)
   const animBuy = purchaseShopItem(
     boardBuy.nextWallet,
     boardBuy.nextOwnedIds,
     'animation:cinema_reel',
   );
   assert.equal(animBuy.purchased, true);
-  assert.equal(animBuy.nextWallet.gems, 10);
+  assert.equal(animBuy.nextWallet.gems, 30);
   assert.equal(animBuy.nextOwnedIds.includes('animation:cinema_reel'), true);
 });
 
@@ -79,47 +79,39 @@ test('applyEventMultipliers doubles coins, gems, and EXP independently when acti
   );
 });
 
-test('all new shop items across all 4 categories can be unlocked with Coins or Gems', () => {
-  assert.equal(SHOP_ITEMS.length, 45);
-  const richWallet = { ...INITIAL_PLAYER_WALLET, coins: 9000, gems: 1200 };
-  const newIds = [
-    'board:royal_crimson',
-    'board:cherry_blossom',
-    'board:midnight_indigo',
-    'board:cyber_carbon',
-    'board:oceanic_teal',
-    'board:sunset_terracotta',
-    'board:arctic_frost',
-    'board:imperial_amethyst',
-    'board:lotus_jade',
-    'board:champagne_bronze',
-    'pieces:ivory_walnut',
-    'pieces:jade_emperor',
-    'pieces:obsidian_ruby',
-    'pieces:sapphire_silver',
-    'pieces:rose_copper',
-    'pieces:frost_crystal',
-    'pieces:imperial_bronze',
-    'sound:blitz_percussion',
-    'sound:crystal_chime',
-    'sound:grandmaster_felt',
-    'sound:bamboo_tap',
-    'sound:vinyl_snap',
-    'sound:brass_bell',
-    'sound:thunder_board',
-    'animation:emerald_surge',
-    'animation:royal_lightning',
-    'animation:sapphire_nova',
-    'animation:amber_comet',
-    'animation:aurora_pulse',
-    'animation:solar_crown',
+test('all 57 shop items across all 4 categories including 12 new prestige cosmetics can be unlocked', () => {
+  assert.equal(SHOP_ITEMS.length, 57);
+  const richWallet = { ...INITIAL_PLAYER_WALLET, coins: 60000, gems: 6000 };
+  const addedIds = [
+    'board:vintage_mahogany',
+    'board:emerald_obsidian',
+    'board:gilded_marble',
+    'board:grandmaster_noir',
+    'pieces:onyx_ivory',
+    'pieces:amethyst_crown',
+    'pieces:gilded_platinum',
+    'sound:oak_tournament',
+    'sound:porcelain_click',
+    'sound:imperial_gong',
+    'animation:crimson_eclipse',
+    'animation:obsidian_legend',
   ];
   let wallet = richWallet;
   let owned = [...DEFAULT_OWNED_SHOP_ITEMS];
-  for (const id of newIds) {
+  for (const id of addedIds) {
     const res = purchaseShopItem(wallet, owned, id);
-    assert.equal(res.purchased, true, `Expected ${id} to be purchasable with Coins/Gems`);
+    assert.equal(res.purchased, true, `Expected ${id} to be purchasable`);
     wallet = res.nextWallet;
     owned = res.nextOwnedIds;
+  }
+
+  // Ensure every non-starter item is priced above 0 and unique
+  const seen = new Set<string>();
+  for (const item of SHOP_ITEMS) {
+    assert.equal(seen.has(item.id), false, `Duplicate shop item id ${item.id}`);
+    seen.add(item.id);
+    if (!DEFAULT_OWNED_SHOP_ITEMS.includes(item.id)) {
+      assert.ok(item.price > 0, `Expected paid item ${item.id} to have positive price`);
+    }
   }
 });

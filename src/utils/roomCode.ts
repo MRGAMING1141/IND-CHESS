@@ -198,5 +198,10 @@ export function evaluateRoomJoinState(input: {
 }
 
 export function logRoomJoinDiagnostic(diag: RoomJoinDiagnostic): void {
-  console.log('[IND Chess RoomJoin]', diag);
+  const isDev =
+    typeof import.meta !== 'undefined' &&
+    Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+  if (isDev) {
+    console.debug('[IND Chess RoomJoin]', diag);
+  }
 }

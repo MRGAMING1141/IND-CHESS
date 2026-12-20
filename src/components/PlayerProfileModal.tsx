@@ -21,6 +21,7 @@ const CHALLENGE_PRESETS = ['1+0', '3+0', '5+0', '10+0', '15+10', '∞'] as const
 interface PlayerProfileModalProps {
   player: UserPublicProfile;
   currentUid?: string;
+  streakStats?: { currentStreak: number; bestStreak: number };
   friendship?: FriendshipDoc;
   incomingReq?: FriendRequestDoc;
   outgoingReq?: FriendRequestDoc;
@@ -39,6 +40,7 @@ interface PlayerProfileModalProps {
 export function PlayerProfileModal({
   player,
   currentUid,
+  streakStats,
   friendship,
   incomingReq,
   outgoingReq,
@@ -131,13 +133,13 @@ export function PlayerProfileModal({
         )}
 
         {/* Stats Strip */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
             <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Rating</div>
             <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
               {player.rating}
             </div>
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
+            <div className="text-[11px] text-[#8F6A00] dark:text-[#E5B200] font-mono-num font-semibold">
               Peak {player.highestRating}
             </div>
           </div>
@@ -148,6 +150,15 @@ export function PlayerProfileModal({
             </div>
             <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
               {winRate}% score
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Win Streak</div>
+            <div className="font-mono-num text-lg font-semibold text-[#8F6A00] dark:text-[#E5B200]">
+              {streakStats ? streakStats.bestStreak : '—'}
+            </div>
+            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
+              {streakStats ? `Now ${streakStats.currentStreak}` : 'Best online'}
             </div>
           </div>
           <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">

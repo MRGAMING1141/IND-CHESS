@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   CalendarCheck2,
@@ -21,6 +21,8 @@ import {
   validateUsername,
 } from '../chess/validation';
 import { calculateWinRate } from '../chess/elo';
+import { computeLocalWinStreak } from '../chess/winStreak';
+import { fetchWinStreakLeaderboard } from '../lib/socialService';
 import { AVATAR_PRESETS, COUNTRIES, type AvatarModerationStatus } from '../chess/types';
 import { canClaimCreatorMonthlyStipend, getNextCreatorClaimDateText } from '../chess/creatorTick';
 import { VerifiedBadge } from '../components/VerifiedBadge';
@@ -63,6 +65,7 @@ export function ProfilePage() {
   const [newUsername, setNewUsername] = useState('');
   const [savingUsername, setSavingUsername] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [cloudStreak, setCloudStreak] = useState<{ currentStreak: number; bestStreak: number } | null>(null);
 
   useEffect(() => {
     if (!profile) return;
@@ -74,6 +77,33 @@ export function ProfilePage() {
     setShowFriendsPublicly(profile.showFriendsPublicly);
     setAllowChallenges(profile.allowChallenges);
   }, [profile]);
+
+  useEffect(() => {
+    if (!profile) {
+      setCloudStreak(null);
+      return;
+    }
+    let active = true;
+    void fetchWinStreakLeaderboard()
+      .then((rows) => {
+        if (!active) return;
+        const mine = rows.find((r) => r.uid === profile.uid);
+        setCloudStreak(
+          mine ? { currentStreak: mine.currentStreak, bestStreak: mine.bestStreak } : null,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [profile]);
+
+  const localWinStreak = useMemo(
+    () => computeLocalWinStreak(localGames, profile?.displayName),
+    [localGames, profile?.displayName],
+  );
+  const highestWinStreak = Math.max(localWinStreak.bestStreak, cloudStreak?.bestStreak ?? 0);
+  const activeWinStreak = Math.max(localWinStreak.currentStreak, cloudStreak?.currentStreak ?? 0);
 
   if (!profile) {
     return (
@@ -105,6 +135,56 @@ export function ProfilePage() {
             </button>
           </div>
         </div>
+
+        {/* Guest Career Overview Card */}
+        <section
+          data-testid="profile-overview-card"
+          className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              Profile Overview
+            </h2>
+            <span className="text-[11px] font-mono-num text-[#60656E] dark:text-[#969DA9]">
+              Local Stats
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-[#EAE8E1] dark:border-[#21262D] pt-3">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+                Highest Win Streak
+              </div>
+              <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#E5B200] inline-flex items-center gap-1 mt-0.5">
+                <Flame size={16} /> {highestWinStreak}
+              </div>
+              <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+                Current {activeWinStreak}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+                Matches Won
+              </div>
+              <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+                {localWinStreak.wins}
+              </div>
+              <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+                {localWinStreak.games} played
+              </div>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+                Puzzles Solved
+              </div>
+              <div className="font-mono-num text-xl font-bold text-[#4E7A45] dark:text-[#78A66C] mt-0.5">
+                {puzzleProgress.solvedIds.length}
+              </div>
+              <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+                Best {dailyPuzzleStatus.bestStreak}d daily
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Daily Puzzle Streak Card for Guest Profile */}
         <section
@@ -338,6 +418,95 @@ export function ProfilePage() {
                 {pendingFriendReqCount > 0 ? `${pendingFriendReqCount} pending` : 'View friends'}
               </div>
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Career Overview Strip (Highest ELO, Win Streaks, Win Rate, Puzzles & Lessons) */}
+      <section
+        data-testid="profile-overview-card"
+        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+            Profile Overview
+          </h2>
+          <span className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+            {profile.gamesPlayed} rated games · {completedLessons.length} lessons completed
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 border-t border-[#EAE8E1] dark:border-[#21262D] pt-3.5">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              Highest ELO
+            </div>
+            <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#E5B200] mt-0.5">
+              {profile.highestRating}
+            </div>
+            <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              Current {profile.rating}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              Best Win Streak
+            </div>
+            <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#E5B200] inline-flex items-center gap-1 mt-0.5">
+              <Flame size={16} /> {highestWinStreak}
+            </div>
+            <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              Active {activeWinStreak}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              Win Rate
+            </div>
+            <div className="font-mono-num text-xl font-bold text-[#4E7A45] dark:text-[#78A66C] mt-0.5">
+              {winRate}%
+            </div>
+            <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              {profile.wins}W · {profile.losses}L · {profile.draws}D
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              Total Games
+            </div>
+            <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+              {profile.gamesPlayed}
+            </div>
+            <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              +{localGames.length} local
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              Puzzle Rating
+            </div>
+            <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+              {profile.puzzleRating}
+            </div>
+            <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              {Math.max(profile.puzzlesSolved, puzzleProgress.solvedIds.length)} solved
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              Best Daily Streak
+            </div>
+            <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+              {Math.max(dailyPuzzleStatus.bestStreak, profile.bestDailyPuzzleStreak ?? 0)}d
+            </div>
+            <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              Active {dailyPuzzleStatus.effectiveStreak}d
+            </div>
           </div>
         </div>
       </section>

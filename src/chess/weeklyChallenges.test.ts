@@ -21,8 +21,9 @@ test('tracks progress, individual claims, and all-clear chest bonus', () => {
   const now = Date.UTC(2026, 11, 21, 12, 0, 0);
   let state = createInitialWeeklyState(now);
 
-  for (let i = 0; i < 3; i++) state = recordWeeklyProgress(state, 'match_played', now).nextState;
-  for (let i = 0; i < 5; i++) state = recordWeeklyProgress(state, 'puzzle_solved', now).nextState;
+  for (let i = 0; i < 5; i++) state = recordWeeklyProgress(state, 'match_played', now).nextState;
+  for (let i = 0; i < 8; i++) state = recordWeeklyProgress(state, 'puzzle_solved', now).nextState;
+  state = recordWeeklyProgress(state, 'lesson_completed', now).nextState;
   state = recordWeeklyProgress(state, 'lesson_completed', now).nextState;
   const lastStudy = recordWeeklyProgress(state, 'analysis_run', now);
   state = lastStudy.nextState;
@@ -34,7 +35,7 @@ test('tracks progress, individual claims, and all-clear chest bonus', () => {
 
   const claimMatch = claimWeeklyChallenge(state, 'weekly_matches', now);
   assert.equal(claimMatch.claimed, true);
-  assert.equal(claimMatch.reward?.coins, 120);
+  assert.equal(claimMatch.reward?.coins, 110);
   state = claimMatch.nextState;
 
   const bonus = claimWeeklyAllClearBonus(state, now);

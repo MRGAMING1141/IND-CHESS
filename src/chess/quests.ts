@@ -24,8 +24,8 @@ export const DAILY_QUEST_DEFINITIONS: readonly DailyQuestDefinition[] = [
     title: 'Play 1 Match',
     description: 'Finish any computer, local, or online chess game.',
     target: 1,
-    coins: 30,
-    gems: 4,
+    coins: 25,
+    gems: 3,
     exp: 30,
   },
   {
@@ -33,8 +33,8 @@ export const DAILY_QUEST_DEFINITIONS: readonly DailyQuestDefinition[] = [
     title: 'Solve 1 Puzzle',
     description: 'Crack today’s daily or any tactical puzzle.',
     target: 1,
-    coins: 25,
-    gems: 5,
+    coins: 20,
+    gems: 3,
     exp: 35,
   },
   {
@@ -42,8 +42,8 @@ export const DAILY_QUEST_DEFINITIONS: readonly DailyQuestDefinition[] = [
     title: 'Study or Analyze',
     description: 'Complete 1 Academy lesson or run a game analysis.',
     target: 1,
-    coins: 25,
-    gems: 4,
+    coins: 20,
+    gems: 2,
     exp: 30,
   },
 ] as const;
@@ -156,11 +156,11 @@ export function normalizeQuestState(
 
 export function getQuestBonusRewardForStreak(nextStreak: number): QuestRewardBundle {
   const s = Math.max(1, Math.floor(nextStreak));
-  const bonusCoins = Math.min(50, (s - 1) * 10);
-  const bonusGems = Math.min(10, (s - 1) * 2);
+  const bonusCoins = Math.min(50, (s - 1) * 8);
+  const bonusGems = Math.min(8, (s - 1) * 2);
   return {
-    coins: 50 + bonusCoins,
-    gems: 10 + bonusGems,
+    coins: 40 + bonusCoins,
+    gems: 6 + bonusGems,
     exp: 60 + Math.min(40, (s - 1) * 10),
   };
 }

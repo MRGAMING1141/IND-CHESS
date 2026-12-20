@@ -108,6 +108,10 @@ export const VALID_BOARDS = new Set<BoardThemeId>([
   'imperial_amethyst',
   'lotus_jade',
   'champagne_bronze',
+  'vintage_mahogany',
+  'emerald_obsidian',
+  'gilded_marble',
+  'grandmaster_noir',
   'reel_pink',
 ]);
 export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
@@ -121,6 +125,9 @@ export const VALID_PIECE_STYLES = new Set<PieceStyleId>([
   'rose_copper',
   'frost_crystal',
   'imperial_bronze',
+  'onyx_ivory',
+  'amethyst_crown',
+  'gilded_platinum',
 ]);
 export const VALID_SOUND_PACKS = new Set<SoundPackId>([
   'classic_wood',
@@ -133,6 +140,9 @@ export const VALID_SOUND_PACKS = new Set<SoundPackId>([
   'vinyl_snap',
   'brass_bell',
   'thunder_board',
+  'oak_tournament',
+  'porcelain_click',
+  'imperial_gong',
 ]);
 export const VALID_ANIMATION_PACKS = new Set<AnimationPackId>([
   'standard',
@@ -143,6 +153,8 @@ export const VALID_ANIMATION_PACKS = new Set<AnimationPackId>([
   'amber_comet',
   'aurora_pulse',
   'solar_crown',
+  'crimson_eclipse',
+  'obsidian_legend',
 ]);
 export const VALID_ANIMATIONS = new Set<PieceAnimationStyle>(['slide', 'jump', 'off']);
 

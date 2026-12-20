@@ -1,4 +1,4 @@
-export const HINT_COST_GEMS = 10;
+export const HINT_COST_GEMS = 25;
 export const MAX_DAILY_HINTS = 3;
 
 export interface DailyHintsStatus {
@@ -51,7 +51,7 @@ export function attemptUseHint(
     return {
       success: false,
       error: 'DAILY_LIMIT_REACHED',
-      errorMessage: `Daily hint limit reached (3/3 used today). Resets tomorrow.`,
+      errorMessage: `Daily hint limit reached (${MAX_DAILY_HINTS}/${MAX_DAILY_HINTS} used today). Resets tomorrow.`,
       hintsRemaining: 0,
     };
   }
@@ -60,7 +60,7 @@ export function attemptUseHint(
     return {
       success: false,
       error: 'INSUFFICIENT_GEMS',
-      errorMessage: `Hints cost 10 Gems. You need ${HINT_COST_GEMS - Math.max(0, currentGems)} more Gems.`,
+      errorMessage: `Hints cost ${HINT_COST_GEMS} Gems. You need ${HINT_COST_GEMS - Math.max(0, currentGems)} more Gems.`,
       hintsRemaining: status.hintsRemainingToday,
     };
   }

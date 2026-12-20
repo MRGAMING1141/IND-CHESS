@@ -57,6 +57,7 @@ import {
   isReelModeActiveForContext,
 } from '../chess/reelLogic';
 import { buildMatchOverviewShareText } from '../chess/analysisShare';
+import { HINT_COST_GEMS } from '../chess/hints';
 import { tryValidatePremoveExecution, type PremoveMove } from '../chess/premoves';
 import {
   applyCustomMove,
@@ -832,10 +833,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     chessSound.playGameOver(outcome === 'win', onlineGame.resultReason);
     grantReward(
       outcome === 'win'
-        ? { coins: 40, gems: 6, exp: 55 }
+        ? { coins: 30, gems: 5, exp: 55 }
         : outcome === 'draw'
-          ? { coins: 20, gems: 3, exp: 35 }
-          : { coins: 10, gems: 1, exp: 20 },
+          ? { coins: 14, gems: 2, exp: 35 }
+          : { coins: 6, gems: 1, exp: 20 },
     );
     recordQuestEvent('match_played');
     saveLocalGame({
@@ -1177,10 +1178,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     if (mode !== 'ai_vs_ai' && isSubstantiveMatch) {
       grantReward(
         userWon
-          ? { coins: 30, gems: 5, exp: 45 }
+          ? { coins: 22, gems: 3, exp: 45 }
           : isDraw
-            ? { coins: 15, gems: 2, exp: 25 }
-            : { coins: 8, gems: 1, exp: 15 },
+            ? { coins: 10, gems: 1, exp: 25 }
+            : { coins: 4, gems: 0, exp: 15 },
       );
       recordQuestEvent('match_played');
     }
@@ -4035,7 +4036,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
                       >
                         <Lightbulb size={13} />
-                        Hint
+                        Hint ({HINT_COST_GEMS}g)
                       </button>
                     )}
                   </>

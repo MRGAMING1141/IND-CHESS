@@ -302,6 +302,47 @@ class ChessSoundEngine {
         return;
       }
 
+      if (pack === 'oak_tournament') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 840, q: 2.2, duration: 0.028, peak: 0.3 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 265,
+          endFreq: 96,
+          duration: 0.088,
+          peak: 0.54,
+          type: 'triangle',
+          filterFreq: 980,
+        });
+        return;
+      }
+
+      if (pack === 'porcelain_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 3100, q: 3.4, duration: 0.018, peak: 0.32 });
+        this.triggerTone(ctx, out, now, 1396.91, 0.068, 'sine', 0.24, 1320, 0.001);
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 620,
+          endFreq: 240,
+          duration: 0.042,
+          peak: 0.32,
+          type: 'sine',
+          filterFreq: 2400,
+        });
+        return;
+      }
+
+      if (pack === 'imperial_gong') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 540, q: 1.4, duration: 0.042, peak: 0.32 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 145,
+          endFreq: 52,
+          duration: 0.16,
+          peak: 0.68,
+          type: 'sine',
+          filterFreq: 340,
+        });
+        this.triggerTone(ctx, out, now + 0.008, 523.25, 0.14, 'triangle', 0.18, 512, 0.004);
+        return;
+      }
+
       if (pack === 'studio_bass') {
         this.triggerNoiseBurst(ctx, out, now, { centerFreq: 680, q: 2.0, duration: 0.032, peak: 0.3 });
         this.triggerWoodResonance(ctx, out, now, {
@@ -516,6 +557,41 @@ class ChessSoundEngine {
         return;
       }
 
+      if (pack === 'oak_tournament') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1180, q: 1.8, duration: 0.044, peak: 0.44 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 310,
+          endFreq: 92,
+          duration: 0.115,
+          peak: 0.62,
+          type: 'triangle',
+          filterFreq: 1120,
+        });
+        return;
+      }
+
+      if (pack === 'porcelain_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 3600, q: 3.0, duration: 0.028, peak: 0.42 });
+        this.triggerTone(ctx, out, now, 1760.0, 0.11, 'sine', 0.28, 1680, 0.001);
+        this.triggerTone(ctx, out, now + 0.012, 2637.02, 0.085, 'sine', 0.16, 2550, 0.001);
+        return;
+      }
+
+      if (pack === 'imperial_gong') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 720, q: 1.2, duration: 0.075, peak: 0.5 });
+        this.triggerWoodResonance(ctx, out, now, {
+          startFreq: 180,
+          endFreq: 40,
+          duration: 0.24,
+          peak: 0.82,
+          type: 'sine',
+          filterFreq: 320,
+        });
+        this.triggerTone(ctx, out, now + 0.01, 440.0, 0.24, 'triangle', 0.24, 430, 0.006);
+        this.triggerTone(ctx, out, now + 0.018, 880.0, 0.18, 'sine', 0.14, 865, 0.006);
+        return;
+      }
+
       if (pack === 'studio_bass') {
         this.triggerNoiseBurst(ctx, out, now, { centerFreq: 1450, q: 1.5, duration: 0.056, peak: 0.46 });
         this.triggerWoodResonance(ctx, out, now, {
@@ -658,6 +734,21 @@ class ChessSoundEngine {
         this.triggerWoodResonance(ctx, out, second, { startFreq: 185, endFreq: 46, duration: 0.15, peak: 0.74, type: 'sine', filterFreq: 410 });
         return;
       }
+      if (pack === 'oak_tournament') {
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 255, endFreq: 92, duration: 0.082, peak: 0.5, type: 'triangle', filterFreq: 980 });
+        this.triggerWoodResonance(ctx, out, second, { startFreq: 300, endFreq: 112, duration: 0.09, peak: 0.54, type: 'triangle', filterFreq: 1120 });
+        return;
+      }
+      if (pack === 'porcelain_click') {
+        this.triggerTone(ctx, out, now, 1396.91, 0.068, 'sine', 0.22, 1340, 0.002);
+        this.triggerTone(ctx, out, second, 1760.0, 0.08, 'sine', 0.24, 1690, 0.002);
+        return;
+      }
+      if (pack === 'imperial_gong') {
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 145, endFreq: 48, duration: 0.14, peak: 0.66, type: 'sine', filterFreq: 340 });
+        this.triggerTone(ctx, out, second, 523.25, 0.18, 'triangle', 0.24, 510, 0.005);
+        return;
+      }
       if (pack === 'marble_click') {
         this.triggerNoiseBurst(ctx, out, now, { centerFreq: 2200, q: 3.0, duration: 0.02, peak: 0.34 });
         this.triggerWoodResonance(ctx, out, now, { startFreq: 740, endFreq: 250, duration: 0.05, peak: 0.4, type: 'sine', filterFreq: 2300 });
@@ -736,6 +827,23 @@ class ChessSoundEngine {
       if (pack === 'thunder_board') {
         this.triggerWoodResonance(ctx, out, now, { startFreq: 160, endFreq: 38, duration: 0.18, peak: 0.78, type: 'sine', filterFreq: 360 });
         this.triggerTone(ctx, out, now + 0.03, 587.33, 0.18, 'triangle', 0.32, 540, 0.005);
+        return;
+      }
+      if (pack === 'oak_tournament') {
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 270, endFreq: 96, duration: 0.1, peak: 0.54, type: 'triangle', filterFreq: 1050 });
+        this.triggerTone(ctx, out, now + 0.03, 659.25, 0.15, 'triangle', 0.28, 635, 0.004);
+        return;
+      }
+      if (pack === 'porcelain_click') {
+        this.triggerNoiseBurst(ctx, out, now, { centerFreq: 3400, q: 3.0, duration: 0.022, peak: 0.34 });
+        this.triggerTone(ctx, out, now, 1396.91, 0.12, 'sine', 0.3, 1340, 0.002);
+        this.triggerTone(ctx, out, now + 0.06, 2093.0, 0.16, 'sine', 0.28, 2030, 0.002);
+        return;
+      }
+      if (pack === 'imperial_gong') {
+        this.triggerWoodResonance(ctx, out, now, { startFreq: 145, endFreq: 36, duration: 0.24, peak: 0.8, type: 'sine', filterFreq: 320 });
+        this.triggerTone(ctx, out, now + 0.025, 440.0, 0.24, 'triangle', 0.3, 430, 0.006);
+        this.triggerTone(ctx, out, now + 0.08, 659.25, 0.22, 'sine', 0.24, 645, 0.006);
         return;
       }
       if (pack === 'marble_click') {
