@@ -4,8 +4,8 @@ import {
   Crown,
   Palette,
   Play,
-  Sparkles,
   Volume2,
+  Zap,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatAbbreviatedNumber } from '../chess/progression';
@@ -146,21 +146,18 @@ export function ShopPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#16191D] border border-[#DFDDD5] dark:border-[#242930]">
-            <CoinIcon size={18} />
-            <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Coins</span>
-            <span className="font-mono-num text-sm font-bold text-[#8F6A00] dark:text-[#E5B200]">
-              {formatAbbreviatedNumber(wallet.coins)}
-            </span>
-          </div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#16191D] border border-[#DFDDD5] dark:border-[#242930]">
-            <GemIcon size={18} />
-            <span className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Gems</span>
-            <span className="font-mono-num text-sm font-bold text-[#0284C7] dark:text-[#38BDF8]">
-              {formatAbbreviatedNumber(wallet.gems)}
-            </span>
-          </div>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto text-xs font-mono-num">
+          <span className="text-[#52555E] dark:text-[#9CA3AF] font-sans">Balance</span>
+          <span className="text-[#C8C6BE] dark:text-[#3A3E46]" aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#8F6A00] dark:text-[#E5B200]">
+            <CoinIcon size={15} />
+            {formatAbbreviatedNumber(wallet.coins)}
+          </span>
+          <span className="text-[#C8C6BE] dark:text-[#3A3E46]" aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <GemIcon size={15} />
+            {formatAbbreviatedNumber(wallet.gems)}
+          </span>
         </div>
       </div>
 
@@ -185,7 +182,7 @@ export function ShopPage() {
               {t.id === 'board' && <BoardTileGlyph className="w-3.5 h-3.5 shrink-0" />}
               {t.id === 'pieces' && <Crown size={13} className="shrink-0" />}
               {t.id === 'sound' && <SoundWaveGlyph className="w-3.5 h-3.5 shrink-0" />}
-              {t.id === 'animation' && <Sparkles size={13} className="shrink-0" />}
+              {t.id === 'animation' && <Zap size={13} className="shrink-0" />}
               {t.id === 'all' && <Palette size={13} className="shrink-0" />}
               {t.label}
             </button>
@@ -493,7 +490,7 @@ export function ShopPage() {
 
                       <div className="pl-3 flex-1 flex flex-col items-end gap-2">
                         <span className={`inline-flex items-center gap-1 text-[11px] font-bold ${vfx.text}`}>
-                          <Sparkles size={13} />
+                          <Zap size={13} />
                           {vfx.label}
                         </span>
                         <button
@@ -524,18 +521,18 @@ export function ShopPage() {
                         {item.category === 'board' && <BoardTileGlyph className="w-4 h-4" />}
                         {item.category === 'pieces' && <Crown size={15} />}
                         {item.category === 'sound' && <SoundWaveGlyph className="w-4 h-4" />}
-                        {item.category === 'animation' && <Sparkles size={15} />}
+                        {item.category === 'animation' && <Zap size={15} />}
                       </span>
                       <span className="truncate">{item.name}</span>
                       {(item.badgeText === 'New' || item.badgeText === 'Rare') && (
                         <span
-                          className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                          className={`text-[11px] font-semibold shrink-0 ${
                             item.badgeText === 'Rare'
-                              ? 'bg-[#4E7A45]/15 text-[#4E7A45] dark:text-[#78A66C]'
-                              : 'bg-[#E8B400]/20 text-[#8F6A00] dark:text-[#E8B400]'
+                              ? 'text-[#4E7A45] dark:text-[#78A66C]'
+                              : 'text-[#8F6A00] dark:text-[#E8B400]'
                           }`}
                         >
-                          {item.badgeText}
+                          · {item.badgeText}
                         </span>
                       )}
                     </h2>
@@ -593,7 +590,7 @@ export function ShopPage() {
                   className={`w-full min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                     affordable
                       ? 'bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F]'
-                      : 'bg-[#F0F0EC] dark:bg-[#1E1E1E] text-[#8E93A0] cursor-not-allowed'
+                      : 'bg-[#F0F0EC] dark:bg-[#1E1E1E] text-[#6E737D] dark:text-[#A3AAB7] cursor-not-allowed'
                   }`}
                 >
                   <span>{affordable ? 'Buy ·' : 'Need'}</span>

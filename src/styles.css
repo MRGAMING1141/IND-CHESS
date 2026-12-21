@@ -8,6 +8,38 @@
     --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    /* Classic Heritage Palette — Light Ivory Parchment, Racing Green & Antique Brass */
+    --ind-brass: #b88718;
+    --ind-brass-bright: #e4b43b;
+    --ind-emerald: #1c5e44;
+    --ind-emerald-soft: #2e8462;
+    --ind-glass-bg: linear-gradient(155deg, rgba(255, 253, 248, 0.80) 0%, rgba(246, 240, 228, 0.66) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.82) 0%, rgba(248, 242, 232, 0.72) 100%);
+    --ind-glass-border: rgba(140, 108, 42, 0.19);
+    --ind-glass-highlight: rgba(255, 255, 255, 0.88);
+    --ind-glass-shadow: 0 14px 36px -18px rgba(18, 38, 30, 0.18), 0 2px 8px -2px rgba(18, 38, 30, 0.06);
+    --ind-canvas-bg: radial-gradient(1200px 680px at 8% 4%, rgba(28, 94, 68, 0.12), transparent 62%),
+      radial-gradient(900px 620px at 92% 10%, rgba(198, 152, 46, 0.15), transparent 58%),
+      radial-gradient(960px 640px at 65% 96%, rgba(112, 68, 44, 0.09), transparent 62%),
+      linear-gradient(145deg, #f6f1e7 0%, #ece4d4 52%, #f1eadc 100%);
+  }
+
+  .dark {
+    /* Classic Heritage Palette — Deep Emerald Felt, Walnut & Antique Brass */
+    --ind-brass: #d9a732;
+    --ind-brass-bright: #ebc55a;
+    --ind-emerald: #2d8a63;
+    --ind-emerald-soft: #4eb286;
+    --ind-glass-bg: linear-gradient(155deg, rgba(22, 39, 32, 0.72) 0%, rgba(11, 20, 16, 0.62) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(16, 29, 24, 0.78) 0%, rgba(10, 18, 15, 0.70) 100%);
+    --ind-glass-border: rgba(218, 178, 76, 0.18);
+    --ind-glass-highlight: rgba(255, 242, 204, 0.09);
+    --ind-glass-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.72), 0 2px 10px -2px rgba(0, 0, 0, 0.42);
+    --ind-canvas-bg: radial-gradient(1100px 640px at 10% 6%, rgba(35, 114, 82, 0.26), transparent 62%),
+      radial-gradient(880px 580px at 90% 10%, rgba(204, 154, 46, 0.17), transparent 58%),
+      radial-gradient(960px 680px at 56% 96%, rgba(92, 48, 28, 0.22), transparent 64%),
+      linear-gradient(148deg, #09110e 0%, #0d1a15 48%, #0a100e 100%);
   }
 
   html {
@@ -20,15 +52,16 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #f4f3ef;
-    color: #16181c;
+    background-color: #f2ece0;
+    color: #161a18;
     overflow-x: hidden;
+    transition: background-color 280ms ease, color 220ms ease;
   }
 
   .dark body,
   html.dark body {
-    background-color: #111315;
-    color: #f0f1f3;
+    background-color: #09110e;
+    color: #f3efe4;
   }
 
   button,
@@ -43,7 +76,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #b58900;
+    outline: 2px solid #c9971f;
     outline-offset: 2px;
   }
 
@@ -52,7 +85,7 @@
   .dark input:focus-visible,
   .dark select:focus-visible,
   .dark textarea:focus-visible {
-    outline: 2px solid #e5b200;
+    outline: 2px solid #ebc55a;
     outline-offset: 2px;
   }
 }
@@ -68,35 +101,301 @@
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes ind-page-fade {
+/* ============================================================================
+   HERITAGE ATMOSPHERIC BACKDROP (GPU-Composited Breathing Pools + Faint Felt Grid)
+   ============================================================================ */
+.ind-ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--ind-canvas-bg);
+}
+
+.ind-ambient-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background:
+    radial-gradient(420px 420px at 22% 28%, rgba(45, 138, 99, 0.20), transparent 70%),
+    radial-gradient(380px 380px at 78% 20%, rgba(228, 180, 59, 0.16), transparent 68%),
+    radial-gradient(460px 400px at 66% 80%, rgba(120, 66, 38, 0.16), transparent 70%);
+  will-change: transform, opacity;
+  animation: ind-ambient-drift 26s ease-in-out infinite alternate;
+}
+
+html:not(.dark) .ind-ambient-backdrop::before {
+  background:
+    radial-gradient(460px 460px at 18% 24%, rgba(28, 94, 68, 0.11), transparent 70%),
+    radial-gradient(420px 420px at 82% 18%, rgba(196, 148, 38, 0.14), transparent 68%),
+    radial-gradient(480px 420px at 64% 84%, rgba(126, 78, 44, 0.08), transparent 70%);
+}
+
+/* Ultra-subtle classic chessboard geometric sheen */
+.ind-ambient-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.032;
+  background-image:
+    linear-gradient(45deg, rgba(228, 180, 59, 0.55) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(228, 180, 59, 0.55) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(228, 180, 59, 0.55) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(228, 180, 59, 0.55) 75%);
+  background-size: 72px 72px;
+  background-position: 0 0, 0 36px, 36px -36px, -36px 0;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 10%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 10%, transparent 78%);
+}
+
+html:not(.dark) .ind-ambient-backdrop::after {
+  opacity: 0.028;
+  background-image:
+    linear-gradient(45deg, rgba(28, 94, 68, 0.65) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(28, 94, 68, 0.65) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(28, 94, 68, 0.65) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(28, 94, 68, 0.65) 75%);
+}
+
+@keyframes ind-ambient-drift {
   0% {
-    opacity: 0;
+    transform: translate3d(-1.8%, -1.2%, 0) scale(1);
+    opacity: 0.92;
   }
-  100% {
+  50% {
+    transform: translate3d(1.6%, 1.4%, 0) scale(1.04);
     opacity: 1;
   }
+  100% {
+    transform: translate3d(0.8%, -1.8%, 0) scale(1.02);
+    opacity: 0.95;
+  }
 }
 
-.ind-page-enter {
-  animation: ind-page-fade 150ms ease-out both;
+/* ============================================================================
+   FROSTED GLASS SURFACES (Real Backdrop Blur + Specular Top Rim)
+   ============================================================================ */
+.ind-glass-chrome {
+  background: var(--ind-glass-chrome-bg);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border-color: var(--ind-glass-border);
+  box-shadow: inset 0 1px 0 var(--ind-glass-highlight);
 }
 
-/* Crisp solid matte surfaces across dark mode */
+.ind-glass-card {
+  background: var(--ind-glass-bg);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-color: var(--ind-glass-border);
+  box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
+}
+
+/* Cohesive frosted emerald/ivory glass across every page card without !important inversion hacks */
 .dark main .rounded-xl.border.dark\:bg-\[\#161616\],
 .dark main .rounded-2xl.border.dark\:bg-\[\#161616\],
+.dark main .rounded-xl.border.dark\:bg-\[\#16191D\],
+.dark main .rounded-2xl.border.dark\:bg-\[\#16191D\],
 .dark main .rounded-xl.border.dark\:bg-\[\#17191F\],
 .dark main .rounded-2xl.border.dark\:bg-\[\#17191F\],
 .dark main .rounded-xl.border.dark\:bg-\[\#141414\],
 .dark main .rounded-2xl.border.dark\:bg-\[\#141414\] {
-  background-color: #16191d;
-  border-color: #252a32;
+  background: var(--ind-glass-bg);
+  backdrop-filter: blur(18px) saturate(142%);
+  -webkit-backdrop-filter: blur(18px) saturate(142%);
+  border-color: var(--ind-glass-border);
+  box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
 }
 
-/* Crisp solid warm-paper borders across light mode */
 html:not(.dark) main .rounded-xl.border.bg-white,
 html:not(.dark) main .rounded-2xl.border.bg-white {
-  background-color: #ffffff;
-  border-color: #dfddd5;
+  background: var(--ind-glass-bg);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-color: var(--ind-glass-border);
+  box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
+}
+
+/* Interactive subtle lift + illuminated brass rim */
+.ind-glass-interactive {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 220ms ease;
+}
+
+.ind-glass-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(217, 167, 50, 0.45);
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 210, 0.14);
+}
+
+.ind-glass-interactive:active {
+  transform: translateY(0) scale(0.988);
+}
+
+/* Soft glass row hover for hairline lists */
+.ind-row-glide {
+  transition: background-color 180ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ind-row-glide:hover {
+  transform: translateX(2px);
+}
+
+.ind-row-glide:hover .ind-row-arrow {
+  transform: translateX(3px);
+}
+
+.ind-row-arrow {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ============================================================================
+   ANTIQUE BRASS PRIMARY CTA (Specular Sheen Sweep + Tactile Depth)
+   ============================================================================ */
+.ind-cta-brass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ecc963 0%, #dca82e 48%, #c5911b 100%);
+  color: #12150f;
+  border: 1px solid rgba(255, 240, 190, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.65),
+    0 4px 0 #8a6310,
+    0 12px 26px -10px rgba(212, 160, 38, 0.55);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.ind-cta-brass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 250, 226, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-18deg);
+  transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.ind-cta-brass:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.78),
+    0 5px 0 #8a6310,
+    0 16px 32px -10px rgba(224, 174, 48, 0.66);
+}
+
+.ind-cta-brass:hover::after {
+  transform: translateX(300%) skewX(-18deg);
+}
+
+.ind-cta-brass:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.45),
+    0 1px 0 #8a6310,
+    0 6px 14px -8px rgba(212, 160, 38, 0.4);
+}
+
+/* ============================================================================
+   MOTION CHOREOGRAPHY (Entrance, Stagger, Progress Shimmer, Hero Ken Burns)
+   ============================================================================ */
+@keyframes ind-page-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ind-page-enter {
+  animation: ind-page-fade 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ind-card-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ind-stagger > * {
+  animation: ind-card-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ind-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.ind-stagger > *:nth-child(2) { animation-delay: 90ms; }
+.ind-stagger > *:nth-child(3) { animation-delay: 160ms; }
+.ind-stagger > *:nth-child(4) { animation-delay: 230ms; }
+
+@keyframes ind-hero-breath {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(-1%, -0.8%, 0);
+  }
+}
+
+.ind-hero-photo {
+  animation: ind-hero-breath 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes ind-progress-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.ind-progress-bar {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #1d7050 0%, #36a176 48%, #e4b43b 100%);
+}
+
+.ind-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 250, 224, 0.55), transparent);
+  animation: ind-progress-shimmer 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes ind-nav-active-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ind-nav-active {
+  animation: ind-nav-active-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Larger, more comfortable typography on laptops (1024px+) and desktop PCs (1440px+)
@@ -175,7 +474,7 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
   }
 }
 
-/* Clean quiet scrollbars */
+/* Clean quiet brass-tinted scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -186,12 +485,12 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 126, 138, 0.35);
+  background: rgba(180, 142, 54, 0.34);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 126, 138, 0.55);
+  background: rgba(212, 168, 58, 0.56);
 }
 
 @keyframes ind-captured-shatter {
@@ -336,7 +635,21 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
   .animate-reel-ring-delayed,
   .animate-reel-stamp,
   .animate-banner-pop,
-  .ind-page-enter {
-    animation-duration: 1ms !important;
+  .ind-page-enter,
+  .ind-stagger > *,
+  .ind-hero-photo,
+  .ind-ambient-backdrop::before,
+  .ind-progress-bar::after,
+  .ind-nav-active {
+    animation: none !important;
+  }
+
+  .ind-glass-interactive:hover,
+  .ind-row-glide:hover,
+  .ind-row-glide:hover .ind-row-arrow,
+  .ind-cta-brass:hover,
+  .ind-cta-brass::after {
+    transform: none !important;
+    transition: none !important;
   }
 }

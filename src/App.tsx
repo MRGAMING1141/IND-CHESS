@@ -226,18 +226,12 @@ export default function App() {
         key={item.id}
         type="button"
         onClick={() => handleNavigate(item.id)}
-        className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
+        className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-[14px] border transition-all duration-200 whitespace-nowrap ${
           active
-            ? 'bg-[#EBE9E2] dark:bg-[#20242B] text-[#16181C] dark:text-[#FFFFFF] font-semibold'
-            : 'text-[#5A5E66] dark:text-[#9AA0AC] hover:bg-[#F4F3EF] dark:hover:bg-[#1B1F25] hover:text-[#16181C] dark:hover:text-[#F0F1F3] font-medium'
+            ? 'ind-nav-active bg-[#E4B43B]/16 dark:bg-[#E4B43B]/14 border-[#C9971F]/38 dark:border-[#E4B43B]/32 text-[#16201B] dark:text-[#F8F3E6] font-semibold shadow-[inset_0_1px_0_rgba(255,248,220,0.22)]'
+            : 'border-transparent text-[#49534E] dark:text-[#9CB0A6] hover:bg-[#1C5E44]/7 dark:hover:bg-white/[0.06] hover:text-[#161E1A] dark:hover:text-[#F5EFE2] font-medium'
         }`}
       >
-        {active && (
-          <span
-            aria-hidden="true"
-            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#B58900] dark:bg-[#E5B200]"
-          />
-        )}
         <span className="flex items-center gap-3 min-w-0">
           <Icon
             size={17}
@@ -274,10 +268,13 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F4F3EF] dark:bg-[#111315] text-[#16181C] dark:text-[#F0F1F3] flex">
-      {/* Solid Matte Left Navigation Rail (Desktop) */}
-      <aside className="hidden lg:flex lg:flex-col w-56 shrink-0 border-r border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#14171B] sticky top-0 h-screen">
-        <div className="h-14 px-4 flex items-center border-b border-[#DFDDD5] dark:border-[#242930]">
+    <div className="relative min-h-screen w-full overflow-x-hidden text-[#161A18] dark:text-[#F3EFE4] flex">
+      {/* Ambient Heritage Emerald, Walnut & Brass Lighting Layer */}
+      <div className="ind-ambient-backdrop" aria-hidden="true" />
+
+      {/* Frosted Glass Left Navigation Rail (Desktop) */}
+      <aside className="ind-glass-chrome relative z-20 hidden lg:flex lg:flex-col w-56 shrink-0 border-r sticky top-0 h-screen">
+        <div className="h-14 px-4 flex items-center border-b border-[#8C6C2A]/18 dark:border-[#DAB24C]/16">
           <button
             type="button"
             onClick={() => handleNavigate('Home')}
@@ -317,7 +314,7 @@ export default function App() {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col min-h-screen">
         {/* Consistent Top Bar across Desktop & Mobile, Menu & In-Game Screens */}
         <TopBar
           onNavigate={handleNavigate}
@@ -336,7 +333,7 @@ export default function App() {
             onClick={() => setNotifOpen(false)}
           >
             <div
-              className="fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#DFDDD5] dark:border-[#2C323B] bg-white dark:bg-[#16191D] shadow-xl p-3.5 z-50"
+              className="ind-glass-card fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border p-3.5 z-50"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#222222]">
@@ -593,7 +590,7 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="app-mobile-nav lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#14171B] grid grid-cols-5"
+        className="app-mobile-nav ind-glass-chrome lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t grid grid-cols-5"
         aria-label="Mobile navigation"
       >
         {[
@@ -739,7 +736,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-lg shadow-lg border text-xs font-semibold pointer-events-none ${
+          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-[70] max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-lg shadow-lg border text-xs font-semibold pointer-events-none ${
             toast.tone === 'error'
               ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
               : toast.tone === 'success'

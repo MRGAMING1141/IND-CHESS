@@ -71,7 +71,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
   return (
     <header
       data-testid="app-top-bar"
-      className="sticky top-0 z-30 h-14 border-b border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#14171B] px-2 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
+      className="ind-glass-chrome sticky top-0 z-30 h-14 border-b px-2 sm:px-6 lg:px-10 flex items-center justify-between gap-1.5 sm:gap-4"
     >
       {/* Left: Mobile Brand Logo (Home) / Back Button (Sub-pages) */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">

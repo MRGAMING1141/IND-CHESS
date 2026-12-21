@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { PieceSymbol, Square } from 'chess.js';
 import { Chess } from 'chess.js';
 import {
@@ -14,7 +15,7 @@ import {
   RotateCcw,
   RotateCw,
   Share2,
-  Sparkles,
+  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -311,23 +312,21 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
     return 'Pass & Play 1v1';
   }, [customState, mode, botName, aiWhiteName, aiBlackName]);
 
-  return (
+  const overlay = (
     <div
       data-testid="fullscreen-pass-and-play"
       data-sidebar-open={isSidebarOpen ? 'true' : 'false'}
-      className="game-page fixed inset-0 z-50 md:flex-row bg-[#0F0F0F] text-[#F4F5F7] select-none font-sans"
+      className="game-page fixed inset-0 z-[60] md:flex-row bg-[#0F0F0F] text-[#F4F5F7] select-none font-sans"
     >
       {/* Left/Main Stage Column */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden">
         {/* Fixed 56px Solid Header — Never transparent, never overlapped */}
         <header className="shrink-0 h-[56px] flex items-center justify-between gap-2 px-3 z-20 bg-[#0F0F0F] border-b border-[#1E1E1E]">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1C1C1C] text-[#E8B400] font-semibold text-[11px] tracking-wide uppercase truncate max-w-[180px] sm:max-w-xs">
-              <span
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  aiThinking ? 'bg-emerald-400 animate-pulse' : 'bg-[#E8B400]'
-                }`}
-              />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1C1C1C] text-[#E8B400] font-semibold text-[11px] tracking-wide uppercase truncate max-w-[200px] sm:max-w-xs">
+              {aiThinking && (
+                <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-400 animate-pulse" />
+              )}
               <span className="truncate">{headerTitle}</span>
             </span>
 
@@ -985,10 +984,10 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
 
       {/* Game Over Banner Overlay */}
       {isGameOver && gameResult && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[65] bg-black/75 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#161616] border border-[#2E2E2E] rounded-2xl p-6 text-center space-y-4">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#E8B400]/20 text-[#E8B400]">
-              <Sparkles size={24} />
+              <Trophy size={24} />
             </div>
             <div>
               <div className="text-xs uppercase tracking-wider font-bold text-[#E8B400]">
@@ -1073,4 +1072,6 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
       )}
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
 };

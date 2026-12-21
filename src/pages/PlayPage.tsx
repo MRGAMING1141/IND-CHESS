@@ -2857,7 +2857,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
-                      <Sparkles size={13} />
+                      <TrendingUp size={13} />
                       Auto-Adaptive
                     </button>
                     <button

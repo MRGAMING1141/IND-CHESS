@@ -7,7 +7,6 @@ import {
   Flame,
   Lightbulb,
   RotateCcw,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -466,7 +465,7 @@ export function PuzzlesPage() {
       >
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Sparkles size={16} className="text-[#E8B400] shrink-0" />
+            <CalendarCheck2 size={16} className="text-[#E8B400] shrink-0" />
             <h2 className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
               Daily Puzzle Streak · {dailyPuzzleStatus.nextBonus.tierLabel}
             </h2>
@@ -523,7 +522,7 @@ export function PuzzlesPage() {
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] whitespace-nowrap"
             >
-              <Sparkles size={13} />
+              <CalendarCheck2 size={13} />
               Play Daily Puzzle
             </button>
           )}
@@ -533,32 +532,18 @@ export function PuzzlesPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Interactive Puzzle Board */}
         <div className="lg:col-span-7 max-w-[480px] xl:max-w-[500px] w-full mx-auto lg:mx-0 space-y-2.5">
-          {/* Spotlight banner when viewing today's challenge */}
-          {isViewingDaily && (
-            <div
-              data-testid="puzzle-daily-spotlight-bar"
-              className="rounded-xl border border-[#E8B400]/40 bg-gradient-to-r from-[#E8B400]/15 via-[#E8B400]/8 to-transparent px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-sm"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles size={16} className="text-[#E8B400] shrink-0" />
-                <span className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7] truncate">
-                  Today's Daily Challenge · {todayDateLabel}
-                </span>
-              </div>
-              <span className="shrink-0 text-[10px] font-mono-num font-bold px-2 py-0.5 rounded bg-[#E8B400]/25 text-[#B58900] dark:text-[#E8B400]">
-                {dailyPuzzleStatus.completedToday ? 'Solved ✓' : `Streak Day ${dailyPuzzleStatus.nextStreakIfSolvedToday}`}
-              </span>
-            </div>
-          )}
-
           <div className="flex items-center justify-between gap-2 text-xs text-[#52555E] dark:text-[#9CA3AF] px-0.5">
             <span className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate flex items-center gap-1.5">
-              {isViewingDaily && (
-                <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400]">
-                  DAILY
+              {status === 'solved'
+                ? activePuzzle.title
+                : isViewingDaily
+                  ? `Today's Daily · ${todayDateLabel}`
+                  : 'Find the Best Move'}
+              {isViewingDaily && status === 'solved' && (
+                <span className="text-[11px] font-medium text-[#B58900] dark:text-[#E8B400] shrink-0">
+                  · Daily
                 </span>
               )}
-              {status === 'solved' ? activePuzzle.title : isViewingDaily ? "Today's Challenge" : 'Find the Best Move'}
             </span>
             <span className="font-mono-num shrink-0">
               {status === 'solved'
@@ -676,7 +661,7 @@ export function PuzzlesPage() {
             {status === 'solved' && lastEarnedReward && (
               <div className="mt-3 pt-3 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <Sparkles size={14} className="text-[#E8B400]" />
+                  <Flame size={14} className="text-[#E8B400]" />
                   <span className="font-semibold text-[#141518] dark:text-[#F4F5F7]">
                     {lastEarnedReward.isDailyBonus
                       ? `Daily Streak Milestone (${lastEarnedReward.streak}d)`
@@ -716,7 +701,7 @@ export function PuzzlesPage() {
                 }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
               >
-                <Sparkles size={13} />
+                <CalendarCheck2 size={13} />
                 Today's Daily
               </button>
             </div>
@@ -745,12 +730,12 @@ export function PuzzlesPage() {
                     }`}
                   >
                     {c === 'Daily' && (
-                      <Sparkles size={11} className={active ? 'text-[#0F0F0F]' : 'text-[#E8B400]'} />
+                      <CalendarCheck2 size={12} className={active ? 'text-[#0F0F0F]' : 'text-[#E8B400]'} />
                     )}
                     <span>{c}</span>
                     <span
-                      className={`text-[10px] font-mono-num px-1 py-0.5 rounded ${
-                        active ? 'bg-black/15 text-black' : 'bg-black/5 dark:bg-white/10 text-[#8E93A0]'
+                      className={`text-[11px] font-mono-num ${
+                        active ? 'text-[#0F0F0F]/75' : 'text-[#6E737D] dark:text-[#9CA3AF]'
                       }`}
                     >
                       {count}
@@ -832,8 +817,8 @@ export function PuzzlesPage() {
                           {isDaily && !isSolved ? "Today's Daily Challenge" : p.title}
                         </span>
                         {isDaily && (
-                          <span className="shrink-0 text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400]">
-                            ★ DAILY
+                          <span className="shrink-0 text-[11px] font-medium text-[#B58900] dark:text-[#E8B400]">
+                            · Daily
                           </span>
                         )}
                       </div>

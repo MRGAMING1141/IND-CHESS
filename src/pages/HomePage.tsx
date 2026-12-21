@@ -27,6 +27,7 @@ import { loadCachedLessons, loadCachedPuzzles } from '../lib/localStore';
 import { fetchLivePublicGames } from '../lib/multiplayerService';
 import { DAILY_QUEST_DEFINITIONS } from '../chess/quests';
 import { WEEKLY_CHALLENGE_DEFINITIONS } from '../chess/weeklyChallenges';
+import classicChessHero from '../assets/images/classic_chess_hero_1797848389308.jpg';
 import type { ChessGameDoc, GameMode } from '../chess/types';
 
 interface HomePageProps {
@@ -95,6 +96,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
   const [selectedClock, setSelectedClock] = useState('10+0');
   const [liveGames, setLiveGames] = useState<ChessGameDoc[]>([]);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   const puzzles = useMemo(() => loadCachedPuzzles(), []);
   const lessons = useMemo(() => loadCachedLessons(), []);
@@ -125,7 +127,10 @@ export function HomePage({ onQuickStart }: HomePageProps) {
     {
       num: '01',
       title: `Lesson ${nextLesson.number}: ${nextLesson.title}`,
-      meta: `${completedLessons.length}/${lessons.length} lessons completed`,
+      meta:
+        completedLessons.length === 0
+          ? 'Start with board basics & center control'
+          : `${completedLessons.length}/${lessons.length} lessons completed`,
       done: completedLessons.length >= lessons.length,
       cta: completedLessons.length > 0 ? 'Continue' : 'Start',
       onClick: () => {
@@ -168,11 +173,11 @@ export function HomePage({ onQuickStart }: HomePageProps) {
   ];
 
   return (
-    <div data-testid="home-page" className="space-y-8">
+    <div data-testid="home-page" className="ind-stagger space-y-8">
       {activeEventLabels.length > 0 && (
         <div
           data-testid="home-event-banner"
-          className="rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border border-[#C9971F]/45 bg-[#E4B43B]/12 backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <CalendarCheck2 size={16} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
@@ -180,7 +185,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               {activeEvents.eventTitle || 'Live Bonus Event Active'}
             </div>
           </div>
-          <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
+          <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E5B200]">
             {activeEventLabels.join(' · ')}
           </span>
         </div>
@@ -188,28 +193,46 @@ export function HomePage({ onQuickStart }: HomePageProps) {
 
       {/* HERO HEADER & PRIMARY PLAY HUB */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Primary Arena Controls (7 cols) */}
-        <div className="lg:col-span-7 rounded-xl border border-[#DFDDD5] dark:border-[#252A32] bg-white dark:bg-[#16191D] p-5 sm:p-6 space-y-5">
-          <div className="flex items-center gap-3.5">
-            <BrandLogo size="lg" />
-            <div className="min-w-0">
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight text-[#141518] dark:text-[#F4F5F7]">
-                IND CHESS
-              </h1>
-              <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-                Pick a clock and play.
-              </p>
+        {/* Left: Primary Arena Controls with Classic Staunton Glass Backdrop (7 cols) */}
+        <div className="relative overflow-hidden lg:col-span-7 rounded-2xl border border-[#8C6C2A]/22 dark:border-[#DAB24C]/22 bg-white dark:bg-[#16191D] p-5 sm:p-6">
+          {/* Atmospheric Heritage Chessboard Backdrop (graceful fallback if load fails) */}
+          {!heroImgFailed && (
+            <img
+              src={classicChessHero}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgFailed(true)}
+              className="ind-hero-photo absolute inset-0 w-full h-full object-cover object-right opacity-28 dark:opacity-45 pointer-events-none select-none"
+            />
+          )}
+          {/* Measured Contrast Scrim — Keeps every button & label ultra-legible in Light & Dark */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#F9F5EC]/95 via-[#F5EFE2]/86 to-[#EFE7D6]/58 dark:from-[#0B1712]/94 dark:via-[#0D1B15]/80 dark:to-[#0B1511]/40"
+          />
+
+          <div className="relative z-10 space-y-5">
+            <div className="flex items-center gap-3.5">
+              <BrandLogo size="lg" />
+              <div className="min-w-0">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight text-[#141A17] dark:text-[#F8F3E6]">
+                  IND CHESS
+                </h1>
+                <p className="text-sm text-[#424E48] dark:text-[#B6C5BD] mt-0.5">
+                  Classic club chess, reimagined. Pick a clock and play.
+                </p>
+              </div>
             </div>
-          </div>
 
           {/* Time Control Selector */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-[#52555E] dark:text-[#9CA3AF]">
+            <div className="flex items-center justify-between text-xs text-[#49534E] dark:text-[#A9BCB2]">
               <span className="font-semibold">Time control</span>
               <span>Relaxed → Fast</span>
             </div>
             <div
-              className="grid grid-cols-6 gap-1.5 p-1.5 rounded-xl bg-[#F0F0EC] dark:bg-[#101010]"
+              className="grid grid-cols-6 gap-1.5 p-1.5 rounded-xl bg-[#EAE2D1]/78 dark:bg-[#08100D]/72 backdrop-blur-md border border-[#8C6C2A]/16 dark:border-[#DAB24C]/16"
               role="radiogroup"
               aria-label="Quick time control"
             >
@@ -225,10 +248,10 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                       chessSound.playUiClick();
                       setSelectedClock(tc.id);
                     }}
-                    className={`min-h-[42px] rounded-lg font-mono-num text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                    className={`min-h-[42px] rounded-lg font-mono-num text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap active:scale-95 ${
                       active
-                        ? 'bg-[#E8B400] text-[#0F0F0F]'
-                        : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
+                        ? 'bg-gradient-to-b from-[#ECC860] to-[#D29E26] text-[#11150F] shadow-[0_2px_10px_-2px_rgba(228,180,59,0.5)]'
+                        : 'text-[#444F49] dark:text-[#A6B8AF] hover:text-[#121915] dark:hover:text-[#F8F3E6] hover:bg-white/40 dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     {tc.label}
@@ -243,111 +266,112 @@ export function HomePage({ onQuickStart }: HomePageProps) {
             type="button"
             data-start="true"
             onClick={() => onQuickStart({ mode: 'ai', timeControl: selectedClock })}
-            className="w-full min-h-[62px] flex items-center justify-between gap-4 px-5 py-3.5 rounded-lg bg-[#E5B200] hover:bg-[#D4A400] text-[#111315] shadow-[0_3px_0_#9E7800] active:translate-y-[2px] active:shadow-[0_1px_0_#9E7800] transition-colors text-left"
+            className="ind-cta-brass group w-full min-h-[62px] flex items-center justify-between gap-4 px-5 py-3.5 rounded-xl text-left"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-[#0F0F0F]/10 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-[#0F140E]/12 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                 <Bot size={22} />
               </div>
               <div className="min-w-0">
                 <div className="font-display text-lg font-extrabold leading-tight">
                   Play Computer
                 </div>
-                <div className="text-xs text-[#0F0F0F]/80 mt-0.5 font-semibold truncate">
+                <div className="text-xs text-[#12150F]/80 mt-0.5 font-semibold truncate">
                   {adaptiveBot.tierLabel} · {selectedClock === '∞' ? 'Unlimited time' : `${selectedClock} clock`}
                 </div>
               </div>
             </div>
-            <ArrowRight size={20} className="shrink-0" />
+            <ArrowRight size={20} className="shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
           </button>
 
-          {/* Large Easy-to-Tap Game Mode Buttons */}
+          {/* Large Easy-to-Tap Frosted Glass Game Mode Buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => onQuickStart({ mode: 'online', timeControl: selectedClock })}
-              className="min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
+              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <Swords size={20} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                <Swords size={20} className="text-[#8F6A00] dark:text-[#E5BE4D] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
+                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
                     Play Online
                   </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">
+                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
                     Live 1v1 matchmaking
                   </div>
                 </div>
               </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
+              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 
             <button
               type="button"
               onClick={() => onQuickStart({ mode: 'friend', timeControl: selectedClock })}
-              className="min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
+              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <UserPlus size={20} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
+                <UserPlus size={20} className="text-[#1C5E44] dark:text-[#55B388] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
+                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
                     Play a Friend
                   </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">
+                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
                     Private room or code
                   </div>
                 </div>
               </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
+              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 
             <button
               type="button"
               onClick={() => onQuickStart({ mode: 'custom', timeControl: selectedClock, openCustom: true })}
-              className="min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
+              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <Settings2 size={20} className="text-[#52555E] dark:text-[#9CA3AF] shrink-0" />
+                <Settings2 size={20} className="text-[#49554F] dark:text-[#B2C2B9] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
+                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
                     Custom Game
                   </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">
+                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
                     Custom armies &amp; ∞ timer
                   </div>
                 </div>
               </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
+              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 
             <button
               type="button"
               onClick={() => onQuickStart({ mode: 'local', timeControl: selectedClock })}
-              className="min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#1B1B1B] hover:bg-[#EAEAE6] dark:hover:bg-[#232323] border border-[#E5E5E2] dark:border-[#2A2A2A] transition-colors text-left"
+              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <Users size={20} className="text-[#52555E] dark:text-[#9CA3AF] shrink-0" />
+                <Users size={20} className="text-[#49554F] dark:text-[#B2C2B9] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
+                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
                     Pass &amp; Play
                   </div>
-                  <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] truncate">
+                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
                     2 players on one device
                   </div>
                 </div>
               </div>
-              <ChevronRight size={16} className="text-[#8E93A0] shrink-0" />
+              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => onQuickStart({ mode: 'ai_vs_ai', timeControl: selectedClock })}
-            className="w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#F0F0EC] dark:bg-[#121212] hover:bg-[#E5E5DF] dark:hover:bg-[#1E1E1E] border border-[#E5E5E2] dark:border-[#242424] text-sm font-semibold text-[#141518] dark:text-[#D1D5DB] transition-colors"
+            className="ind-glass-interactive w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#EAE2D1]/70 dark:bg-[#08100D]/62 backdrop-blur-md border border-[#8C6C2A]/16 dark:border-[#DAB24C]/16 text-sm font-semibold text-[#18201C] dark:text-[#DDE4DE]"
           >
-            <Cpu size={16} className="text-[#52555E] dark:text-[#9CA3AF]" />
+            <Cpu size={16} className="text-[#4B5851] dark:text-[#9DB0A6]" />
             <span>Watch AI vs AI Exhibition</span>
           </button>
+          </div>
         </div>
 
         {/* Right: Training, Daily Rewards & Level Progress (5 cols) */}
@@ -368,10 +392,10 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               </span>
             </div>
 
-            <div className="w-full h-2.5 rounded-full bg-[#EAEAE6] dark:bg-[#222222] overflow-hidden">
+            <div className="w-full h-2.5 rounded-full bg-[#E3DBC8] dark:bg-[#0D1A15] overflow-hidden border border-[#8C6C2A]/12 dark:border-white/[0.06]">
               <div
-                className="h-full bg-[#E8B400] transition-all duration-300"
-                style={{ width: `${levelInfo.progressPct}%` }}
+                className="ind-progress-bar h-full rounded-full transition-all duration-500"
+                style={{ width: `${Math.max(levelInfo.progressPct, 4)}%` }}
               />
             </div>
 
@@ -379,10 +403,10 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               type="button"
               disabled={!dailyClaimAvailable}
               onClick={() => claimDailyReward()}
-              className={`w-full min-h-[50px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-colors ${
+              className={`w-full min-h-[50px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200 ${
                 dailyClaimAvailable
-                  ? 'bg-[#779952] hover:bg-[#6A8A47] text-white'
-                  : 'bg-[#F0F0EC] dark:bg-[#1C1C1C] text-[#52555E] dark:text-[#8E93A0] cursor-default'
+                  ? 'ind-glass-interactive border border-[#C9971F]/55 bg-[#E4B43B]/14 hover:bg-[#E4B43B]/22 text-[#151D19] dark:text-[#F8F3E6]'
+                  : 'bg-[#EDE6D6]/70 dark:bg-[#101C17]/70 text-[#59645E] dark:text-[#8E9F96] cursor-default'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -423,7 +447,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('Leaderboard');
                 }}
-                className="w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+                className="ind-row-glide w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <Trophy size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
@@ -436,7 +460,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
               </button>
 
               <button
@@ -446,7 +470,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   openDailyPuzzle();
                 }}
-                className="w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+                className="ind-row-glide w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <CalendarCheck2 size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
@@ -480,7 +504,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
               </button>
 
               <button
@@ -489,7 +513,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('Puzzles');
                 }}
-                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <Puzzle size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
@@ -502,7 +526,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
               </button>
 
               <button
@@ -511,7 +535,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('Learn');
                 }}
-                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <BookOpen size={18} className="text-[#4E7A45] dark:text-[#78A66C] shrink-0" />
@@ -524,7 +548,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
               </button>
 
               <button
@@ -534,7 +558,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('Missions');
                 }}
-                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <Target size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
@@ -555,7 +579,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
               </button>
 
               <button
@@ -564,7 +588,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('Shop');
                 }}
-                className="w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F7F6F2] dark:hover:bg-[#1C2026] transition-colors text-left"
+                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <ShoppingBag size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
@@ -577,7 +601,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-[#8A8F99] shrink-0" />
+                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
               </button>
             </div>
           </div>
