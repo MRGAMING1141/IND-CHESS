@@ -1,3 +1,8 @@
+import {
+  DEFAULT_SHORTCUTS,
+  sanitizeShortcuts,
+  type KeyboardShortcutsMap,
+} from '../chess/shortcuts';
 import type {
   AnimationPackId,
   BoardThemeId,
@@ -72,6 +77,8 @@ export interface LocalPreferences {
   reelSpeed: ReelSpeedMode;
   showCoordinates: boolean;
   showHintArrows: boolean;
+  shortcutsEnabled: boolean;
+  shortcuts: KeyboardShortcutsMap;
 }
 
 export interface LocalPuzzleProgress {
@@ -171,6 +178,8 @@ export const DEFAULT_PREFS: LocalPreferences = {
   reelSpeed: 'fast',
   showCoordinates: true,
   showHintArrows: true,
+  shortcutsEnabled: true,
+  shortcuts: { ...DEFAULT_SHORTCUTS },
 };
 
 const DEFAULT_PUZZLES: LocalPuzzleProgress = {
@@ -221,6 +230,8 @@ export function loadLocalPrefs(): LocalPreferences {
       reelSpeed: parsed.reelSpeed === 'cinematic' ? 'cinematic' : 'fast',
       showCoordinates: typeof parsed.showCoordinates === 'boolean' ? parsed.showCoordinates : true,
       showHintArrows: typeof parsed.showHintArrows === 'boolean' ? parsed.showHintArrows : true,
+      shortcutsEnabled: typeof parsed.shortcutsEnabled === 'boolean' ? parsed.shortcutsEnabled : true,
+      shortcuts: sanitizeShortcuts(parsed.shortcuts),
     };
   } catch {
     return DEFAULT_PREFS;

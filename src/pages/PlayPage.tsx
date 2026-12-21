@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import {
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   Download,
   Flag,
   Handshake,
+  Keyboard,
   Lightbulb,
   Loader2,
   LogOut,
@@ -31,6 +32,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard, type BoardGameOverBanner, type BoardPostMatchSummary } from '../components/ChessBoard';
@@ -41,6 +43,13 @@ import { EvalBar } from '../components/EvalBar';
 import { MatchOverviewCard } from '../components/MatchOverviewCard';
 import { CreatorBadge } from '../components/CreatorBadge';
 import { CapturedMaterialStrip } from '../components/CapturedMaterialStrip';
+import { KeyboardShortcutsEditor } from '../components/KeyboardShortcutsEditor';
+import {
+  formatShortcutLabel,
+  matchesShortcut,
+  resolvePlayShortcutAction,
+  type ShortcutActionId,
+} from '../chess/shortcuts';
 import { engineClient } from '../chess/engineClient';
 import { DIFFICULTY_CONFIG, evaluatePositionWhiteCp } from '../chess/engine';
 import {
@@ -214,7 +223,34 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [whiteArmy, setWhiteArmy] = useState<CustomArmyCounts>(() => ({ ...STANDARD_ARMY }));
   const [blackArmy, setBlackArmy] = useState<CustomArmyCounts>(() => ({ ...STANDARD_ARMY }));
   const [orientation, setOrientation] = useState<'white' | 'black'>('white');
+  const [playerFlipSlot, setPlayerFlipSlot] = useState<'a' | 'b' | null>(null);
+  const prevOrientationRef = useRef<'white' | 'black'>('white');
+  const playerFlipSlotRef = useRef<'a' | 'b'>('a');
+  const playerFlipTimerRef = useRef<number | null>(null);
   const [humanColor, setHumanColor] = useState<PieceColor>('w');
+
+  useEffect(() => {
+    return () => {
+      if (playerFlipTimerRef.current) {
+        window.clearTimeout(playerFlipTimerRef.current);
+      }
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (prevOrientationRef.current === orientation) return;
+    prevOrientationRef.current = orientation;
+    const nextSlot: 'a' | 'b' = playerFlipSlotRef.current === 'a' ? 'b' : 'a';
+    playerFlipSlotRef.current = nextSlot;
+    setPlayerFlipSlot(nextSlot);
+    if (playerFlipTimerRef.current) {
+      window.clearTimeout(playerFlipTimerRef.current);
+    }
+    playerFlipTimerRef.current = window.setTimeout(() => {
+      setPlayerFlipSlot(null);
+      playerFlipTimerRef.current = null;
+    }, 280);
+  }, [orientation]);
   const [whiteTimeMs, setWhiteTimeMs] = useState(600000);
   const [blackTimeMs, setBlackTimeMs] = useState(600000);
   const [manualResult, setManualResult] = useState<{ result: '1-0' | '0-1' | '1/2-1/2'; reason: string } | null>(null);
@@ -225,6 +261,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [autoFlipLocal, setAutoFlipLocal] = useState(false);
   const [isFullScreenPassAndPlay, setIsFullScreenPassAndPlay] = useState(false);
   const [offlineClockPaused, setOfflineClockPaused] = useState(false);
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [capturingShortcutKey, setCapturingShortcutKey] = useState(false);
+  const [confirmResignOpen, setConfirmResignOpen] = useState(false);
+  const shortcutHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const [redoStack, setRedoStack] = useState<Array<{ from: Square; to: Square; promotion?: PieceSymbol }>>([]);
   const [reelMoveBadge, setReelMoveBadge] = useState<{
     square: string;
@@ -437,6 +477,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       setThinking(false);
       setMateIn(null);
       setHintMove(null);
+      setQueuedPremove(null);
       setRedoStack([]);
       setReelMoveBadge(null);
       setReelTextPop(null);
@@ -1981,6 +2022,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         setCustomGame(prev);
         setManualResult(null);
         setHintMove(null);
+        setQueuedPremove(null);
         setEvalCp(evaluateCustomPositionWhiteCp(prev));
         notify('Takeback applied.', 'info');
       }
@@ -2010,6 +2052,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     setChess(next);
     setManualResult(null);
     setHintMove(null);
+    setQueuedPremove(null);
     setEvalCp(evaluatePositionWhiteCp(next));
     if (mode === 'local' && autoFlipLocal) {
       setOrientation(next.turn() === 'w' ? 'white' : 'black');
@@ -2430,18 +2473,24 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   const boardInteractive = onlineGame
     ? onlineGame.status === 'active' && Boolean(myOnlineColor)
-    : !isGameOver && !thinking && mode !== 'ai_vs_ai';
+    : !isGameOver &&
+      mode !== 'ai_vs_ai' &&
+      (!thinking || (mode === 'ai' && activeTurn !== humanColor));
 
   const canPremoveOnline = Boolean(
     onlineGame && onlineGame.status === 'active' && myOnlineColor && !isGameOver,
   );
+  const canPremoveAi = Boolean(
+    !onlineGame && !customGame && mode === 'ai' && !isGameOver,
+  );
+  const canPremove = canPremoveOnline || canPremoveAi;
 
   // Clear queued premove when switching games or ending a match
   useEffect(() => {
-    if (!canPremoveOnline) {
+    if (!canPremove) {
       setQueuedPremove(null);
     }
-  }, [canPremoveOnline, onlineGame?.id]);
+  }, [canPremove, onlineGame?.id]);
 
   // Execute queued premove the instant it becomes our turn in an active online match
   useEffect(() => {
@@ -2455,8 +2504,23 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     setQueuedPremove(null);
     if (toPlay) {
       void handleBoardMoveRef.current(toPlay.from, toPlay.to, toPlay.promotion);
+    } else {
+      notify('Queued premove cancelled — no longer legal.', 'info');
     }
-  }, [queuedPremove, onlineGame?.id, onlineGame?.status, onlineGame?.turn, onlineGame?.fen, myOnlineColor]);
+  }, [queuedPremove, onlineGame?.id, onlineGame?.status, onlineGame?.turn, onlineGame?.fen, myOnlineColor, notify]);
+
+  // Execute queued premove the instant the AI engine replies and it is our turn
+  useEffect(() => {
+    if (!queuedPremove || !canPremoveAi) return;
+    if (thinking || activeTurn !== humanColor) return;
+    const toPlay = tryValidatePremoveExecution(boardFen, queuedPremove, humanColor);
+    setQueuedPremove(null);
+    if (toPlay) {
+      void handleBoardMoveRef.current(toPlay.from, toPlay.to, toPlay.promotion);
+    } else {
+      notify('Queued premove cancelled — no longer legal.', 'info');
+    }
+  }, [queuedPremove, canPremoveAi, thinking, activeTurn, boardFen, humanColor, notify]);
 
   const incomingRematchInvite = useMemo(
     () =>
@@ -2559,6 +2623,157 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
   const topPlayer = orientation === 'white' ? blackBanner : whiteBanner;
   const bottomPlayer = orientation === 'white' ? whiteBanner : blackBanner;
+
+  const withShortcutHint = (label: string, actionId: ShortcutActionId): string => {
+    if (!prefs.shortcutsEnabled) return label;
+    const binding = prefs.shortcuts[actionId];
+    return binding ? `${label} (${formatShortcutLabel(binding)})` : label;
+  };
+
+  const canResignNow = isOnlineSession
+    ? Boolean(onlineGame && profile && myOnlineColor && onlineGame.status === 'active' && !actionBusy)
+    : !isGameOver && mode !== 'ai_vs_ai';
+
+  const performResignAction = () => {
+    setConfirmResignOpen(false);
+    if (isOnlineSession) {
+      if (onlineGame && profile && myOnlineColor && onlineGame.status === 'active' && !actionBusy) {
+        void runGuardedOnlineAction(async () => {
+          await resignOnlineGame(onlineGame.id, profile.uid, profile);
+        });
+      }
+      return;
+    }
+    if (!isGameOver && mode !== 'ai_vs_ai') {
+      setManualResult({
+        result: activeTurn === 'w' ? '0-1' : '1-0',
+        reason: 'resignation',
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (isGameOver || view !== 'playing') {
+      setConfirmResignOpen(false);
+    }
+    if (view !== 'playing') {
+      setShortcutsModalOpen(false);
+    }
+  }, [isGameOver, view]);
+
+  shortcutHandlerRef.current = (e: KeyboardEvent) => {
+    if (shortcutsModalOpen) {
+      if (e.key === 'Escape' && !capturingShortcutKey) {
+        e.preventDefault();
+        setShortcutsModalOpen(false);
+      }
+      return;
+    }
+
+    if (confirmResignOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setConfirmResignOpen(false);
+        return;
+      }
+      if (e.key === 'Enter' || matchesShortcut(e, prefs.shortcuts.resignGame)) {
+        e.preventDefault();
+        performResignAction();
+      }
+      return;
+    }
+
+    if (e.key === 'Escape' && queuedPremove) {
+      e.preventDefault();
+      setQueuedPremove(null);
+      return;
+    }
+
+    const action = resolvePlayShortcutAction(e, prefs.shortcuts, prefs.shortcutsEnabled);
+    if (!action) return;
+
+    switch (action) {
+      case 'flipBoard':
+        e.preventDefault();
+        setOrientation((o) => (o === 'white' ? 'black' : 'white'));
+        break;
+      case 'toggleSound':
+        e.preventDefault();
+        updatePreferences({ soundEnabled: !prefs.soundEnabled });
+        break;
+      case 'undoMove':
+        if (!isOnlineSession && mode !== 'ai_vs_ai' && !isGameOver && moveHistory.length > 0 && !thinking) {
+          e.preventDefault();
+          handleUndo();
+        }
+        break;
+      case 'redoMove':
+        if (!isOnlineSession && mode !== 'ai_vs_ai' && !isGameOver && redoStack.length > 0 && !thinking) {
+          e.preventDefault();
+          handleRedo();
+        }
+        break;
+      case 'requestHint':
+        if (!isOnlineSession && mode === 'ai' && !isGameOver && !thinking) {
+          e.preventDefault();
+          void handleHint();
+        }
+        break;
+      case 'resignGame':
+        if (canResignNow) {
+          e.preventDefault();
+          setConfirmResignOpen(true);
+        }
+        break;
+      case 'offerDraw':
+        if (
+          isOnlineSession &&
+          onlineGame &&
+          profile &&
+          myOnlineColor &&
+          onlineGame.status === 'active' &&
+          !actionBusy &&
+          drawOfferState.allowed
+        ) {
+          e.preventDefault();
+          void runGuardedOnlineAction(async () => {
+            await offerOnlineDraw(onlineGame.id, profile.uid);
+            notify('Draw offer sent.', 'info');
+          });
+        }
+        break;
+      case 'newGame':
+        if (!isOnlineSession) {
+          e.preventDefault();
+          startOfflineMatch(
+            mode,
+            timeControl,
+            colorChoice,
+            customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
+          );
+        }
+        break;
+      case 'toggleFullscreen':
+        if (!isOnlineSession) {
+          e.preventDefault();
+          handleEnterFullScreenPassAndPlay();
+        }
+        break;
+      case 'togglePause':
+        if (mode === 'ai_vs_ai' && !isGameOver) {
+          e.preventDefault();
+          setAiVsAiRunning((r) => !r);
+        }
+        break;
+    }
+  };
+
+  useEffect(() => {
+    if (view !== 'playing' || isFullScreenPassAndPlay) return;
+    const listener = (e: KeyboardEvent) => shortcutHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [view, isFullScreenPassAndPlay]);
 
   // --- LOBBY VIEW ---
   if (view === 'lobby') {
@@ -3434,7 +3649,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           )}
 
           {/* Top Player Bar */}
-          <div className="flex items-center justify-between gap-3 px-0.5">
+          <div
+            className={`flex items-center justify-between gap-3 px-0.5${
+              playerFlipSlot ? ` ind-banner-flip-top-${playerFlipSlot}` : ''
+            }`}
+          >
             <div className="min-w-0">
               <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5">
                 <span className="truncate">{topPlayer.name}</span>
@@ -3511,22 +3730,29 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             </div>
           </div>
 
-          {/* Active Online Premove Indicator */}
-          {canPremoveOnline && queuedPremove && (
+          {/* Active Premove Indicator (Online & AI) */}
+          {canPremove && queuedPremove && (
             <div
               data-testid="premove-queued-pill"
               className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-xs"
             >
               <span className="font-mono-num font-semibold text-sky-700 dark:text-sky-300">
-                Premove queued: {queuedPremove.from.toUpperCase()} → {queuedPremove.to.toUpperCase()}
+                Premove: {queuedPremove.from.toUpperCase()} → {queuedPremove.to.toUpperCase()}
+                {queuedPremove.promotion ? `=${queuedPremove.promotion.toUpperCase()}` : ''}
               </span>
-              <button
-                type="button"
-                onClick={() => setQueuedPremove(null)}
-                className="text-[11px] font-bold text-sky-700 dark:text-sky-200 hover:underline"
-              >
-                Clear
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="hidden sm:inline text-[11px] text-sky-700/75 dark:text-sky-200/75">
+                  Right-click or Esc
+                </span>
+                <button
+                  type="button"
+                  data-testid="premove-clear-btn"
+                  onClick={() => setQueuedPremove(null)}
+                  className="text-[11px] font-bold text-sky-700 dark:text-sky-200 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
           )}
 
@@ -3550,7 +3776,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 allowedColor={allowedColor}
                 lastMove={lastMove}
                 hintMove={hintMove}
-                allowPremove={canPremoveOnline}
+                allowPremove={canPremove}
                 premove={queuedPremove}
                 onPremove={(from, to, promotion) => setQueuedPremove({ from, to, promotion })}
                 onClearPremove={() => setQueuedPremove(null)}
@@ -3572,7 +3798,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           </div>
 
           {/* Bottom Player Bar */}
-          <div className="flex items-center justify-between gap-3 px-0.5">
+          <div
+            className={`flex items-center justify-between gap-3 px-0.5${
+              playerFlipSlot ? ` ind-banner-flip-bottom-${playerFlipSlot}` : ''
+            }`}
+          >
             <div className="min-w-0">
               <div className="text-sm font-semibold truncate text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1.5">
                 <span className="truncate">{bottomPlayer.name}</span>
@@ -3988,7 +4218,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   type="button"
                   onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
                   aria-label="Flip board"
-                  title="Flip board"
+                  title={withShortcutHint('Flip board', 'flipBoard')}
                   className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
                 >
                   <ArrowLeftRight size={15} />
@@ -3997,10 +4227,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   type="button"
                   onClick={() => updatePreferences({ soundEnabled: !prefs.soundEnabled })}
                   aria-label={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
-                  title={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+                  title={withShortcutHint(prefs.soundEnabled ? 'Mute sound' : 'Unmute sound', 'toggleSound')}
                   className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
                 >
                   {prefs.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                </button>
+                <button
+                  type="button"
+                  data-testid="play-shortcuts-btn"
+                  onClick={() => setShortcutsModalOpen(true)}
+                  aria-label="Keyboard shortcuts"
+                  title="Keyboard shortcuts"
+                  className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
+                >
+                  <Keyboard size={15} />
                 </button>
 
                 {!isOnlineSession && mode !== 'ai_vs_ai' && (
@@ -4009,7 +4249,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       type="button"
                       onClick={handleUndo}
                       disabled={isGameOver || moveHistory.length === 0 || thinking}
-                      title={mode === 'ai' ? 'Undo your last move and the AI reply' : 'Undo last move'}
+                      title={withShortcutHint(
+                        mode === 'ai' ? 'Undo your last move and the AI reply' : 'Undo last move',
+                        'undoMove',
+                      )}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
                     >
                       <RotateCcw size={13} />
@@ -4020,7 +4263,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         type="button"
                         onClick={handleRedo}
                         disabled={thinking}
-                        title="Redo move"
+                        title={withShortcutHint('Redo move', 'redoMove')}
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
                       >
                         <RotateCw size={13} />
@@ -4033,6 +4276,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         data-testid="ai-hint-btn"
                         onClick={() => void handleHint()}
                         disabled={isGameOver || thinking}
+                        title={withShortcutHint('Hint', 'requestHint')}
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
                       >
                         <Lightbulb size={13} />
@@ -4113,6 +4357,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           customGame ? { white: customGame.whiteArmy, black: customGame.blackArmy } : null,
                         )
                       }
+                      title={withShortcutHint('New game', 'newGame')}
                       className="flex-1 py-2.5 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-semibold transition-colors"
                     >
                       New game
@@ -4126,6 +4371,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             reason: 'resignation',
                           })
                         }
+                        title={withShortcutHint('Resign', 'resignGame')}
                         className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition-colors"
                       >
                         <Flag size={13} />
@@ -4168,6 +4414,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                               notify('Draw offer sent.', 'info');
                             })
                           }
+                          title={withShortcutHint('Offer draw', 'offerDraw')}
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold disabled:opacity-50"
                         >
                           <Handshake size={14} />
@@ -4187,6 +4434,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                               await resignOnlineGame(onlineGame.id, profile.uid, profile);
                             })
                           }
+                          title={withShortcutHint('Resign', 'resignGame')}
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold disabled:opacity-50"
                         >
                           <Flag size={14} />
@@ -4413,6 +4661,99 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           onShareOverview={postMatchReport ? () => void handleShareOverview() : undefined}
           onLeaveMatch={handleLeaveMatch}
         />
+      )}
+
+      {/* Quick Keyboard Shortcuts Customization Modal */}
+      {shortcutsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="play-shortcuts-title"
+          data-testid="play-shortcuts-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !capturingShortcutKey) {
+              setShortcutsModalOpen(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-xl rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Keyboard size={18} className="text-[#E8B400]" />
+                <h2 id="play-shortcuts-title" className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+                  Keyboard Shortcuts
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close shortcuts"
+                onClick={() => setShortcutsModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[#52555E] dark:text-[#9CA3AF]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              Click any keycap to rebind. Press Escape to cancel or Backspace to clear.
+            </p>
+            <KeyboardShortcutsEditor
+              compact
+              shortcuts={prefs.shortcuts}
+              enabled={prefs.shortcutsEnabled}
+              onChangeEnabled={(shortcutsEnabled) => updatePreferences({ shortcutsEnabled })}
+              onChangeShortcuts={(shortcuts) => updatePreferences({ shortcuts })}
+              onCaptureStateChange={setCapturingShortcutKey}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Resign Confirmation Prompt (triggered by keyboard shortcut) */}
+      {confirmResignOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shortcut-resign-title"
+          data-testid="shortcut-resign-confirm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmResignOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4">
+            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+              <Flag size={18} />
+              <h2 id="shortcut-resign-title" className="text-base font-bold">
+                Resign this match?
+              </h2>
+            </div>
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              Press <span className="font-mono-num font-bold text-[#141518] dark:text-[#F4F5F7]">Enter</span>
+              {prefs.shortcuts.resignGame
+                ? ` or ${formatShortcutLabel(prefs.shortcuts.resignGame)}`
+                : ''}{' '}
+              to confirm, or <span className="font-mono-num font-bold text-[#141518] dark:text-[#F4F5F7]">Esc</span> to cancel.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResignOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#323232] text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="shortcut-resign-confirm-btn"
+                onClick={performResignAction}
+                className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Resign
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

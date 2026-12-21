@@ -188,6 +188,8 @@ export interface UserPrivateSettings {
   pieceAnimation?: PieceAnimationStyle;
   showCoordinates: boolean;
   showHintArrows?: boolean;
+  shortcutsEnabled?: boolean;
+  shortcuts?: Record<string, string>;
   blockedUids: string[];
   lastDailyClaimDate?: string;
   walletCoins?: number;

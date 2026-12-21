@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { sanitizeShortcuts } from '../chess/shortcuts';
 import {
   checkIsAdmin,
   ensureOfficialVerifiedBadge,
@@ -616,6 +617,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             typeof effectivePriv.showHintArrows === 'boolean'
               ? effectivePriv.showHintArrows
               : curr.showHintArrows,
+          shortcutsEnabled:
+            typeof effectivePriv.shortcutsEnabled === 'boolean'
+              ? effectivePriv.shortcutsEnabled
+              : curr.shortcutsEnabled,
+          shortcuts: effectivePriv.shortcuts
+            ? sanitizeShortcuts(effectivePriv.shortcuts)
+            : curr.shortcuts,
         }));
 
         if (effectivePub) {
@@ -875,6 +883,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           pieceAnimation: (patch.pieceAnimation ?? prev.pieceAnimation) as PieceAnimationStyle,
           showCoordinates: patch.showCoordinates ?? prev.showCoordinates,
           showHintArrows: patch.showHintArrows ?? prev.showHintArrows,
+          shortcutsEnabled:
+            typeof patch.shortcutsEnabled === 'boolean'
+              ? patch.shortcutsEnabled
+              : prev.shortcutsEnabled,
+          shortcuts: patch.shortcuts ? sanitizeShortcuts(patch.shortcuts) : prev.shortcuts,
         };
         if (firebaseUser && profile) {
           void updateUserPrivateSettings(firebaseUser.uid, next).catch(() => {});

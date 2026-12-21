@@ -17,6 +17,7 @@ import { deleteAccountAndData } from '../lib/authService';
 import { SHOP_ITEMS } from '../chess/shop';
 import { chessSound } from '../chess/sound';
 import { AnimationPreviewBoard, type DemoPresetId } from '../components/AnimationPreviewBoard';
+import { KeyboardShortcutsEditor } from '../components/KeyboardShortcutsEditor';
 import {
   BOARD_THEMES,
   type BoardThemeId,
@@ -497,6 +498,16 @@ export function SettingsPage() {
             Checkmate
           </button>
         </div>
+      </section>
+
+      {/* Keyboard Shortcuts */}
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6">
+        <KeyboardShortcutsEditor
+          shortcuts={prefs.shortcuts}
+          enabled={prefs.shortcutsEnabled}
+          onChangeEnabled={(shortcutsEnabled) => updatePreferences({ shortcutsEnabled })}
+          onChangeShortcuts={(shortcuts) => updatePreferences({ shortcuts })}
+        />
       </section>
 
       {/* Account & Session Management */}

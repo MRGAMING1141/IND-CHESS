@@ -443,6 +443,8 @@ export async function updateUserPrivateSettings(
       | 'pieceAnimation'
       | 'showCoordinates'
       | 'showHintArrows'
+      | 'shortcutsEnabled'
+      | 'shortcuts'
       | 'lastDailyClaimDate'
       | 'walletCoins'
       | 'walletGems'

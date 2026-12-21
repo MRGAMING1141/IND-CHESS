@@ -33,6 +33,7 @@ import {
   type ReelGameContext,
 } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
+import { isPotentialPremoveMove, squareToBoardCenterPct } from '../chess/premoves';
 import {
   ReelBoardFrame,
   ReelCapturePop,
@@ -370,8 +371,16 @@ export const ChessBoard = React.memo(function ChessBoard({
   } | null>(null);
   const captureTimerRef = useRef<number | null>(null);
   const suppressTimerRef = useRef<number | null>(null);
+  const boardTransitionTimerRef = useRef<number | null>(null);
+  const prevBoardThemeRef = useRef(boardTheme);
+  const prevOrientationRef = useRef(orientation);
+  const boardTransitionSlotRef = useRef<'a' | 'b'>('a');
   const justDraggedMoveRef = useRef<{ from: Square; to: Square } | null>(null);
   const suppressNextClickRef = useRef<boolean>(false);
+  const [boardTransition, setBoardTransition] = useState<{
+    kind: 'theme' | 'flip-black' | 'flip-white';
+    slot: 'a' | 'b';
+  } | null>(null);
 
   const pointerDragRef = useRef<{
     pointerId: number;
@@ -482,8 +491,36 @@ export const ChessBoard = React.memo(function ChessBoard({
     return () => {
       if (captureTimerRef.current) window.clearTimeout(captureTimerRef.current);
       if (suppressTimerRef.current) window.clearTimeout(suppressTimerRef.current);
+      if (boardTransitionTimerRef.current) window.clearTimeout(boardTransitionTimerRef.current);
     };
   }, []);
+
+  // Trigger smooth slide-and-fade transitions when theme or perspective changes (skip initial mount)
+  useLayoutEffect(() => {
+    const themeChanged = prevBoardThemeRef.current !== boardTheme;
+    const orientationChanged = prevOrientationRef.current !== orientation;
+    prevBoardThemeRef.current = boardTheme;
+    prevOrientationRef.current = orientation;
+
+    if (!themeChanged && !orientationChanged) return;
+
+    const nextSlot: 'a' | 'b' = boardTransitionSlotRef.current === 'a' ? 'b' : 'a';
+    boardTransitionSlotRef.current = nextSlot;
+    const kind: 'theme' | 'flip-black' | 'flip-white' = orientationChanged
+      ? orientation === 'black'
+        ? 'flip-black'
+        : 'flip-white'
+      : 'theme';
+
+    setBoardTransition({ kind, slot: nextSlot });
+    if (boardTransitionTimerRef.current) {
+      window.clearTimeout(boardTransitionTimerRef.current);
+    }
+    boardTransitionTimerRef.current = window.setTimeout(() => {
+      setBoardTransition(null);
+      boardTransitionTimerRef.current = null;
+    }, 320);
+  }, [boardTheme, orientation]);
 
   useEffect(() => {
     setSelected(null);
@@ -687,7 +724,7 @@ export const ChessBoard = React.memo(function ChessBoard({
     (from: Square, to: Square, viaDrag = false) => {
       const piece = getPieceAt(from);
       if (isPremoveTurn && piece && piece.color === allowedColor && onPremove) {
-        if (from === to) {
+        if (from === to || !isPotentialPremoveMove(fen, from, to, allowedColor)) {
           setSelected(null);
           return;
         }
@@ -736,7 +773,7 @@ export const ChessBoard = React.memo(function ChessBoard({
       setSelected(null);
       onMove(from, to);
     },
-    [getPieceAt, isPremoveTurn, allowedColor, onPremove, canMoveSide, customState, chess, onMove],
+    [getPieceAt, isPremoveTurn, allowedColor, onPremove, fen, canMoveSide, customState, chess, onMove],
   );
 
   const handleSquareClick = useCallback(
@@ -966,6 +1003,14 @@ export const ChessBoard = React.memo(function ChessBoard({
   const isCheckmateShowcase =
     gameOverBanner?.badge.toLowerCase() === 'checkmate' && bannerReadyKey !== bannerKey;
 
+  const boardTransitionClass = boardTransition
+    ? boardTransition.kind === 'theme'
+      ? `ind-board-theme-swap-${boardTransition.slot}`
+      : boardTransition.kind === 'flip-black'
+        ? `ind-board-flip-black-${boardTransition.slot}`
+        : `ind-board-flip-white-${boardTransition.slot}`
+    : '';
+
   return (
     <ReelBoardFrame
       enabled={reelEnabled}
@@ -976,12 +1021,15 @@ export const ChessBoard = React.memo(function ChessBoard({
       <div
         data-animation-style={animationStyle}
         data-reel-mode={reelEnabled ? 'on' : 'off'}
+        data-board-theme={boardTheme}
+        data-orientation={orientation}
+        data-board-transition={boardTransition?.kind}
         className="relative w-full h-full aspect-square rounded-lg overflow-hidden ring-1 ring-black/15 dark:ring-white/10 select-none"
         style={{ touchAction: 'none', WebkitTapHighlightColor: 'transparent' }}
       >
         <div
           ref={boardGridRef}
-          className="board-grid"
+          className={`board-grid${boardTransitionClass ? ` ${boardTransitionClass}` : ''}`}
           role="grid"
           aria-label="Chessboard"
           data-testid="chessboard"
@@ -1077,6 +1125,57 @@ export const ChessBoard = React.memo(function ChessBoard({
             );
           })}
         </div>
+
+        {/* Queued Premove Dashed Arrow Overlay */}
+        {premove && (() => {
+          const start = squareToBoardCenterPct(premove.from, orientation);
+          const end = squareToBoardCenterPct(premove.to, orientation);
+          if (!start || !end) return null;
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 0.1) return null;
+          const ux = dx / len;
+          const uy = dy / len;
+          const x1 = start.x + ux * 2.2;
+          const y1 = start.y + uy * 2.2;
+          const x2 = end.x - ux * 3.1;
+          const y2 = end.y - uy * 3.1;
+          return (
+            <svg
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+              data-testid="premove-arrow"
+              className="absolute inset-0 w-full h-full pointer-events-none z-[15]"
+            >
+              <defs>
+                <marker
+                  id="ind-premove-arrowhead"
+                  markerWidth="4.2"
+                  markerHeight="4.2"
+                  refX="2.4"
+                  refY="2.1"
+                  orient="auto"
+                  markerUnits="strokeWidth"
+                >
+                  <path d="M 0 0 L 4.2 2.1 L 0 4.2 z" fill="#38bdf8" fillOpacity="0.92" />
+                </marker>
+              </defs>
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#38bdf8"
+                strokeWidth="1.9"
+                strokeOpacity="0.88"
+                strokeLinecap="round"
+                strokeDasharray="2.8 2.2"
+                markerEnd="url(#ind-premove-arrowhead)"
+              />
+            </svg>
+          );
+        })()}
 
         {/* Portal GPU-transform drag layer to document.body so parent transforms/overflow never clip or offset it */}
         {activeDragPiece &&
