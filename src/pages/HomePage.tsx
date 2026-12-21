@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -18,7 +18,6 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BrandLogo } from '../components/BrandLogo';
 import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
 import { applyEventMultipliers } from '../chess/shop';
 import { chessSound } from '../chess/sound';
@@ -47,6 +46,12 @@ const HOME_CLOCKS = [
   { id: '3+0', label: '3+0' },
   { id: '1+0', label: '1+0' },
 ];
+
+function updateSpotlightCoords(e: PointerEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+}
 
 export function HomePage({ onQuickStart }: HomePageProps) {
   const {
@@ -98,6 +103,38 @@ export function HomePage({ onQuickStart }: HomePageProps) {
   const [liveGames, setLiveGames] = useState<ChessGameDoc[]>([]);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
+  const showcaseRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const handleShowcaseMove = useCallback((e: PointerEvent<HTMLDivElement>) => {
+    const el = showcaseRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / Math.max(rect.width, 1);
+    const y = (e.clientY - rect.top) / Math.max(rect.height, 1);
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      const rx = (0.5 - y) * 4.5;
+      const ry = (x - 0.5) * 4.5;
+      el.style.transform = `perspective(1100px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+    });
+  }, []);
+
+  const handleShowcaseLeave = useCallback(() => {
+    const el = showcaseRef.current;
+    if (!el) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    el.style.transform = 'perspective(1100px) rotateX(0deg) rotateY(0deg)';
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
   const puzzles = useMemo(() => loadCachedPuzzles(), []);
   const lessons = useMemo(() => loadCachedLessons(), []);
 
@@ -122,6 +159,11 @@ export function HomePage({ onQuickStart }: HomePageProps) {
       active = false;
     };
   }, []);
+
+  const selectedClockIdx = Math.max(
+    0,
+    HOME_CLOCKS.findIndex((c) => c.id === selectedClock),
+  );
 
   const roadmap = [
     {
@@ -172,255 +214,365 @@ export function HomePage({ onQuickStart }: HomePageProps) {
     },
   ];
 
+  const bentoLinks = [
+    {
+      id: 'leaderboard',
+      testId: 'home-leaderboard-card',
+      title: 'Rankings',
+      meta: 'Global & streak',
+      accent: 'text-[#9A7110] dark:text-[#ECC65E]',
+      icon: Trophy,
+      onClick: () => {
+        chessSound.playUiClick();
+        setPage('Leaderboard');
+      },
+    },
+    {
+      id: 'puzzles',
+      testId: 'home-puzzles-card',
+      title: 'Puzzles',
+      meta: `${puzzleProgress.solvedIds.length}/${puzzles.length} solved`,
+      accent: 'text-[#9A7110] dark:text-[#ECC65E]',
+      icon: Puzzle,
+      onClick: () => {
+        chessSound.playUiClick();
+        setPage('Puzzles');
+      },
+    },
+    {
+      id: 'learn',
+      testId: 'home-learn-card',
+      title: 'Academy',
+      meta: `${completedLessons.length}/${lessons.length} lessons`,
+      accent: 'text-[#1A6246] dark:text-[#57C091]',
+      icon: BookOpen,
+      onClick: () => {
+        chessSound.playUiClick();
+        setPage('Learn');
+      },
+    },
+    {
+      id: 'missions',
+      testId: 'home-missions-link',
+      title: 'Missions',
+      meta:
+        claimableMissionsCount > 0
+          ? `${claimableMissionsCount} ready to claim`
+          : `${completedMissionsCount}/${totalMissionsCount} done`,
+      accent:
+        claimableMissionsCount > 0
+          ? 'text-[#1A6246] dark:text-[#57C091]'
+          : 'text-[#9A7110] dark:text-[#ECC65E]',
+      icon: Target,
+      onClick: () => {
+        chessSound.playUiClick();
+        setPage('Missions');
+      },
+    },
+    {
+      id: 'shop',
+      testId: 'home-shop-card',
+      title: 'Shop',
+      meta: `${ownedShopItems.length} owned`,
+      accent: 'text-[#9A7110] dark:text-[#ECC65E]',
+      icon: ShoppingBag,
+      onClick: () => {
+        chessSound.playUiClick();
+        setPage('Shop');
+      },
+    },
+  ];
+
   return (
-    <div data-testid="home-page" className="ind-stagger space-y-8">
+    <div data-testid="home-page" className="ind-stagger space-y-6 lg:space-y-8">
       {activeEventLabels.length > 0 && (
         <div
           data-testid="home-event-banner"
-          className="rounded-xl border border-[#C9971F]/45 bg-[#E4B43B]/12 backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="ind-glass-card rounded-2xl border border-[#C9971F]/45 px-5 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <CalendarCheck2 size={16} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-            <div className="text-xs sm:text-sm font-bold text-[#141518] dark:text-[#F4F5F7] truncate">
+            <CalendarCheck2 size={16} className="text-[#8F6A00] dark:text-[#F0CB65] shrink-0" />
+            <div className="text-xs sm:text-sm font-bold text-[#141A17] dark:text-[#F7F1E2] truncate">
               {activeEvents.eventTitle || 'Live Bonus Event Active'}
             </div>
           </div>
-          <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E5B200]">
+          <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#F0CB65]">
             {activeEventLabels.join(' · ')}
           </span>
         </div>
       )}
 
-      {/* HERO HEADER & PRIMARY PLAY HUB */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Primary Arena Controls with Classic Staunton Glass Backdrop (7 cols) */}
-        <div className="relative overflow-hidden lg:col-span-7 rounded-2xl border border-[#8C6C2A]/22 dark:border-[#DAB24C]/22 bg-white dark:bg-[#16191D] p-5 sm:p-6">
-          {/* Atmospheric Heritage Chessboard Backdrop (graceful fallback if load fails) */}
-          {!heroImgFailed && (
-            <img
-              src={classicChessHero}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              onError={() => setHeroImgFailed(true)}
-              className="ind-hero-photo absolute inset-0 w-full h-full object-cover object-right opacity-28 dark:opacity-45 pointer-events-none select-none"
-            />
-          )}
-          {/* Measured Contrast Scrim — Keeps every button & label ultra-legible in Light & Dark */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#F9F5EC]/95 via-[#F5EFE2]/86 to-[#EFE7D6]/58 dark:from-[#0B1712]/94 dark:via-[#0D1B15]/80 dark:to-[#0B1511]/40"
-          />
+      {/* ACT 1: FLAGSHIP SPLIT GLASS STAGE (Editorial Command Deck + Unobstructed Museum Showcase) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Left: Editorial Command Deck (6 cols) */}
+        <div
+          onPointerMove={updateSpotlightCoords}
+          className="ind-glass-card ind-spotlight lg:col-span-6 rounded-3xl border p-6 sm:p-8 flex flex-col justify-between gap-6"
+        >
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="w-7 h-px bg-[#B88718] dark:bg-[#E8BA46]" aria-hidden="true" />
+              <span className="text-xs font-semibold tracking-[0.14em] uppercase text-[#8A6612] dark:text-[#E8C05A]">
+                Classic Chess Club
+              </span>
+            </div>
 
-          <div className="relative z-10 space-y-5">
-            <div className="flex items-center gap-3.5">
-              <BrandLogo size="lg" />
-              <div className="min-w-0">
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight text-[#141A17] dark:text-[#F8F3E6]">
-                  IND CHESS
-                </h1>
-                <p className="text-sm text-[#424E48] dark:text-[#B6C5BD] mt-0.5">
-                  Classic club chess, reimagined. Pick a clock and play.
-                </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-[1.04] text-[#121A16] dark:text-[#F8F3E6]">
+              IND <span className="italic font-semibold text-[#A07410] dark:text-[#ECC65E]">Chess</span>
+            </h1>
+
+            <p className="text-sm sm:text-[15px] text-[#425049] dark:text-[#B4C6BC] max-w-md leading-relaxed">
+              Hand-crafted boards, adaptive computer play, daily tactics, and real-time 1v1 matches.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {/* Time Control Segmented Track with Sliding Brass Thumb */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-[#4C5A53] dark:text-[#A6B9AF]">
+                <span className="font-semibold">Time control</span>
+                <span>Relaxed → Fast</span>
+              </div>
+              <div
+                className="relative grid grid-cols-6 p-1 rounded-xl bg-[#E8DFCC]/80 dark:bg-[#07130E]/72 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#E4B43B]/20"
+                role="radiogroup"
+                aria-label="Quick time control"
+              >
+                <span
+                  aria-hidden="true"
+                  className="ind-sliding-thumb absolute top-1 bottom-1 left-1 rounded-lg pointer-events-none"
+                  style={{
+                    width: `calc((100% - 0.5rem) / ${HOME_CLOCKS.length})`,
+                    transform: `translateX(${selectedClockIdx * 100}%)`,
+                  }}
+                />
+                {HOME_CLOCKS.map((tc) => {
+                  const active = selectedClock === tc.id;
+                  return (
+                    <button
+                      key={tc.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        chessSound.playUiClick();
+                        setSelectedClock(tc.id);
+                      }}
+                      className={`relative z-10 min-h-[42px] rounded-lg font-mono-num text-xs sm:text-sm font-bold transition-colors duration-200 whitespace-nowrap ${
+                        active
+                          ? 'text-[#11160F]'
+                          : 'text-[#424E48] dark:text-[#A7BBB1] hover:text-[#121915] dark:hover:text-[#FAF5E8]'
+                      }`}
+                    >
+                      {tc.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-          {/* Time Control Selector */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-[#49534E] dark:text-[#A9BCB2]">
-              <span className="font-semibold">Time control</span>
-              <span>Relaxed → Fast</span>
-            </div>
-            <div
-              className="grid grid-cols-6 gap-1.5 p-1.5 rounded-xl bg-[#EAE2D1]/78 dark:bg-[#08100D]/72 backdrop-blur-md border border-[#8C6C2A]/16 dark:border-[#DAB24C]/16"
-              role="radiogroup"
-              aria-label="Quick time control"
+            {/* Dominant Antique Brass CTA */}
+            <button
+              type="button"
+              data-start="true"
+              onClick={() => onQuickStart({ mode: 'ai', timeControl: selectedClock })}
+              className="ind-cta-brass group w-full min-h-[64px] flex items-center justify-between gap-4 px-5 py-3.5 rounded-2xl text-left"
             >
-              {HOME_CLOCKS.map((tc) => {
-                const active = selectedClock === tc.id;
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#0F140E]/12 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                  <Bot size={22} />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-display text-xl font-bold leading-tight tracking-tight">
+                    Play Computer
+                  </div>
+                  <div className="text-xs text-[#101610]/80 mt-0.5 font-semibold truncate">
+                    {adaptiveBot.tierLabel} · {selectedClock === '∞' ? 'Unlimited time' : `${selectedClock} clock`}
+                  </div>
+                </div>
+              </div>
+              <ArrowRight size={20} className="shrink-0 transition-transform duration-200 group-hover:translate-x-1.5" />
+            </button>
+
+            {/* Secondary Mode Controls (2×2 Glass Grid) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {[
+                {
+                  label: 'Play Online',
+                  sub: 'Live 1v1 matchmaking',
+                  icon: Swords,
+                  tint: 'text-[#9A7110] dark:text-[#ECC65E]',
+                  onClick: () => onQuickStart({ mode: 'online', timeControl: selectedClock }),
+                },
+                {
+                  label: 'Play a Friend',
+                  sub: 'Private room or code',
+                  icon: UserPlus,
+                  tint: 'text-[#186044] dark:text-[#55BE8E]',
+                  onClick: () => onQuickStart({ mode: 'friend', timeControl: selectedClock }),
+                },
+                {
+                  label: 'Custom Game',
+                  sub: 'Custom setups',
+                  icon: Settings2,
+                  tint: 'text-[#44524B] dark:text-[#B4C6BC]',
+                  onClick: () => onQuickStart({ mode: 'custom', timeControl: selectedClock, openCustom: true }),
+                },
+                {
+                  label: 'Pass & Play',
+                  sub: '2 players on one device',
+                  icon: Users,
+                  tint: 'text-[#44524B] dark:text-[#B4C6BC]',
+                  onClick: () => onQuickStart({ mode: 'local', timeControl: selectedClock }),
+                },
+              ].map((m) => {
+                const Icon = m.icon;
                 return (
                   <button
-                    key={tc.id}
+                    key={m.label}
                     type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => {
-                      chessSound.playUiClick();
-                      setSelectedClock(tc.id);
-                    }}
-                    className={`min-h-[42px] rounded-lg font-mono-num text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap active:scale-95 ${
-                      active
-                        ? 'bg-gradient-to-b from-[#ECC860] to-[#D29E26] text-[#11150F] shadow-[0_2px_10px_-2px_rgba(228,180,59,0.5)]'
-                        : 'text-[#444F49] dark:text-[#A6B8AF] hover:text-[#121915] dark:hover:text-[#F8F3E6] hover:bg-white/40 dark:hover:bg-white/[0.06]'
-                    }`}
+                    onPointerMove={updateSpotlightCoords}
+                    onClick={m.onClick}
+                    className="ind-glass-interactive ind-spotlight group min-h-[56px] flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl bg-white/65 dark:bg-[#0B1914]/65 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#E4B43B]/20 text-left"
                   >
-                    {tc.label}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon size={18} className={`${m.tint} shrink-0 transition-transform duration-200 group-hover:scale-110`} />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6] leading-tight">
+                          {m.label}
+                        </div>
+                        <div className="text-xs text-[#4C5852] dark:text-[#A4B8AD] truncate mt-0.5">
+                          {m.sub}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} className="text-[#7E8882] dark:text-[#92A69B] shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
                   </button>
                 );
               })}
             </div>
-          </div>
-
-          {/* Dominant Play Computer CTA */}
-          <button
-            type="button"
-            data-start="true"
-            onClick={() => onQuickStart({ mode: 'ai', timeControl: selectedClock })}
-            className="ind-cta-brass group w-full min-h-[62px] flex items-center justify-between gap-4 px-5 py-3.5 rounded-xl text-left"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-[#0F140E]/12 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <Bot size={22} />
-              </div>
-              <div className="min-w-0">
-                <div className="font-display text-lg font-extrabold leading-tight">
-                  Play Computer
-                </div>
-                <div className="text-xs text-[#12150F]/80 mt-0.5 font-semibold truncate">
-                  {adaptiveBot.tierLabel} · {selectedClock === '∞' ? 'Unlimited time' : `${selectedClock} clock`}
-                </div>
-              </div>
-            </div>
-            <ArrowRight size={20} className="shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
-          </button>
-
-          {/* Large Easy-to-Tap Frosted Glass Game Mode Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => onQuickStart({ mode: 'online', timeControl: selectedClock })}
-              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Swords size={20} className="text-[#8F6A00] dark:text-[#E5BE4D] shrink-0 transition-transform duration-200 group-hover:scale-110" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
-                    Play Online
-                  </div>
-                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
-                    Live 1v1 matchmaking
-                  </div>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
 
             <button
               type="button"
-              onClick={() => onQuickStart({ mode: 'friend', timeControl: selectedClock })}
-              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
+              onClick={() => onQuickStart({ mode: 'ai_vs_ai', timeControl: selectedClock })}
+              className="w-full min-h-[42px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-transparent hover:bg-[#17573F]/[0.06] dark:hover:bg-white/[0.05] text-xs font-semibold text-[#3B4842] dark:text-[#B4C6BC] transition-colors"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <UserPlus size={20} className="text-[#1C5E44] dark:text-[#55B388] shrink-0 transition-transform duration-200 group-hover:scale-110" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
-                    Play a Friend
-                  </div>
-                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
-                    Private room or code
-                  </div>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+              <Cpu size={15} />
+              <span>Watch AI vs AI Exhibition</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => onQuickStart({ mode: 'custom', timeControl: selectedClock, openCustom: true })}
-              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Settings2 size={20} className="text-[#49554F] dark:text-[#B2C2B9] shrink-0 transition-transform duration-200 group-hover:scale-110" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
-                    Custom Game
-                  </div>
-                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
-                    Custom armies &amp; ∞ timer
-                  </div>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onQuickStart({ mode: 'local', timeControl: selectedClock })}
-              className="ind-glass-interactive group min-h-[58px] flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-white/70 dark:bg-[#0D1A15]/68 backdrop-blur-md border border-[#8C6C2A]/18 dark:border-[#DAB24C]/18 text-left"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Users size={20} className="text-[#49554F] dark:text-[#B2C2B9] shrink-0 transition-transform duration-200 group-hover:scale-110" />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#141A17] dark:text-[#F6F1E6]">
-                    Pass &amp; Play
-                  </div>
-                  <div className="text-xs text-[#4C5651] dark:text-[#A4B5AC] truncate">
-                    2 players on one device
-                  </div>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-[#7E8882] dark:text-[#90A198] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onQuickStart({ mode: 'ai_vs_ai', timeControl: selectedClock })}
-            className="ind-glass-interactive w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#EAE2D1]/70 dark:bg-[#08100D]/62 backdrop-blur-md border border-[#8C6C2A]/16 dark:border-[#DAB24C]/16 text-sm font-semibold text-[#18201C] dark:text-[#DDE4DE]"
-          >
-            <Cpu size={16} className="text-[#4B5851] dark:text-[#9DB0A6]" />
-            <span>Watch AI vs AI Exhibition</span>
-          </button>
           </div>
         </div>
 
-        {/* Right: Training, Daily Rewards & Level Progress (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          {/* Player Level Progress + Daily Reward */}
-          <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
+        {/* Right: Unobstructed Museum-Framed Staunton Showcase with 3D Parallax + Glass Club Dock (6 cols) */}
+        <div
+          ref={showcaseRef}
+          onPointerMove={handleShowcaseMove}
+          onPointerLeave={handleShowcaseLeave}
+          className="ind-spotlight lg:col-span-6 relative min-h-[380px] lg:min-h-full rounded-3xl overflow-hidden border border-[#8C6C2A]/28 dark:border-[#E6BA48]/28 shadow-[0_28px_64px_-22px_rgba(0,0,0,0.68)] bg-[#0A1813] transition-transform duration-200 ease-out"
+          style={{ transformStyle: 'preserve-3d' }}
+        >
+          {!heroImgFailed && (
+            <img
+              src={classicChessHero}
+              alt="Hand-carved Staunton ebony and boxwood chess pieces on a walnut board over deep emerald felt"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgFailed(true)}
+              className="ind-hero-photo absolute inset-0 w-full h-full object-cover object-[78%_52%]"
+            />
+          )}
+
+          {/* Subtle vignette for luxury gallery lighting + guaranteed text legibility in lower dock */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#06100C]/92 via-[#081510]/26 to-[#081510]/18"
+          />
+
+          {/* Top Quiet Glass Club Label */}
+          <div className="absolute top-5 left-5 right-5 z-10 flex items-center justify-between gap-3 pointer-events-none">
+            <span className="text-xs font-medium tracking-[0.1em] text-[#F4E7C1]/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]">
+              Season {Math.max(1, Math.floor(levelInfo.level / 10) + 1)} · Heritage Board
+            </span>
+            <span className="font-mono-num text-xs font-semibold text-[#F0CB65] drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]">
+              {levelInfo.expIntoLevel}/{levelInfo.expForNextLevel} EXP
+            </span>
+          </div>
+
+          {/* Bottom Floating Frosted Glass Club Dock */}
+          <div className="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5 z-10 rounded-2xl border border-[#F0CB65]/28 bg-[#0B1C16]/76 backdrop-blur-xl p-4 sm:p-5 space-y-3.5 shadow-[inset_0_1px_0_rgba(255,248,220,0.18),0_14px_34px_-12px_rgba(0,0,0,0.65)]">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
               <div>
-                <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
-                  Season Progress
+                <div className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#E8C568]/90">
+                  Club Progression
                 </div>
-                <div className="font-display text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+                <div className="font-display text-2xl sm:text-3xl font-bold text-[#FAF5E8] leading-tight">
                   Level {levelInfo.level}
                 </div>
               </div>
-              <span className="font-mono-num text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
-                {levelInfo.expIntoLevel} / {levelInfo.expForNextLevel} EXP
-              </span>
+              <button
+                type="button"
+                data-testid="home-daily-puzzle-card"
+                onClick={() => {
+                  chessSound.playUiClick();
+                  openDailyPuzzle();
+                }}
+                className="group flex flex-col items-start sm:items-end gap-0.5 text-left sm:text-right shrink-0"
+              >
+                <span className="text-[11px] font-semibold text-[#F0CB65] inline-flex items-center gap-1 group-hover:underline">
+                  <CalendarCheck2 size={12} />
+                  <span>{dailyPuzzleStatus.completedToday ? 'Daily Solved' : 'Daily Puzzle'}</span>
+                </span>
+                <span className="font-mono-num text-xs font-semibold text-[#EAF2EC]/90 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  {dailyPuzzleStatus.completedToday ? (
+                    <span>{dailyPuzzleStatus.effectiveStreak}d streak</span>
+                  ) : (
+                    <>
+                      <span>{todayPuzzle.rating}</span>
+                      <span className="inline-flex items-center gap-0.5 text-[#F2CF6C]">
+                        <CoinIcon size={11} />+{dailyPuzzleStatus.nextBonus.coins}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[#7DD3FC]">
+                        <GemIcon size={11} />+{dailyPuzzleStatus.nextBonus.gems}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[#6EE7B7]">
+                        <ExpIcon size={11} />+{dailyPuzzleStatus.nextBonus.exp}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </button>
             </div>
 
-            <div className="w-full h-2.5 rounded-full bg-[#E3DBC8] dark:bg-[#0D1A15] overflow-hidden border border-[#8C6C2A]/12 dark:border-white/[0.06]">
+            {/* Shimmering Emerald-to-Brass Progress Track */}
+            <div className="w-full h-2 rounded-full bg-white/12 overflow-hidden">
               <div
                 className="ind-progress-bar h-full rounded-full transition-all duration-500"
-                style={{ width: `${Math.max(levelInfo.progressPct, 4)}%` }}
+                style={{ width: `${Math.max(levelInfo.progressPct, 5)}%` }}
               />
             </div>
 
+            {/* Daily Reward Action Bar */}
             <button
               type="button"
               disabled={!dailyClaimAvailable}
               onClick={() => claimDailyReward()}
-              className={`w-full min-h-[50px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200 ${
+              className={`w-full min-h-[46px] flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
                 dailyClaimAvailable
-                  ? 'ind-glass-interactive border border-[#C9971F]/55 bg-[#E4B43B]/14 hover:bg-[#E4B43B]/22 text-[#151D19] dark:text-[#F8F3E6]'
-                  : 'bg-[#EDE6D6]/70 dark:bg-[#101C17]/70 text-[#59645E] dark:text-[#8E9F96] cursor-default'
+                  ? 'border border-[#F0CB65]/55 bg-[#E4B43B]/20 hover:bg-[#E4B43B]/32 text-[#FDF8EA] shadow-[inset_0_1px_0_rgba(255,248,218,0.22)] active:scale-[0.99]'
+                  : 'bg-white/[0.06] text-[#B8C7BE] cursor-default'
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <Gift size={18} />
-                {dailyClaimAvailable ? 'Claim Daily Reward' : 'Daily Reward Claimed'}
+              <span className="flex items-center gap-2">
+                <Gift size={16} className={dailyClaimAvailable ? 'text-[#F2CF6C]' : 'text-[#9BB0A5]'} />
+                <span>{dailyClaimAvailable ? 'Claim Daily Reward' : 'Daily Reward Claimed'}</span>
               </span>
               <span className="font-mono-num text-xs font-semibold inline-flex items-center gap-1.5">
                 {dailyClaimAvailable ? (
                   <>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 text-[#F4D378]">
                       <CoinIcon size={13} /> +{dailyPreview.coins}
                     </span>
-                    <span className="opacity-70">·</span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="opacity-50">·</span>
+                    <span className="inline-flex items-center gap-1 text-[#7DD3FC]">
                       <GemIcon size={13} /> +{dailyPreview.gems}
                     </span>
                   </>
@@ -430,215 +582,79 @@ export function HomePage({ onQuickStart }: HomePageProps) {
               </span>
             </button>
           </div>
-
-          {/* Clean Hairline-Divided Standings, Training & Shop List (No Cards-in-Cards) */}
-          <div className="rounded-xl border border-[#DFDDD5] dark:border-[#252A32] bg-white dark:bg-[#16191D] overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2.5 border-b border-[#EAE8E1] dark:border-[#21262D]">
-              <h2 className="font-display text-base font-bold text-[#16181C] dark:text-[#F0F1F3]">
-                Quick Access
-              </h2>
-            </div>
-
-            <div className="divide-y divide-[#EAE8E1] dark:divide-[#21262D]">
-              <button
-                type="button"
-                data-testid="home-leaderboard-card"
-                onClick={() => {
-                  chessSound.playUiClick();
-                  setPage('Leaderboard');
-                }}
-                className="ind-row-glide w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <Trophy size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
-                      Leaderboard &amp; Rankings
-                    </div>
-                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] truncate">
-                      Global &amp; win-streak rankings
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                data-testid="home-daily-puzzle-card"
-                onClick={() => {
-                  chessSound.playUiClick();
-                  openDailyPuzzle();
-                }}
-                className="ind-row-glide w-full min-h-[58px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <CalendarCheck2 size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3] flex items-center gap-1.5">
-                      <span>Daily Puzzle</span>
-                      <span aria-hidden="true" className="text-[#8A8F99] font-normal">·</span>
-                      <span className="text-xs font-semibold text-[#8F6A00] dark:text-[#E5B200]">
-                        {dailyPuzzleStatus.completedToday ? 'Solved' : 'Active'}
-                      </span>
-                    </div>
-                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      {dailyPuzzleStatus.completedToday ? (
-                        <span className="truncate">
-                          Streak maintained ({dailyPuzzleStatus.effectiveStreak}d) · Next bonus tomorrow
-                        </span>
-                      ) : (
-                        <>
-                          <span>{todayPuzzle.difficulty} · {todayPuzzle.rating}</span>
-                          <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#8F6A00] dark:text-[#E5B200]">
-                            <CoinIcon size={12} />+{dailyPuzzleStatus.nextBonus.coins}
-                          </span>
-                          <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                            <GemIcon size={12} />+{dailyPuzzleStatus.nextBonus.gems}
-                          </span>
-                          <span className="inline-flex items-center gap-1 shrink-0 font-mono-num font-semibold text-[#3D6B48] dark:text-[#6EA86B]">
-                            <ExpIcon size={12} />+{dailyPuzzleStatus.nextBonus.exp}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  chessSound.playUiClick();
-                  setPage('Puzzles');
-                }}
-                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <Puzzle size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
-                      Tactical Puzzles
-                    </div>
-                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
-                      {puzzleProgress.solvedIds.length}/{puzzles.length} solved
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  chessSound.playUiClick();
-                  setPage('Learn');
-                }}
-                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <BookOpen size={18} className="text-[#4E7A45] dark:text-[#78A66C] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
-                      Chess Academy
-                    </div>
-                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
-                      {completedLessons.length}/{lessons.length} lessons
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                data-testid="home-missions-link"
-                onClick={() => {
-                  chessSound.playUiClick();
-                  setPage('Missions');
-                }}
-                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <Target size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3] flex items-center gap-1.5">
-                      <span>Missions &amp; Rewards</span>
-                      {claimableMissionsCount > 0 && (
-                        <>
-                          <span aria-hidden="true" className="text-[#8A8F99]">·</span>
-                          <span className="text-xs font-semibold text-[#4E7A45] dark:text-[#78A66C]">
-                            {claimableMissionsCount} ready
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
-                      {completedMissionsCount}/{totalMissionsCount} done · {questStreakSummary.effectiveStreak}d streak
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  chessSound.playUiClick();
-                  setPage('Shop');
-                }}
-                className="ind-row-glide w-full min-h-[56px] flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#1C5E44]/[0.05] dark:hover:bg-white/[0.04] text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <ShoppingBag size={18} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#16181C] dark:text-[#F0F1F3]">
-                      Cosmetic Shop
-                    </div>
-                    <div className="text-xs text-[#60656E] dark:text-[#969DA9] truncate">
-                      Boards, pieces &amp; VFX · {ownedShopItems.length} owned
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="ind-row-arrow text-[#7E8882] dark:text-[#90A198] shrink-0" />
-              </button>
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* BELOW THE FOLD: Beginner Roadmap + Recent Games */}
+      {/* ACT 2: AIRY 5-TILE FROSTED GLASS BENTO STRIP */}
+      <section aria-label="Quick Access" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        {bentoLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={item.testId}
+              onPointerMove={updateSpotlightCoords}
+              onClick={item.onClick}
+              className="ind-glass-card ind-glass-interactive ind-spotlight group rounded-2xl border p-4 sm:p-5 text-left flex flex-col justify-between gap-4 min-h-[112px]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Icon size={20} className={`${item.accent} shrink-0 transition-transform duration-200 group-hover:scale-110`} />
+                <ChevronRight size={15} className="text-[#7B8680] dark:text-[#91A59A] transition-transform duration-200 group-hover:translate-x-1" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-display text-base sm:text-lg font-bold text-[#141C18] dark:text-[#F6F1E4] leading-tight">
+                  {item.title}
+                </div>
+                <div className="font-mono-num text-xs text-[#4C5852] dark:text-[#A4B8AD] mt-1 truncate">
+                  {item.meta}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* ACT 3: SPLIT GLASS PANEL — BEGINNER ROADMAP & RECENT GAMES */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Step-by-Step Beginner Track */}
-        <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-lg font-bold text-[#141518] dark:text-[#F4F5F7]">
-              Beginner Roadmap
-            </h2>
-            <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
-              {roadmap.filter((r) => r.done).length}/{roadmap.length} done
-            </span>
+        <div
+          onPointerMove={updateSpotlightCoords}
+          className="ind-glass-card ind-spotlight lg:col-span-7 rounded-3xl border p-6 sm:p-7 space-y-4"
+        >
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold text-[#141A17] dark:text-[#F8F3E6]">
+                Beginner Roadmap
+              </h2>
+              <span className="font-mono-num text-xs font-semibold text-[#8A6612] dark:text-[#ECC65E]">
+                {roadmap.filter((r) => r.done).length}/{roadmap.length} done
+              </span>
+            </div>
+            <div className="ind-brass-rule" aria-hidden="true" />
           </div>
 
-          <ol className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+          <ol className="divide-y divide-[#8C6C2A]/14 dark:divide-[#E4B43B]/12">
             {roadmap.map((step) => (
-              <li key={step.num} className="py-3.5 flex items-center justify-between gap-4">
+              <li
+                key={step.num}
+                className="ind-row-glide py-3.5 flex items-center justify-between gap-4 rounded-lg px-1"
+              >
                 <div className="flex items-start gap-3.5 min-w-0">
                   <span
-                    className={`mt-0.5 w-6 h-6 rounded-md font-mono-num text-xs font-semibold flex items-center justify-center shrink-0 ${
+                    className={`mt-0.5 w-7 h-7 rounded-full font-mono-num text-xs font-bold flex items-center justify-center shrink-0 border ${
                       step.done
-                        ? 'bg-[#779952]/20 text-[#779952]'
-                        : 'bg-[#F0F0EC] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF]'
+                        ? 'bg-[#268961]/18 border-[#268961]/45 text-[#1B6A49] dark:text-[#65CA9B]'
+                        : 'bg-[#E4B43B]/12 border-[#C9971F]/35 text-[#8A6612] dark:text-[#ECC65E]'
                     }`}
                   >
                     {step.done ? <Check size={13} /> : step.num}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                    <div className="text-sm font-semibold text-[#141A17] dark:text-[#F6F1E4]">
                       {step.title}
                     </div>
-                    <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
+                    <div className="text-xs text-[#4C5852] dark:text-[#A4B8AD] mt-0.5">
                       {step.meta}
                     </div>
                   </div>
@@ -646,7 +662,7 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                 <button
                   type="button"
                   onClick={step.onClick}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E5E5DE] dark:hover:bg-[#2C2C2C] text-xs font-bold text-[#141518] dark:text-[#F4F5F7] transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EAE2D1]/85 dark:bg-white/[0.08] hover:bg-[#E4B43B] hover:text-[#11150F] border border-[#8C6C2A]/18 dark:border-[#E4B43B]/20 text-xs font-bold text-[#151D19] dark:text-[#F4EFE0] transition-all duration-200 whitespace-nowrap shrink-0"
                 >
                   {step.cta}
                 </button>
@@ -656,10 +672,13 @@ export function HomePage({ onQuickStart }: HomePageProps) {
         </div>
 
         {/* Right: Recent Games + Live Boards */}
-        <div className="lg:col-span-5 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-6">
+        <div
+          onPointerMove={updateSpotlightCoords}
+          className="ind-glass-card ind-spotlight lg:col-span-5 rounded-3xl border p-6 sm:p-7 space-y-5"
+        >
           <div className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-lg font-bold text-[#141518] dark:text-[#F4F5F7]">
+              <h2 className="font-display text-2xl font-bold text-[#141A17] dark:text-[#F8F3E6]">
                 Recent Games
               </h2>
               <button
@@ -668,78 +687,79 @@ export function HomePage({ onQuickStart }: HomePageProps) {
                   chessSound.playUiClick();
                   setPage('History');
                 }}
-                className="text-xs font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline"
+                className="text-xs font-semibold text-[#8A6612] dark:text-[#ECC65E] hover:underline"
               >
                 View all
               </button>
             </div>
-
-            {localGames.length === 0 ? (
-              <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] pt-1">
-                No games yet. Start a match to track history.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
-                {localGames.slice(0, 4).map((g) => (
-                  <li key={g.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium truncate text-[#141518] dark:text-[#F4F5F7]">
-                        {g.whiteName} vs {g.blackName}
-                      </div>
-                      <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
-                        {g.result} · {g.timeControl} · {g.moveCount} moves
-                      </div>
-                    </div>
-                    {g.pgn && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          chessSound.playUiClick();
-                          openGameInAnalysis(g.pgn);
-                        }}
-                        className="min-h-[36px] px-3 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] shrink-0"
-                      >
-                        Analyze
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="ind-brass-rule" aria-hidden="true" />
           </div>
 
+          {localGames.length === 0 ? (
+            <p className="text-sm text-[#4C5852] dark:text-[#A4B8AD] leading-relaxed py-2">
+              No games yet. Start a match above to build your club record and replay your best tactics.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#8C6C2A]/14 dark:divide-[#E4B43B]/12">
+              {localGames.slice(0, 4).map((g) => (
+                <li key={g.id} className="ind-row-glide py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium truncate text-[#141A17] dark:text-[#F6F1E4]">
+                      {g.whiteName} vs {g.blackName}
+                    </div>
+                    <div className="text-xs text-[#4C5852] dark:text-[#A4B8AD] font-mono-num">
+                      {g.result} · {g.timeControl} · {g.moveCount} moves
+                    </div>
+                  </div>
+                  {g.pgn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        chessSound.playUiClick();
+                        openGameInAnalysis(g.pgn);
+                      }}
+                      className="min-h-[34px] px-3 rounded-lg bg-[#EAE2D1]/85 dark:bg-white/[0.08] hover:bg-[#E4B43B] hover:text-[#11150F] text-xs font-semibold text-[#151D19] dark:text-[#F4EFE0] transition-colors shrink-0"
+                    >
+                      Analyze
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
           {liveGames.length > 0 && (
-            <div className="space-y-3 pt-4 border-t border-[#ECECE8] dark:border-[#242424]">
+            <div className="space-y-3 pt-4 border-t border-[#8C6C2A]/16 dark:border-[#E4B43B]/14">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-display text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+                <h3 className="font-display text-lg font-bold text-[#141A17] dark:text-[#F8F3E6]">
                   Live Boards
-                </h2>
+                </h3>
                 <button
                   type="button"
                   onClick={() => {
                     chessSound.playUiClick();
                     setPage('Leaderboard');
                   }}
-                  className="text-xs font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline"
+                  className="text-xs font-semibold text-[#8A6612] dark:text-[#ECC65E] hover:underline"
                 >
                   Rankings
                 </button>
               </div>
-              <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+              <ul className="divide-y divide-[#8C6C2A]/14 dark:divide-[#E4B43B]/12">
                 {liveGames.slice(0, 3).map((g) => (
-                  <li key={g.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <li key={g.id} className="ind-row-glide py-2.5 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
-                      <div className="font-semibold truncate text-[#141518] dark:text-[#F4F5F7]">
+                      <div className="font-semibold truncate text-[#141A17] dark:text-[#F6F1E4]">
                         {g.whiteName} vs {g.blackName}
                       </div>
-                      <div className="font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+                      <div className="font-mono-num text-[#4C5852] dark:text-[#A4B8AD]">
                         {g.timeControl} · {g.moveCount} moves
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onQuickStart({ mode: 'online', spectateGameId: g.id })}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] shrink-0"
+                      className="min-h-[32px] px-3 rounded-lg bg-[#EAE2D1]/85 dark:bg-white/[0.08] hover:bg-[#E4B43B] hover:text-[#11150F] text-xs font-semibold text-[#151D19] dark:text-[#F4EFE0] transition-colors shrink-0"
                     >
                       Watch
                     </button>

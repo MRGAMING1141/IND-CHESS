@@ -162,7 +162,7 @@ export function ShopPage() {
       </div>
 
       {/* Category Filter Tabs */}
-      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#16191D] border border-transparent dark:border-[#242930] w-fit max-w-full">
+      <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[#E8DFCC]/78 dark:bg-[#081510]/68 backdrop-blur-lg border border-[#8C6C2A]/18 dark:border-[#E4B43B]/18 w-fit max-w-full">
         {SHOP_TABS.map((t) => {
           const active = category === t.id;
           return (
@@ -173,10 +173,10 @@ export function ShopPage() {
                 chessSound.playUiClick();
                 setCategory(t.id);
               }}
-              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 active:scale-95 ${
                 active
-                  ? 'bg-[#E8B400] text-[#0F0F0F]'
-                  : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
+                  ? 'bg-gradient-to-b from-[#F3D26F] to-[#D49F24] text-[#11150F] shadow-[0_3px_10px_-3px_rgba(228,180,59,0.55)] font-bold'
+                  : 'text-[#44524B] dark:text-[#A4B8AD] hover:text-[#141A17] dark:hover:text-[#F6F1E4] hover:bg-white/40 dark:hover:bg-white/[0.05]'
               }`}
             >
               {t.id === 'board' && <BoardTileGlyph className="w-3.5 h-3.5 shrink-0" />}
@@ -228,18 +228,23 @@ export function ShopPage() {
                   <article
                     key={item.id}
                     data-testid={`shop-item-${item.id}`}
-              className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#16191D] transition-colors ${
-                equipped
-                  ? 'border-[#E5B200]'
-                  : 'border-[#DFDDD5] dark:border-[#242930]'
-              }`}
-            >
+                    onPointerMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                      e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+                    }}
+                    className={`group ind-shop-card ind-spotlight rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#16191D] ${
+                      equipped
+                        ? 'border-[#E0AF38] shadow-[0_0_0_1px_rgba(224,175,56,0.22)]'
+                        : 'border-[#DFDDD5] dark:border-[#242930]'
+                    }`}
+                  >
               <div className="space-y-3.5">
                 {/* Interactive Product Preview Stage */}
                 {item.category === 'board' && (() => {
                   const theme = BOARD_THEMES[item.itemKey as BoardThemeId] ?? BOARD_THEMES.forest;
                   return (
-                    <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 grid grid-cols-4 grid-rows-2">
+                    <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 grid grid-cols-4 grid-rows-2 transition-transform duration-300 ease-out group-hover:scale-[1.03]">
                       {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => {
                         const r = Math.floor(idx / 4);
                         const c = idx % 4;

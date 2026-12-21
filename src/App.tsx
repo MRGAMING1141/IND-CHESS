@@ -269,8 +269,14 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden text-[#161A18] dark:text-[#F3EFE4] flex">
-      {/* Ambient Heritage Emerald, Walnut & Brass Lighting Layer */}
-      <div className="ind-ambient-backdrop" aria-hidden="true" />
+      {/* Ambient Heritage Emerald, Walnut & Candlelit Brass Lighting Layer */}
+      <div className="ind-ambient-backdrop" aria-hidden="true">
+        <span className="ind-mote w-1.5 h-1.5 left-[14%] bottom-[16%]" style={{ animationDelay: '0s', animationDuration: '19s' }} />
+        <span className="ind-mote w-1 h-1 left-[38%] bottom-[10%]" style={{ animationDelay: '4s', animationDuration: '23s' }} />
+        <span className="ind-mote w-2 h-2 left-[62%] bottom-[22%]" style={{ animationDelay: '2s', animationDuration: '21s' }} />
+        <span className="ind-mote w-1 h-1 left-[82%] bottom-[12%]" style={{ animationDelay: '7s', animationDuration: '17s' }} />
+        <span className="ind-mote w-1.5 h-1.5 left-[91%] bottom-[28%]" style={{ animationDelay: '11s', animationDuration: '25s' }} />
+      </div>
 
       {/* Frosted Glass Left Navigation Rail (Desktop) */}
       <aside className="ind-glass-chrome relative z-20 hidden lg:flex lg:flex-col w-56 shrink-0 border-r sticky top-0 h-screen">

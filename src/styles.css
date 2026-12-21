@@ -1,45 +1,53 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @import "./styles/board.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
-    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-    /* Classic Heritage Palette — Light Ivory Parchment, Racing Green & Antique Brass */
-    --ind-brass: #b88718;
-    --ind-brass-bright: #e4b43b;
-    --ind-emerald: #1c5e44;
-    --ind-emerald-soft: #2e8462;
-    --ind-glass-bg: linear-gradient(155deg, rgba(255, 253, 248, 0.80) 0%, rgba(246, 240, 228, 0.66) 100%);
-    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.82) 0%, rgba(248, 242, 232, 0.72) 100%);
-    --ind-glass-border: rgba(140, 108, 42, 0.19);
-    --ind-glass-highlight: rgba(255, 255, 255, 0.88);
-    --ind-glass-shadow: 0 14px 36px -18px rgba(18, 38, 30, 0.18), 0 2px 8px -2px rgba(18, 38, 30, 0.06);
-    --ind-canvas-bg: radial-gradient(1200px 680px at 8% 4%, rgba(28, 94, 68, 0.12), transparent 62%),
-      radial-gradient(900px 620px at 92% 10%, rgba(198, 152, 46, 0.15), transparent 58%),
-      radial-gradient(960px 640px at 65% 96%, rgba(112, 68, 44, 0.09), transparent 62%),
-      linear-gradient(145deg, #f6f1e7 0%, #ece4d4 52%, #f1eadc 100%);
+    /* Classic Heritage Palette — Museum Ivory Alabaster, Racing Green & Antique Brass */
+    --ind-brass: #a87b16;
+    --ind-brass-bright: #e6b842;
+    --ind-emerald: #17573f;
+    --ind-emerald-soft: #287f5c;
+    --ind-glass-bg: linear-gradient(148deg, rgba(255, 253, 247, 0.84) 0%, rgba(244, 237, 223, 0.62) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.80) 0%, rgba(246, 239, 226, 0.68) 100%);
+    --ind-glass-border: rgba(146, 110, 38, 0.22);
+    --ind-glass-border-strong: rgba(168, 123, 22, 0.42);
+    --ind-glass-highlight: rgba(255, 255, 255, 0.92);
+    --ind-glass-shadow:
+      0 20px 50px -24px rgba(18, 42, 32, 0.24),
+      0 4px 14px -4px rgba(18, 42, 32, 0.08);
+    --ind-canvas-bg:
+      radial-gradient(1100px 620px at 8% 4%, rgba(23, 87, 63, 0.16), transparent 60%),
+      radial-gradient(920px 580px at 92% 8%, rgba(212, 160, 44, 0.22), transparent 56%),
+      radial-gradient(900px 640px at 58% 96%, rgba(122, 68, 40, 0.13), transparent 62%),
+      linear-gradient(142deg, #f8f3e9 0%, #ede3d0 50%, #f3ecde 100%);
   }
 
   .dark {
-    /* Classic Heritage Palette — Deep Emerald Felt, Walnut & Antique Brass */
-    --ind-brass: #d9a732;
-    --ind-brass-bright: #ebc55a;
-    --ind-emerald: #2d8a63;
-    --ind-emerald-soft: #4eb286;
-    --ind-glass-bg: linear-gradient(155deg, rgba(22, 39, 32, 0.72) 0%, rgba(11, 20, 16, 0.62) 100%);
-    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(16, 29, 24, 0.78) 0%, rgba(10, 18, 15, 0.70) 100%);
-    --ind-glass-border: rgba(218, 178, 76, 0.18);
-    --ind-glass-highlight: rgba(255, 242, 204, 0.09);
-    --ind-glass-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.72), 0 2px 10px -2px rgba(0, 0, 0, 0.42);
-    --ind-canvas-bg: radial-gradient(1100px 640px at 10% 6%, rgba(35, 114, 82, 0.26), transparent 62%),
-      radial-gradient(880px 580px at 90% 10%, rgba(204, 154, 46, 0.17), transparent 58%),
-      radial-gradient(960px 680px at 56% 96%, rgba(92, 48, 28, 0.22), transparent 64%),
-      linear-gradient(148deg, #09110e 0%, #0d1a15 48%, #0a100e 100%);
+    /* Classic Heritage Palette — Royal Emerald Velvet, Mahogany & Candlelit Antique Brass */
+    --ind-brass: #e0af38;
+    --ind-brass-bright: #f2cf6c;
+    --ind-emerald: #268961;
+    --ind-emerald-soft: #4ec290;
+    --ind-glass-bg: linear-gradient(148deg, rgba(24, 48, 39, 0.66) 0%, rgba(10, 22, 18, 0.56) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(16, 33, 27, 0.74) 0%, rgba(9, 20, 16, 0.64) 100%);
+    --ind-glass-border: rgba(228, 186, 82, 0.22);
+    --ind-glass-border-strong: rgba(240, 200, 96, 0.48);
+    --ind-glass-highlight: rgba(255, 245, 212, 0.14);
+    --ind-glass-shadow:
+      0 24px 60px -22px rgba(0, 0, 0, 0.78),
+      0 4px 16px -4px rgba(0, 0, 0, 0.45);
+    --ind-canvas-bg:
+      radial-gradient(1100px 620px at 10% 4%, rgba(36, 138, 96, 0.36), transparent 60%),
+      radial-gradient(880px 580px at 90% 8%, rgba(224, 170, 48, 0.26), transparent 55%),
+      radial-gradient(980px 680px at 56% 96%, rgba(118, 58, 30, 0.28), transparent 62%),
+      linear-gradient(146deg, #07120e 0%, #0e211a 48%, #091310 100%);
   }
 
   html {
@@ -52,16 +60,16 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #f2ece0;
-    color: #161a18;
+    background-color: #f3ecde;
+    color: #151c19;
     overflow-x: hidden;
-    transition: background-color 280ms ease, color 220ms ease;
+    transition: background-color 300ms ease, color 220ms ease;
   }
 
   .dark body,
   html.dark body {
-    background-color: #09110e;
-    color: #f3efe4;
+    background-color: #07120e;
+    color: #f6f1e4;
   }
 
   button,
@@ -85,14 +93,15 @@
   .dark input:focus-visible,
   .dark select:focus-visible,
   .dark textarea:focus-visible {
-    outline: 2px solid #ebc55a;
+    outline: 2px solid #f2cf6c;
     outline-offset: 2px;
   }
 }
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-optical-sizing: auto;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -102,7 +111,7 @@
 }
 
 /* ============================================================================
-   HERITAGE ATMOSPHERIC BACKDROP (GPU-Composited Breathing Pools + Faint Felt Grid)
+   HERITAGE VELVET BACKDROP (Luminous Drifting Pools + Felt Check + Brass Motes)
    ============================================================================ */
 .ind-ambient-backdrop {
   position: fixed;
@@ -116,78 +125,108 @@
 .ind-ambient-backdrop::before {
   content: '';
   position: absolute;
-  inset: -12%;
+  inset: -14%;
   background:
-    radial-gradient(420px 420px at 22% 28%, rgba(45, 138, 99, 0.20), transparent 70%),
-    radial-gradient(380px 380px at 78% 20%, rgba(228, 180, 59, 0.16), transparent 68%),
-    radial-gradient(460px 400px at 66% 80%, rgba(120, 66, 38, 0.16), transparent 70%);
+    radial-gradient(520px 520px at 20% 24%, rgba(44, 158, 110, 0.30), transparent 68%),
+    radial-gradient(460px 460px at 80% 18%, rgba(238, 186, 62, 0.24), transparent 66%),
+    radial-gradient(520px 460px at 64% 84%, rgba(136, 72, 38, 0.22), transparent 68%);
   will-change: transform, opacity;
-  animation: ind-ambient-drift 26s ease-in-out infinite alternate;
+  animation: ind-ambient-drift 22s ease-in-out infinite alternate;
 }
 
 html:not(.dark) .ind-ambient-backdrop::before {
   background:
-    radial-gradient(460px 460px at 18% 24%, rgba(28, 94, 68, 0.11), transparent 70%),
-    radial-gradient(420px 420px at 82% 18%, rgba(196, 148, 38, 0.14), transparent 68%),
-    radial-gradient(480px 420px at 64% 84%, rgba(126, 78, 44, 0.08), transparent 70%);
+    radial-gradient(520px 520px at 18% 20%, rgba(24, 96, 68, 0.16), transparent 68%),
+    radial-gradient(480px 480px at 82% 16%, rgba(208, 156, 38, 0.22), transparent 66%),
+    radial-gradient(520px 440px at 66% 84%, rgba(130, 78, 42, 0.12), transparent 68%);
 }
 
-/* Ultra-subtle classic chessboard geometric sheen */
+/* Fine heritage chessboard damask sheen */
 .ind-ambient-backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
-  opacity: 0.032;
+  opacity: 0.048;
   background-image:
-    linear-gradient(45deg, rgba(228, 180, 59, 0.55) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(228, 180, 59, 0.55) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(228, 180, 59, 0.55) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(228, 180, 59, 0.55) 75%);
-  background-size: 72px 72px;
-  background-position: 0 0, 0 36px, 36px -36px, -36px 0;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 10%, transparent 78%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 10%, transparent 78%);
+    linear-gradient(45deg, rgba(236, 192, 82, 0.65) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(236, 192, 82, 0.65) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(236, 192, 82, 0.65) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(236, 192, 82, 0.65) 75%);
+  background-size: 68px 68px;
+  background-position: 0 0, 0 34px, 34px -34px, -34px 0;
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 38%, #000 12%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 38%, #000 12%, transparent 82%);
 }
 
 html:not(.dark) .ind-ambient-backdrop::after {
-  opacity: 0.028;
+  opacity: 0.036;
   background-image:
-    linear-gradient(45deg, rgba(28, 94, 68, 0.65) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(28, 94, 68, 0.65) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(28, 94, 68, 0.65) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(28, 94, 68, 0.65) 75%);
+    linear-gradient(45deg, rgba(23, 87, 63, 0.72) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(23, 87, 63, 0.72) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(23, 87, 63, 0.72) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(23, 87, 63, 0.72) 75%);
+}
+
+/* Soft floating warm candlelight brass motes */
+.ind-mote {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(246, 212, 118, 0.9) 0%, rgba(226, 174, 52, 0.25) 55%, transparent 100%);
+  will-change: transform, opacity;
+  animation: ind-mote-rise 18s ease-in-out infinite;
+}
+
+html:not(.dark) .ind-mote {
+  background: radial-gradient(circle, rgba(202, 150, 32, 0.55) 0%, rgba(202, 150, 32, 0.14) 55%, transparent 100%);
+}
+
+@keyframes ind-mote-rise {
+  0% {
+    transform: translate3d(0, 24px, 0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(18px, -110px, 0) scale(1.18);
+    opacity: 0;
+  }
 }
 
 @keyframes ind-ambient-drift {
   0% {
-    transform: translate3d(-1.8%, -1.2%, 0) scale(1);
-    opacity: 0.92;
+    transform: translate3d(-2.2%, -1.4%, 0) scale(1);
+    opacity: 0.9;
   }
   50% {
-    transform: translate3d(1.6%, 1.4%, 0) scale(1.04);
+    transform: translate3d(2%, 1.8%, 0) scale(1.06);
     opacity: 1;
   }
   100% {
-    transform: translate3d(0.8%, -1.8%, 0) scale(1.02);
-    opacity: 0.95;
+    transform: translate3d(0.8%, -2%, 0) scale(1.03);
+    opacity: 0.94;
   }
 }
 
 /* ============================================================================
-   FROSTED GLASS SURFACES (Real Backdrop Blur + Specular Top Rim)
+   LUMINOUS FROSTED GLASS SURFACES + CURSOR-TRACKING SPECULAR GLARE
    ============================================================================ */
 .ind-glass-chrome {
   background: var(--ind-glass-chrome-bg);
-  backdrop-filter: blur(20px) saturate(145%);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-color: var(--ind-glass-border);
   box-shadow: inset 0 1px 0 var(--ind-glass-highlight);
 }
 
 .ind-glass-card {
   background: var(--ind-glass-bg);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-color: var(--ind-glass-border);
   box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
 }
@@ -202,8 +241,8 @@ html:not(.dark) .ind-ambient-backdrop::after {
 .dark main .rounded-xl.border.dark\:bg-\[\#141414\],
 .dark main .rounded-2xl.border.dark\:bg-\[\#141414\] {
   background: var(--ind-glass-bg);
-  backdrop-filter: blur(18px) saturate(142%);
-  -webkit-backdrop-filter: blur(18px) saturate(142%);
+  backdrop-filter: blur(20px) saturate(158%);
+  -webkit-backdrop-filter: blur(20px) saturate(158%);
   border-color: var(--ind-glass-border);
   box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
 }
@@ -211,109 +250,166 @@ html:not(.dark) .ind-ambient-backdrop::after {
 html:not(.dark) main .rounded-xl.border.bg-white,
 html:not(.dark) main .rounded-2xl.border.bg-white {
   background: var(--ind-glass-bg);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
   border-color: var(--ind-glass-border);
   box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
 }
 
-/* Interactive subtle lift + illuminated brass rim */
+/* Cursor-tracking specular light glare (pure CSS vars --mx / --my, zero React re-renders) */
+.ind-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.ind-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(242, 207, 108, 0.16),
+    transparent 65%
+  );
+  transition: opacity 240ms ease;
+  z-index: 0;
+}
+
+html:not(.dark) .ind-spotlight::before {
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(218, 168, 48, 0.18),
+    transparent 65%
+  );
+}
+
+.ind-spotlight:hover::before {
+  opacity: 1;
+}
+
+.ind-spotlight > :not(.absolute) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Tactile glass card lift + brass rim illumination */
 .ind-glass-interactive {
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms ease,
-    background-color 200ms ease,
-    box-shadow 220ms ease;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    background-color 220ms ease,
+    box-shadow 260ms ease;
 }
 
 .ind-glass-interactive:hover {
-  transform: translateY(-2px);
-  border-color: rgba(217, 167, 50, 0.45);
-  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 210, 0.14);
+  transform: translateY(-3px);
+  border-color: var(--ind-glass-border-strong);
+  box-shadow:
+    0 16px 34px -16px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(232, 186, 68, 0.16),
+    inset 0 1px 0 rgba(255, 246, 214, 0.22);
 }
 
 .ind-glass-interactive:active {
-  transform: translateY(0) scale(0.988);
+  transform: translateY(-1px) scale(0.986);
 }
 
-/* Soft glass row hover for hairline lists */
+/* Hairline row hover glide */
 .ind-row-glide {
   transition: background-color 180ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ind-row-glide:hover {
-  transform: translateX(2px);
-}
-
-.ind-row-glide:hover .ind-row-arrow {
   transform: translateX(3px);
 }
 
+.ind-row-glide:hover .ind-row-arrow {
+  transform: translateX(4px);
+}
+
 .ind-row-arrow {
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Shop product showcase hover lift + preview zoom */
+.ind-shop-card {
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    box-shadow 260ms ease;
+}
+
+.ind-shop-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--ind-glass-border-strong);
+  box-shadow:
+    0 22px 44px -20px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(232, 186, 68, 0.18),
+    inset 0 1px 0 rgba(255, 246, 216, 0.20);
 }
 
 /* ============================================================================
-   ANTIQUE BRASS PRIMARY CTA (Specular Sheen Sweep + Tactile Depth)
+   ANTIQUE BRASS PRIMARY CTA (Sweeping Light Sheen + Tactile Spring Depth)
    ============================================================================ */
 .ind-cta-brass {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #ecc963 0%, #dca82e 48%, #c5911b 100%);
-  color: #12150f;
-  border: 1px solid rgba(255, 240, 190, 0.48);
+  background: linear-gradient(135deg, #f5d87d 0%, #e1ae32 45%, #c18b16 100%);
+  color: #101610;
+  border: 1px solid rgba(255, 244, 200, 0.62);
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 230, 0.65),
-    0 4px 0 #8a6310,
-    0 12px 26px -10px rgba(212, 160, 38, 0.55);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 180ms ease,
-    box-shadow 180ms ease;
+    inset 0 1px 0 rgba(255, 252, 236, 0.78),
+    0 4px 0 #815b0c,
+    0 16px 34px -10px rgba(224, 170, 44, 0.60);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .ind-cta-brass::after {
   content: '';
   position: absolute;
   inset: 0;
-  width: 48%;
+  width: 52%;
   background: linear-gradient(
-    110deg,
+    112deg,
     transparent 0%,
-    rgba(255, 250, 226, 0.42) 50%,
+    rgba(255, 252, 232, 0.50) 50%,
     transparent 100%
   );
-  transform: translateX(-160%) skewX(-18deg);
-  transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateX(-160%) skewX(-20deg);
+  transition: transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
 }
 
 .ind-cta-brass:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.04);
+  transform: translateY(-2px);
+  filter: brightness(1.05);
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 230, 0.78),
-    0 5px 0 #8a6310,
-    0 16px 32px -10px rgba(224, 174, 48, 0.66);
+    inset 0 1px 0 rgba(255, 252, 236, 0.88),
+    0 6px 0 #815b0c,
+    0 22px 42px -12px rgba(232, 180, 50, 0.72);
 }
 
 .ind-cta-brass:hover::after {
-  transform: translateX(300%) skewX(-18deg);
+  transform: translateX(300%) skewX(-20deg);
 }
 
 .ind-cta-brass:active {
   transform: translateY(2px);
   box-shadow:
     inset 0 1px 0 rgba(255, 250, 230, 0.45),
-    0 1px 0 #8a6310,
-    0 6px 14px -8px rgba(212, 160, 38, 0.4);
+    0 1px 0 #815b0c,
+    0 8px 18px -8px rgba(212, 160, 38, 0.45);
 }
 
 /* ============================================================================
-   MOTION CHOREOGRAPHY (Entrance, Stagger, Progress Shimmer, Hero Ken Burns)
+   MOTION CHOREOGRAPHY (Entrance, Stagger, Sliding Thumb, Progress, Hero Parallax)
    ============================================================================ */
 @keyframes ind-page-fade {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.992);
+    transform: translate3d(0, 14px, 0) scale(0.99);
   }
   100% {
     opacity: 1;
@@ -322,13 +418,13 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
 }
 
 .ind-page-enter {
-  animation: ind-page-fade 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ind-page-fade 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes ind-card-rise {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translate3d(0, 18px, 0);
   }
   100% {
     opacity: 1;
@@ -337,24 +433,24 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
 }
 
 .ind-stagger > * {
-  animation: ind-card-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ind-card-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .ind-stagger > *:nth-child(1) { animation-delay: 20ms; }
-.ind-stagger > *:nth-child(2) { animation-delay: 90ms; }
-.ind-stagger > *:nth-child(3) { animation-delay: 160ms; }
-.ind-stagger > *:nth-child(4) { animation-delay: 230ms; }
+.ind-stagger > *:nth-child(2) { animation-delay: 110ms; }
+.ind-stagger > *:nth-child(3) { animation-delay: 190ms; }
+.ind-stagger > *:nth-child(4) { animation-delay: 260ms; }
 
 @keyframes ind-hero-breath {
   0% {
-    transform: scale(1) translate3d(0, 0, 0);
+    transform: scale(1.02) translate3d(0, 0, 0);
   }
   100% {
-    transform: scale(1.06) translate3d(-1%, -0.8%, 0);
+    transform: scale(1.08) translate3d(-1.2%, -0.8%, 0);
   }
 }
 
 .ind-hero-photo {
-  animation: ind-hero-breath 22s ease-in-out infinite alternate;
+  animation: ind-hero-breath 20s ease-in-out infinite alternate;
   will-change: transform;
 }
 
@@ -370,16 +466,16 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
 .ind-progress-bar {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(90deg, #1d7050 0%, #36a176 48%, #e4b43b 100%);
+  background: linear-gradient(90deg, #1d7a56 0%, #3cb382 48%, #e9be4d 100%);
 }
 
 .ind-progress-bar::after {
   content: '';
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 250, 224, 0.55), transparent);
-  animation: ind-progress-shimmer 2.8s ease-in-out infinite;
+  width: 46%;
+  background: linear-gradient(90deg, transparent, rgba(255, 250, 224, 0.62), transparent);
+  animation: ind-progress-shimmer 2.6s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -395,7 +491,22 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
 }
 
 .ind-nav-active {
-  animation: ind-nav-active-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ind-nav-active-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Sliding thumb for Home Time Control Segmented Track */
+.ind-sliding-thumb {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(180deg, #f3d26f 0%, #d49f24 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    0 4px 14px -4px rgba(228, 180, 59, 0.58);
+}
+
+/* Subtle brass ornamental rule divider */
+.ind-brass-rule {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(226, 180, 68, 0.65), rgba(226, 180, 68, 0.14) 70%, transparent);
 }
 
 /* Larger, more comfortable typography on laptops (1024px+) and desktop PCs (1440px+)
@@ -485,12 +596,12 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(180, 142, 54, 0.34);
+  background: rgba(196, 152, 48, 0.36);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 168, 58, 0.56);
+  background: rgba(226, 180, 62, 0.62);
 }
 
 @keyframes ind-captured-shatter {
@@ -639,16 +750,19 @@ html:not(.dark) main .rounded-2xl.border.bg-white {
   .ind-stagger > *,
   .ind-hero-photo,
   .ind-ambient-backdrop::before,
+  .ind-mote,
   .ind-progress-bar::after,
   .ind-nav-active {
     animation: none !important;
   }
 
   .ind-glass-interactive:hover,
+  .ind-shop-card:hover,
   .ind-row-glide:hover,
   .ind-row-glide:hover .ind-row-arrow,
   .ind-cta-brass:hover,
-  .ind-cta-brass::after {
+  .ind-cta-brass::after,
+  .ind-sliding-thumb {
     transform: none !important;
     transition: none !important;
   }
