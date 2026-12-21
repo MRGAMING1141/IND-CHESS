@@ -552,21 +552,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const onlineNow = typeof navigator !== 'undefined' ? navigator.onLine : true;
         void updateUserProfile(user.uid, { isOnline: onlineNow }).catch(() => {});
 
-        // Reconnect within 30s if the user refreshed during an active online match
+        // Reconnect within 30s if the user refreshed during an active online match (non-blocking)
         const savedGameId = loadActiveOnlineGameSession(user.uid, RECONNECT_WINDOW_MS);
         if (savedGameId) {
-          const game = await fetchGameById(savedGameId);
-          if (
-            game &&
-            (game.status === 'active' || game.status === 'waiting') &&
-            game.participantUids.includes(user.uid)
-          ) {
-            setActiveOnlineGameIdState(savedGameId);
-            setPage('Play');
-            notify('Reconnected to your active online game.', 'success');
-          } else {
-            clearActiveOnlineGameSession();
-          }
+          void fetchGameById(savedGameId)
+            .then((game) => {
+              if (
+                game &&
+                (game.status === 'active' || game.status === 'waiting') &&
+                game.participantUids.includes(user.uid)
+              ) {
+                setActiveOnlineGameIdState(savedGameId);
+                setPage('Play');
+                notify('Reconnected to your active online game.', 'success');
+              } else {
+                clearActiveOnlineGameSession();
+              }
+            })
+            .catch(() => {});
         }
       } else {
         setProfile(null);

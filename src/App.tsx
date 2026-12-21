@@ -28,21 +28,66 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { parseQrDeepLink } from './chess/qrLinks';
 import type { PlayLaunchConfig } from './pages/PlayPage';
 
-const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
-const PlayPage = lazy(() => import('./pages/PlayPage').then((module) => ({ default: module.PlayPage })));
-const ShopPage = lazy(() => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage })));
-const LearnPage = lazy(() => import('./pages/LearnPage').then((module) => ({ default: module.LearnPage })));
-const PuzzlesPage = lazy(() => import('./pages/PuzzlesPage').then((module) => ({ default: module.PuzzlesPage })));
-const MissionsPage = lazy(() => import('./pages/MissionsPage').then((module) => ({ default: module.MissionsPage })));
-const AnalysisPage = lazy(() => import('./pages/AnalysisPage').then((module) => ({ default: module.AnalysisPage })));
-const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage').then((module) => ({ default: module.LeaderboardPage })));
-const FriendsPage = lazy(() => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage })));
-const HistoryPage = lazy(() => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })));
-const ProfilePage = lazy(() => import('./pages/ProfilePage').then((module) => ({ default: module.ProfilePage })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
-const AdminPage = lazy(() => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })));
-const TicketsPage = lazy(() => import('./pages/Tickets').then((module) => ({ default: module.TicketsPage })));
+const loadHomePage = () => import('./pages/HomePage').then((module) => ({ default: module.HomePage }));
+const loadPlayPage = () => import('./pages/PlayPage').then((module) => ({ default: module.PlayPage }));
+const loadShopPage = () => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage }));
+const loadLearnPage = () => import('./pages/LearnPage').then((module) => ({ default: module.LearnPage }));
+const loadPuzzlesPage = () => import('./pages/PuzzlesPage').then((module) => ({ default: module.PuzzlesPage }));
+const loadMissionsPage = () => import('./pages/MissionsPage').then((module) => ({ default: module.MissionsPage }));
+const loadAnalysisPage = () => import('./pages/AnalysisPage').then((module) => ({ default: module.AnalysisPage }));
+const loadLeaderboardPage = () => import('./pages/LeaderboardPage').then((module) => ({ default: module.LeaderboardPage }));
+const loadFriendsPage = () => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage }));
+const loadHistoryPage = () => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage }));
+const loadProfilePage = () => import('./pages/ProfilePage').then((module) => ({ default: module.ProfilePage }));
+const loadSettingsPage = () => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage }));
+const loadAdminPage = () => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage }));
+const loadTicketsPage = () => import('./pages/Tickets').then((module) => ({ default: module.TicketsPage }));
+
+const PAGE_LOADERS: Record<PageId, () => Promise<unknown>> = {
+  Home: loadHomePage,
+  Play: loadPlayPage,
+  Shop: loadShopPage,
+  Learn: loadLearnPage,
+  Puzzles: loadPuzzlesPage,
+  Missions: loadMissionsPage,
+  Analysis: loadAnalysisPage,
+  Leaderboard: loadLeaderboardPage,
+  Friends: loadFriendsPage,
+  History: loadHistoryPage,
+  Profile: loadProfilePage,
+  Settings: loadSettingsPage,
+  Admin: loadAdminPage,
+  Tickets: loadTicketsPage,
+};
+
+const prefetchedPages = new Set<PageId>();
+function prefetchPage(target: PageId) {
+  if (prefetchedPages.has(target)) return;
+  prefetchedPages.add(target);
+  const loader = PAGE_LOADERS[target];
+  if (loader) {
+    void loader().catch(() => {
+      prefetchedPages.delete(target);
+    });
+  }
+}
+
+const HomePage = lazy(loadHomePage);
+const PlayPage = lazy(loadPlayPage);
+const ShopPage = lazy(loadShopPage);
+const LearnPage = lazy(loadLearnPage);
+const PuzzlesPage = lazy(loadPuzzlesPage);
+const MissionsPage = lazy(loadMissionsPage);
+const AnalysisPage = lazy(loadAnalysisPage);
+const LeaderboardPage = lazy(loadLeaderboardPage);
+const FriendsPage = lazy(loadFriendsPage);
+const HistoryPage = lazy(loadHistoryPage);
+const ProfilePage = lazy(loadProfilePage);
+const SettingsPage = lazy(loadSettingsPage);
+const AdminPage = lazy(loadAdminPage);
+const TicketsPage = lazy(loadTicketsPage);
 import { BrandLogo } from './components/BrandLogo';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopBar } from './components/TopBar';
 import { chessSound } from './chess/sound';
 import {
@@ -183,6 +228,25 @@ export default function App() {
     return () => window.removeEventListener('pointerdown', unlockOnce);
   }, []);
 
+  // Warm the most-visited lazy routes once the main thread is idle (helps mobile tap speed).
+  useEffect(() => {
+    const warm = () => {
+      prefetchPage('Play');
+      prefetchPage('Leaderboard');
+      prefetchPage('Shop');
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(warm, { timeout: 2200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(warm, 1400);
+    return () => window.clearTimeout(t);
+  }, []);
+
   function handleQuickStart(opts: {
     mode: GameMode;
     timeControl?: string;
@@ -225,6 +289,8 @@ export default function App() {
       <button
         key={item.id}
         type="button"
+        onMouseEnter={() => prefetchPage(item.id)}
+        onFocus={() => prefetchPage(item.id)}
         onClick={() => handleNavigate(item.id)}
         className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-[14px] border transition-all duration-200 whitespace-nowrap ${
           active
@@ -311,7 +377,7 @@ export default function App() {
                 chessSound.playUiClick();
                 void handleGoogleLogin();
               }}
-              className="w-full py-2.5 px-3 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold transition-colors whitespace-nowrap"
+              className="ind-cta-brass w-full py-2.5 px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer"
             >
               Sign in with Google
             </button>
@@ -556,40 +622,42 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <Suspense
-              fallback={
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="min-h-[40vh] flex items-center justify-center gap-3 text-sm font-semibold text-[#717580] dark:text-[#9CA3AF]"
-                >
-                  <span className="h-5 w-5 rounded-full border-2 border-[#E8B400] border-t-transparent animate-spin" />
-                  Loading IND Chess...
+            <ErrorBoundary variant="route" resetKey={page} label={page}>
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="min-h-[40vh] flex items-center justify-center gap-3 text-sm font-semibold text-[#717580] dark:text-[#9CA3AF]"
+                  >
+                    <span className="h-5 w-5 rounded-full border-2 border-[#E4B43B] border-t-transparent animate-spin" />
+                    Loading IND Chess...
+                  </div>
+                }
+              >
+                <div key={page} className="ind-page-enter">
+                  {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
+                  {page === 'Play' && (
+                    <PlayPage
+                      launchConfig={launchConfig}
+                      onClearLaunch={() => setLaunchConfig(null)}
+                    />
+                  )}
+                  {page === 'Shop' && <ShopPage />}
+                  {page === 'Learn' && <LearnPage />}
+                  {page === 'Puzzles' && <PuzzlesPage />}
+                  {page === 'Missions' && <MissionsPage onQuickStart={handleQuickStart} />}
+                  {page === 'Analysis' && <AnalysisPage />}
+                  {page === 'Leaderboard' && <LeaderboardPage />}
+                  {page === 'Friends' && <FriendsPage />}
+                  {page === 'History' && <HistoryPage />}
+                  {page === 'Profile' && <ProfilePage />}
+                  {page === 'Settings' && <SettingsPage />}
+                  {page === 'Tickets' && <TicketsPage />}
+                  {page === 'Admin' && <AdminPage />}
                 </div>
-              }
-            >
-              <div key={page} className="ind-page-enter">
-                {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
-                {page === 'Play' && (
-                  <PlayPage
-                    launchConfig={launchConfig}
-                    onClearLaunch={() => setLaunchConfig(null)}
-                  />
-                )}
-                {page === 'Shop' && <ShopPage />}
-                {page === 'Learn' && <LearnPage />}
-                {page === 'Puzzles' && <PuzzlesPage />}
-                {page === 'Missions' && <MissionsPage onQuickStart={handleQuickStart} />}
-                {page === 'Analysis' && <AnalysisPage />}
-                {page === 'Leaderboard' && <LeaderboardPage />}
-                {page === 'Friends' && <FriendsPage />}
-                {page === 'History' && <HistoryPage />}
-                {page === 'Profile' && <ProfilePage />}
-                {page === 'Settings' && <SettingsPage />}
-                {page === 'Tickets' && <TicketsPage />}
-                {page === 'Admin' && <AdminPage />}
-              </div>
-            </Suspense>
+              </Suspense>
+            </ErrorBoundary>
           )}
         </main>
       </div>
@@ -611,6 +679,8 @@ export default function App() {
             <button
               key={item.id}
               type="button"
+              onMouseEnter={() => prefetchPage(item.id)}
+              onFocus={() => prefetchPage(item.id)}
               onClick={() => handleNavigate(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                 active
@@ -685,6 +755,8 @@ export default function App() {
                     <button
                       key={item.id}
                       type="button"
+                      onMouseEnter={() => prefetchPage(item.id)}
+                      onFocus={() => prefetchPage(item.id)}
                       onClick={() => handleNavigate(item.id)}
                       className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-sm font-medium ${
                         active

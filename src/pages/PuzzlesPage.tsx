@@ -428,6 +428,7 @@ export function PuzzlesPage() {
             src={puzzlesBanner}
             alt=""
             aria-hidden="true"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setBannerImgFailed(true)}
             className="absolute inset-0 w-full h-full object-cover object-[78%_48%] ind-hero-photo pointer-events-none select-none"

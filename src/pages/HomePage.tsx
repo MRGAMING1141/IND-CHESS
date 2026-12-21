@@ -475,6 +475,8 @@ export function HomePage({ onQuickStart }: HomePageProps) {
             <img
               src={classicChessHero}
               alt="Hand-carved Staunton ebony and boxwood chess pieces on a walnut board over deep emerald felt"
+              fetchPriority="high"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
               className="ind-hero-photo absolute inset-0 w-full h-full object-cover object-[78%_52%]"

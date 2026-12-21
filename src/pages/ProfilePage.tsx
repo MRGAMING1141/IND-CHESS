@@ -115,6 +115,7 @@ export function ProfilePage() {
               src={profileBanner}
               alt=""
               aria-hidden="true"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setBannerImgFailed(true)}
               className="absolute inset-0 w-full h-full object-cover object-[75%_50%] ind-hero-photo pointer-events-none select-none"
@@ -368,6 +369,7 @@ export function ProfilePage() {
             src={profileBanner}
             alt=""
             aria-hidden="true"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setBannerImgFailed(true)}
             className="absolute inset-0 w-full h-full object-cover object-[75%_45%] ind-hero-photo pointer-events-none select-none"

@@ -274,6 +274,61 @@ export function canEditTicketAdminFields(isAdmin: boolean): boolean {
 }
 
 /**
+ * Masks an email address for public appeal status views (e.g. "ab***@gmail.com").
+ */
+export function maskEmail(raw: string | null | undefined): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().toLowerCase();
+  const atIdx = trimmed.indexOf('@');
+  if (atIdx <= 0 || atIdx === trimmed.length - 1 || trimmed.indexOf('@', atIdx + 1) !== -1) {
+    return '';
+  }
+  const local = trimmed.slice(0, atIdx);
+  const domain = trimmed.slice(atIdx + 1);
+  if (!domain.includes('.')) return '';
+  if (local.length === 1) return `*@${domain}`;
+  if (local.length === 2) return `${local[0]}*@${domain}`;
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+export interface PublicAppealStatus {
+  id: string;
+  type: 'BANNED_APPEAL';
+  status: Ticket['status'];
+  priority: TicketPriority;
+  title: string;
+  description: string;
+  username: string;
+  adminReply: string;
+  maskedEmail: string;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+/**
+ * Strips raw email, emailHash, userId, and device metadata from a banned appeal record
+ * before returning it to unauthenticated status-lookup callers.
+ */
+export function redactTicketForPublicLookup(
+  ticket: Partial<Ticket> & { id: string },
+): PublicAppealStatus | null {
+  if (ticket.type !== 'BANNED_APPEAL') return null;
+  return {
+    id: ticket.id,
+    type: 'BANNED_APPEAL',
+    status: ticket.status ?? 'open',
+    priority: ticket.priority ?? 'high',
+    title: typeof ticket.title === 'string' ? ticket.title : '',
+    description: typeof ticket.description === 'string' ? ticket.description : '',
+    username: typeof ticket.username === 'string' ? ticket.username : '',
+    adminReply: typeof ticket.adminReply === 'string' ? ticket.adminReply : '',
+    maskedEmail: maskEmail(ticket.email),
+    createdAt: ticket.createdAt ?? null,
+    updatedAt: ticket.updatedAt ?? null,
+  };
+}
+
+/**
  * Invariant helper confirming ticket creation/reply/resolution never mutates player ELO or W/L/D stats.
  */
 export function applyTicketMutationDoesNotChangeElo<

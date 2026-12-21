@@ -28,6 +28,7 @@ export function BrandLogo({
         <img
           src={indChessLogo}
           alt="IND CHESS emblem"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover scale-[1.06]"
         />

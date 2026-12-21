@@ -1,8 +1,10 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { hashEmailHex, maskEmail } from './src/chess/ticketsLogic.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,6 +63,116 @@ async function startServer() {
   // Salted network fingerprint for 10-minute anti-self-farming check (never stores raw IP)
   app.get('/api/client-fingerprint', (req, res) => {
     res.status(200).json({ ipHash: hashClientIp(req), serverTimeMs: Date.now() });
+  });
+
+  // Public redacted ban-appeal status lookup (never returns raw email, hash, userId, or device info)
+  app.get('/api/appeal-status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ticketId = typeof req.query.ticketId === 'string' ? req.query.ticketId.trim() : '';
+    const emailRaw =
+      typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase().slice(0, 160) : '';
+
+    const TICKET_ID_REGEX = /^[A-Za-z0-9_-]{4,80}$/;
+    const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (ticketId && !TICKET_ID_REGEX.test(ticketId)) {
+      return res.status(400).json({ error: 'Invalid ticket ID format.' });
+    }
+    if (emailRaw && !EMAIL_REGEX.test(emailRaw)) {
+      return res.status(400).json({ error: 'Invalid email format.' });
+    }
+    if (!ticketId && !emailRaw) {
+      return res.status(400).json({ error: 'Provide a ticket ID or email address.' });
+    }
+
+    let projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '';
+    let databaseId = process.env.FIREBASE_DATABASE_ID || process.env.VITE_FIREBASE_DATABASE_ID || '';
+    if (!projectId || !databaseId) {
+      try {
+        const cfg = JSON.parse(
+          fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf8'),
+        ) as { projectId?: unknown; firestoreDatabaseId?: unknown };
+        if (!projectId && typeof cfg.projectId === 'string') projectId = cfg.projectId;
+        if (!databaseId && typeof cfg.firestoreDatabaseId === 'string') {
+          databaseId = cfg.firestoreDatabaseId;
+        }
+      } catch {
+        // Ignore missing config file
+      }
+    }
+    if (!projectId) {
+      return res.status(503).json({ error: 'Appeal status service is temporarily unavailable.' });
+    }
+    const dbName = databaseId || '(default)';
+
+    type FsValue = { stringValue?: string; timestampValue?: string };
+    const fetchFsDoc = async (docPath: string): Promise<Record<string, FsValue> | null> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6_000);
+      try {
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          projectId,
+        )}/databases/${encodeURIComponent(dbName)}/documents/${docPath}`;
+        const r = await fetch(url, { signal: controller.signal });
+        if (!r.ok) return null;
+        const json = (await r.json()) as { fields?: Record<string, FsValue> };
+        return json.fields ?? null;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const readStr = (f: Record<string, FsValue>, k: string) =>
+      typeof f[k]?.stringValue === 'string' ? f[k].stringValue! : '';
+    const readTs = (f: Record<string, FsValue>, k: string) => {
+      const raw = f[k]?.timestampValue;
+      const ms = typeof raw === 'string' ? Date.parse(raw) : NaN;
+      return Number.isFinite(ms) ? { seconds: Math.floor(ms / 1000) } : null;
+    };
+
+    let resolvedTicketId = ticketId;
+    if (!resolvedTicketId && emailRaw) {
+      const emailHash = hashEmailHex(emailRaw);
+      const lockFields = await fetchFsDoc(`appealLocks/email_${emailHash}`);
+      const lockTicketId = lockFields ? readStr(lockFields, 'ticketId') : '';
+      if (!lockTicketId || !TICKET_ID_REGEX.test(lockTicketId)) {
+        return res.status(404).json({ error: 'Appeal not found.' });
+      }
+      resolvedTicketId = lockTicketId;
+    }
+
+    const fields = await fetchFsDoc(`tickets/${encodeURIComponent(resolvedTicketId)}`);
+    if (!fields || readStr(fields, 'type') !== 'BANNED_APPEAL') {
+      return res.status(404).json({ error: 'Appeal not found.' });
+    }
+
+    const storedEmail = readStr(fields, 'email');
+    const storedHash = readStr(fields, 'emailHash');
+    if (emailRaw) {
+      const queryHash = hashEmailHex(emailRaw);
+      const matchesHash = storedHash && storedHash === queryHash;
+      const matchesEmail = storedEmail && storedEmail.trim().toLowerCase() === emailRaw;
+      if (!matchesHash && !matchesEmail) {
+        return res.status(404).json({ error: 'Appeal not found.' });
+      }
+    }
+
+    return res.status(200).json({
+      appeal: {
+        id: resolvedTicketId,
+        type: 'BANNED_APPEAL',
+        status: readStr(fields, 'status') || 'open',
+        priority: readStr(fields, 'priority') || 'high',
+        title: readStr(fields, 'title'),
+        description: readStr(fields, 'description'),
+        username: readStr(fields, 'username'),
+        adminReply: readStr(fields, 'adminReply'),
+        maskedEmail: maskEmail(storedEmail || emailRaw),
+        createdAt: readTs(fields, 'createdAt'),
+        updatedAt: readTs(fields, 'updatedAt'),
+      },
+    });
   });
 
   // Server-side AI image safety moderation for profile avatars.

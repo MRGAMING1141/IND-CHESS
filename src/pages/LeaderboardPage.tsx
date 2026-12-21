@@ -311,6 +311,7 @@ export function LeaderboardPage() {
             src={leaderboardBanner}
             alt=""
             aria-hidden="true"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setBannerImgFailed(true)}
             className="absolute inset-0 w-full h-full object-cover object-[78%_48%] ind-hero-photo pointer-events-none select-none"
@@ -348,37 +349,43 @@ export function LeaderboardPage() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex flex-wrap p-1 rounded-xl border border-[#E8C563]/28 bg-[#071610]/72 backdrop-blur-md gap-1">
-              {(
-                [
-                  { id: 'global', label: 'Global' },
-                  { id: 'weekly', label: 'Weekly' },
-                  { id: 'monthly', label: 'Monthly' },
-                  { id: 'country', label: 'Country' },
-                  { id: 'streak', label: 'Win Streak' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-testid={`leaderboard-tab-${tab.id}`}
-                  onClick={() => setScope(tab.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                    scope === tab.id
-                      ? 'ind-tab-active font-bold'
-                      : 'text-[#D6CEB4] hover:text-[#FAF5E8] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  {tab.id === 'streak' && (
-                    <Flame
-                      size={13}
-                      className={scope === tab.id ? 'text-[#101610]' : 'text-[#F2CF6C]'}
-                    />
-                  )}
-                  {tab.label}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="relative w-full sm:w-auto max-w-full min-w-0">
+              <div className="w-full sm:w-auto max-w-full min-w-0 flex flex-nowrap overflow-x-auto p-1 pr-3 sm:pr-1 rounded-xl border border-[#E8C563]/28 bg-[#071610]/72 backdrop-blur-md gap-0.5 sm:gap-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {(
+                  [
+                    { id: 'global', label: 'Global' },
+                    { id: 'weekly', label: 'Weekly' },
+                    { id: 'monthly', label: 'Monthly' },
+                    { id: 'country', label: 'Country' },
+                    { id: 'streak', label: 'Win Streak' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    data-testid={`leaderboard-tab-${tab.id}`}
+                    onClick={() => setScope(tab.id)}
+                    className={`inline-flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      scope === tab.id
+                        ? 'ind-tab-active font-bold'
+                        : 'text-[#D6CEB4] hover:text-[#FAF5E8] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {tab.id === 'streak' && (
+                      <Flame
+                        size={12}
+                        className={scope === tab.id ? 'text-[#101610]' : 'text-[#F2CF6C]'}
+                      />
+                    )}
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <div
+                aria-hidden="true"
+                className="sm:hidden pointer-events-none absolute inset-y-1 right-1 w-6 rounded-r-lg bg-gradient-to-l from-[#071610]/90 to-transparent"
+              />
             </div>
 
             {scope === 'country' && (

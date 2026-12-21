@@ -26,6 +26,7 @@ import {
   lookupBannedAppealByIdOrEmail,
   subscribeToSingleTicket,
 } from '../lib/ticketService';
+import type { PublicAppealStatus } from '../chess/ticketsLogic';
 import type { Ticket, TicketReply, TicketType } from '../types/tickets';
 
 function formatTs(val: unknown): string {
@@ -86,7 +87,7 @@ export function TicketsPage() {
   // Status lookup state (for banned users without login session)
   const [lookupId, setLookupId] = useState('');
   const [lookupEmail, setLookupEmail] = useState('');
-  const [lookupResult, setLookupResult] = useState<Ticket | null>(null);
+  const [lookupResult, setLookupResult] = useState<PublicAppealStatus | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupAttempted, setLookupAttempted] = useState(false);
 
@@ -453,6 +454,11 @@ export function TicketsPage() {
                 </span>
               </div>
               <div className="text-sm font-bold">{lookupResult.title}</div>
+              {lookupResult.maskedEmail && (
+                <div className="text-[11px] font-mono-num text-[#52555E] dark:text-[#CBD5E1]">
+                  Email on file: {lookupResult.maskedEmail}
+                </div>
+              )}
               <p className="text-[#52555E] dark:text-[#CBD5E1]">{lookupResult.description}</p>
               {lookupResult.adminReply && (
                 <div className="pt-1 font-semibold">

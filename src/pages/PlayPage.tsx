@@ -2840,20 +2840,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
         {/* Two-Column Frosted Setup */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-6 space-y-6">
+          <div className="lg:col-span-7 rounded-2xl border border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 bg-white/90 dark:bg-[#0D1E17]/88 ind-glass-card ind-spotlight p-6 space-y-6">
             {mode === 'ai' && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-display text-xl font-bold text-[#141518] dark:text-[#F4F5F7] whitespace-nowrap">
                     Computer Opponent
                   </h2>
-                  <div className="inline-flex rounded-lg p-1 bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                  <div className="inline-flex rounded-lg p-1 bg-[#ECE6D8]/85 dark:bg-[#081711]/75">
                     <button
                       type="button"
                       onClick={() => setAdaptiveBotEnabled(true)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                         adaptiveBotEnabled
-                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                           : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
@@ -2865,7 +2865,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       onClick={() => setAdaptiveBotEnabled(false)}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                         !adaptiveBotEnabled
-                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                           : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
@@ -2875,14 +2875,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 </div>
 
                 {adaptiveBotEnabled ? (
-                  <div className="py-4 border-y border-[#ECECE8] dark:border-[#242424] space-y-3">
+                  <div className="py-4 border-y border-[#8C6C2A]/16 dark:border-[#D8B24C]/15 space-y-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-3">
                       <div>
                         <div className="text-xs text-[#52555E] dark:text-[#8E93A0]">
                           Current Bot Strength
                         </div>
                         <div className="mt-1 flex items-baseline gap-2.5">
-                          <span className="font-mono-num text-3xl font-bold text-[#B58900] dark:text-[#E8B400]">
+                          <span className="font-mono-num text-3xl font-bold text-[#9E7412] dark:text-[#E4B43B]">
                             {adaptiveBot.targetElo} ELO
                           </span>
                           <span className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
@@ -2892,7 +2892,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       </div>
                       <div className="text-right">
                         <div className="text-xs text-[#52555E] dark:text-[#8E93A0]">Your Rating</div>
-                        <div className="font-mono-num text-lg font-bold text-[#B58900] dark:text-[#E8B400]">
+                        <div className="font-mono-num text-lg font-bold text-[#9E7412] dark:text-[#E4B43B]">
                           {adaptiveBot.baseElo}
                         </div>
                       </div>
@@ -2900,7 +2900,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52555E] dark:text-[#9CA3AF]">
                       <span className="inline-flex items-center gap-1.5">
-                        <TrendingUp size={14} className="text-[#779952]" />
+                        <TrendingUp size={14} className="text-[#2A7B56] dark:text-[#4EC290]" />
                         {adaptiveBot.streakStatus}
                       </span>
                       <span className="font-mono-num">
@@ -2928,13 +2928,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             }}
                             className={`p-3 rounded-xl border text-left transition-colors ${
                               active
-                                ? 'border-[#E8B400] bg-[#FAF7EA] dark:bg-[#221F14]'
-                                : 'border-[#E5E5E2] dark:border-[#242424] bg-[#F8F8F6] dark:bg-[#121212] hover:border-[#737373]'
+                                ? 'border-[#E4B43B] bg-[#F8F1DF] dark:bg-[#1C2A1E]'
+                                : 'border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 bg-[#F6F1E5] dark:bg-[#091812] hover:border-[#737373]'
                             }`}
                           >
                             <div className="flex items-center gap-2">
                               <span
-                                className="w-7 h-7 rounded-lg text-[11px] font-bold text-[#0F0F0F] flex items-center justify-center shrink-0"
+                                className="w-7 h-7 rounded-lg text-[11px] font-bold text-[#111610] flex items-center justify-center shrink-0"
                                 style={{ backgroundColor: bot.accentHex }}
                               >
                                 {bot.avatarCode}
@@ -2943,7 +2943,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                                 <div className="text-sm font-bold truncate text-[#141518] dark:text-[#F4F5F7]">
                                   {bot.name}
                                 </div>
-                                <div className="text-[11px] font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400]">
+                                <div className="text-[11px] font-mono-num font-semibold text-[#9E7412] dark:text-[#E4B43B]">
                                   {bot.elo} ELO
                                 </div>
                               </div>
@@ -2955,7 +2955,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         );
                       })}
                     </div>
-                    <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] bg-[#F8F8F6] dark:bg-[#121212] border border-[#E5E5E2] dark:border-[#242424] rounded-lg px-3 py-2">
+                    <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] bg-[#F6F1E5] dark:bg-[#091812] border border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 rounded-lg px-3 py-2">
                       <strong className="text-[#141518] dark:text-[#F4F5F7]">{selectedBot.name}</strong> ({selectedBot.title}): {selectedBot.description}
                     </p>
                   </div>
@@ -2966,7 +2966,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
                       Play As
                     </label>
-                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#ECE6D8]/85 dark:bg-[#081711]/75">
                       {(['white', 'random', 'black'] as const).map((c) => (
                         <button
                           key={c}
@@ -2974,7 +2974,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           onClick={() => setColorChoice(c)}
                           className={`py-2 rounded-md text-xs font-semibold capitalize transition-colors ${
                             colorChoice === c
-                              ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                              ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                               : 'text-[#52555E] dark:text-[#9CA3AF]'
                           }`}
                         >
@@ -2997,7 +2997,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         step={100}
                         value={aiThinkMs}
                         onChange={(e) => setAiThinkMs(Number(e.target.value))}
-                        className="w-full accent-[#E8B400] mt-2"
+                        className="w-full accent-[#E4B43B] mt-2"
                       />
                     </div>
                   )}
@@ -3041,13 +3041,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
                     Match Type
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#ECE6D8]/85 dark:bg-[#081711]/75">
                     <button
                       type="button"
                       onClick={() => setRated(true)}
                       className={`py-2 rounded-md text-xs font-semibold transition-colors ${
                         rated
-                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                           : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
@@ -3058,7 +3058,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       onClick={() => setRated(false)}
                       className={`py-2 rounded-md text-xs font-semibold transition-colors ${
                         !rated
-                          ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                           : 'text-[#52555E] dark:text-[#9CA3AF]'
                       }`}
                     >
@@ -3068,9 +3068,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 </div>
 
                 {searchingOnline ? (
-                  <div className="p-4 rounded-xl bg-[#F5F5F3] dark:bg-[#121212] border border-[#E8B400]/50 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl bg-[#F2ECE0] dark:bg-[#0A1A14] border border-[#E4B43B]/50 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <Loader2 size={18} className="animate-spin text-[#E8B400]" />
+                      <Loader2 size={18} className="animate-spin text-[#E4B43B]" />
                       <div>
                         <div className="text-sm font-semibold">Searching for opponent ({timeControl})</div>
                         <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
@@ -3081,7 +3081,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <button
                       type="button"
                       onClick={() => void handleCancelMatchmaking()}
-                      className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] text-xs font-semibold"
+                      className="px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] text-xs font-semibold"
                     >
                       Cancel
                     </button>
@@ -3090,7 +3090,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => void handleStartMatchmaking()}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
+                    className="w-full py-3.5 px-5 rounded-xl ind-cta-brass text-sm font-bold cursor-pointer"
                   >
                     {profile ? `Find ${rated ? 'rated' : 'casual'} opponent (${timeControl})` : 'Sign in with Google to play online'}
                   </button>
@@ -3110,10 +3110,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 {!authLoading && !profile && pendingAutoJoinCode && (
                   <div
                     data-testid="pending-join-signin-banner"
-                    className="rounded-xl border border-[#E8B400]/60 bg-[#E8B400]/10 p-4 space-y-2.5"
+                    className="rounded-xl border border-[#E4B43B]/60 bg-[#E4B43B]/10 p-4 space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#B58900] dark:text-[#E8B400]">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#9E7412] dark:text-[#E4B43B]">
                         Room Invite Ready · {pendingAutoJoinCode}
                       </span>
                       <button
@@ -3137,7 +3137,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <button
                       type="button"
                       onClick={() => void handleGoogleLogin()}
-                      className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                      className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#E4B43B] hover:bg-[#F2CF6C] text-[#111610] text-xs font-bold"
                     >
                       Sign in with Google &amp; Join {pendingAutoJoinCode}
                     </button>
@@ -3149,7 +3149,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
                       Play As
                     </label>
-                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#ECE6D8]/85 dark:bg-[#081711]/75">
                       {(['white', 'random', 'black'] as const).map((c) => (
                         <button
                           key={c}
@@ -3157,7 +3157,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           onClick={() => setColorChoice(c)}
                           className={`py-2 rounded-md text-xs font-semibold capitalize ${
                             colorChoice === c
-                              ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                              ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                               : 'text-[#52555E] dark:text-[#9CA3AF]'
                           }`}
                         >
@@ -3171,7 +3171,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-2">
                       Room Visibility &amp; Type
                     </label>
-                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#ECE6D8]/85 dark:bg-[#081711]/75">
                       {(['private', 'public'] as const).map((vis) => (
                         <button
                           key={vis}
@@ -3179,7 +3179,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           onClick={() => setRoomVisibility(vis)}
                           className={`py-2 rounded-md text-xs font-semibold capitalize ${
                             roomVisibility === vis
-                              ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                              ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                               : 'text-[#52555E] dark:text-[#9CA3AF]'
                           }`}
                         >
@@ -3190,13 +3190,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F0F0EC] dark:bg-[#0F0F0F]">
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#ECE6D8]/85 dark:bg-[#081711]/75">
                   <button
                     type="button"
                     onClick={() => setRated(true)}
                     className={`py-2 rounded-md text-xs font-semibold transition-colors ${
                       rated
-                        ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                        ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                         : 'text-[#52555E] dark:text-[#9CA3AF]'
                     }`}
                   >
@@ -3207,7 +3207,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     onClick={() => setRated(false)}
                     className={`py-2 rounded-md text-xs font-semibold transition-colors ${
                       !rated
-                        ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
+                        ? 'bg-white dark:bg-[#1A392C] text-[#141518] dark:text-white shadow-xs'
                         : 'text-[#52555E] dark:text-[#9CA3AF]'
                     }`}
                   >
@@ -3219,14 +3219,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   type="button"
                   disabled={roomActionBusy}
                   onClick={() => void handleCreateFriendRoom(roomVisibility)}
-                  className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all disabled:opacity-50"
+                  className="w-full py-3.5 px-5 rounded-xl ind-cta-brass text-sm font-bold cursor-pointer disabled:opacity-50"
                 >
                   {creatingRoom
                     ? 'Creating room...'
                     : `Create ${roomVisibility} ${rated ? 'rated' : 'casual'} room (${timeControl})`}
                 </button>
 
-                <form onSubmit={handleJoinRoomCode} className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] space-y-2.5">
+                <form onSubmit={handleJoinRoomCode} className="pt-4 border-t border-[#8C6C2A]/16 dark:border-[#D8B24C]/15 space-y-2.5">
                   <label htmlFor="join-room-input" className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
                     Join an existing room by code
                   </label>
@@ -3244,12 +3244,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       autoCapitalize="characters"
                       autoCorrect="off"
                       spellCheck={false}
-                      className="w-full sm:flex-1 min-w-0 min-h-[48px] px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm font-mono-num uppercase text-[#141518] dark:text-white focus:outline-none focus:border-[#E8B400]"
+                      className="w-full sm:flex-1 min-w-0 min-h-[48px] px-3 py-2.5 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#F6F1E5] dark:bg-[#091812] text-sm font-mono-num uppercase text-[#141518] dark:text-white focus:outline-none focus:border-[#E4B43B]"
                     />
                     <button
                       type="submit"
                       disabled={roomActionBusy}
-                      className="w-full sm:w-auto min-h-[48px] px-4 py-2.5 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#D5D5CE] dark:hover:bg-[#303030] border border-[#D8D8D2] dark:border-[#333333] text-[#141518] dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+                      className="w-full sm:w-auto min-h-[48px] px-4 py-2.5 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#DFD7C4] dark:hover:bg-[#1E4033] border border-[#8C6C2A]/22 dark:border-[#D8B24C]/22 text-[#141518] dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
                       {joiningByCode && <Loader2 size={14} className="animate-spin" />}
                       {joiningByCode ? 'Joining...' : 'Join room'}
@@ -3257,7 +3257,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   </div>
 
                   {joinPromptState && (
-                    <div className="p-3 rounded-xl border border-[#E8B400]/40 bg-[#E8B400]/10 space-y-2">
+                    <div className="p-3 rounded-xl border border-[#E4B43B]/40 bg-[#E4B43B]/10 space-y-2">
                       <p className="text-xs font-semibold text-[#141518] dark:text-[#F5F5F0]">
                         {joinPromptState.message}
                       </p>
@@ -3270,7 +3270,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             setJoinPromptState(null);
                             setActiveOnlineGameId(gid);
                           }}
-                          className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold transition-colors disabled:opacity-50"
+                          className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-lg bg-[#E4B43B] hover:bg-[#F2CF6C] text-[#111610] text-xs font-bold transition-colors disabled:opacity-50"
                         >
                           {joinPromptState.type === 'open_other_room' ? 'Rejoin it' : 'Rejoin'}
                         </button>
@@ -3279,7 +3279,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             type="button"
                             disabled={roomActionBusy}
                             onClick={() => void handleAbandonAndJoinNew()}
-                            className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#D5D5CE] dark:hover:bg-[#303030] border border-[#D8D8D2] dark:border-[#333333] text-[#141518] dark:text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                            className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#DFD7C4] dark:hover:bg-[#1E4033] border border-[#8C6C2A]/22 dark:border-[#D8B24C]/22 text-[#141518] dark:text-white text-xs font-semibold transition-colors disabled:opacity-50"
                           >
                             Abandon & Join New
                           </button>
@@ -3292,7 +3292,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 {incomingRematchInvite && incomingRematchInvite.linkGameId && (
                   <div
                     data-testid="incoming-rematch-banner"
-                    className="p-3 rounded-xl border border-[#779952]/50 bg-[#779952]/10 flex flex-wrap items-center justify-between gap-2.5"
+                    className="p-3 rounded-xl border border-[#4EC290]/45 bg-[#2A7B56]/15 flex flex-wrap items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
@@ -3307,7 +3307,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       onClick={() => {
                         setActiveOnlineGameId(incomingRematchInvite.linkGameId!);
                       }}
-                      className="min-h-[38px] px-3.5 rounded-lg bg-[#779952] hover:bg-[#6A8A47] text-white text-xs font-bold shrink-0 whitespace-nowrap"
+                      className="min-h-[38px] px-3.5 rounded-lg bg-[#2A7B56] hover:bg-[#359468] text-white text-xs font-bold shrink-0 whitespace-nowrap"
                     >
                       Join now
                     </button>
@@ -3315,7 +3315,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 )}
 
                 {/* Open Public Rooms */}
-                <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] space-y-2.5">
+                <div className="pt-4 border-t border-[#8C6C2A]/16 dark:border-[#D8B24C]/15 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
                       Open Public Rooms
@@ -3324,7 +3324,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       type="button"
                       onClick={() => void loadPublicWaitingRooms()}
                       disabled={loadingPublicRooms}
-                      className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline disabled:opacity-50"
+                      className="text-xs font-semibold text-[#9E7412] dark:text-[#E4B43B] hover:underline disabled:opacity-50"
                     >
                       {loadingPublicRooms ? 'Refreshing...' : 'Refresh'}
                     </button>
@@ -3334,7 +3334,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       No open public rooms right now. Create a public room above for anyone to join.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424] rounded-xl border border-[#ECECE8] dark:border-[#242424] overflow-hidden">
+                    <ul className="divide-y divide-[#8C6C2A]/14 dark:divide-[#D8B24C]/14 rounded-xl border border-[#8C6C2A]/16 dark:border-[#D8B24C]/15 overflow-hidden">
                       {openPublicRooms.slice(0, 5).map((r) => {
                         const hostName = r.whiteUid ? r.whiteName : r.blackName;
                         const hostRating = r.whiteUid ? r.whiteRating : r.blackRating;
@@ -3346,12 +3346,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         return (
                           <li
                             key={r.id}
-                            className="px-3 py-2.5 flex items-center justify-between gap-2 bg-[#FAFAF8] dark:bg-[#121212]"
+                            className="px-3 py-2.5 flex items-center justify-between gap-2 bg-[#F5EFE2] dark:bg-[#091812]"
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-semibold truncate">
                                 @{hostName}{' '}
-                                <span className="font-mono-num text-[#B58900] dark:text-[#E8B400]">
+                                <span className="font-mono-num text-[#9E7412] dark:text-[#E4B43B]">
                                   ({hostRating} ELO)
                                 </span>
                               </div>
@@ -3361,7 +3361,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             </div>
                             {isMyRoom ? (
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="px-2 py-1 rounded bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold">
+                                <span className="px-2 py-1 rounded bg-[#E4B43B]/20 text-[#9E7412] dark:text-[#E4B43B] text-[11px] font-bold">
                                   Your Room
                                 </span>
                                 <button
@@ -3371,7 +3371,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                                     setActiveOnlineGameId(r.id);
                                     notify(`Rejoined your waiting room (${r.roomCode}). Waiting for opponent.`, 'info');
                                   }}
-                                  className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#EAEAE6] dark:bg-[#2C2C2C] hover:bg-[#DFDFD9] dark:hover:bg-[#383838] text-[#141518] dark:text-white text-xs font-bold shrink-0"
+                                  className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#ECE6D8] dark:bg-[#173227] hover:bg-[#E2DAC9] dark:hover:bg-[#1E4033] text-[#141518] dark:text-white text-xs font-bold shrink-0"
                                 >
                                   Rejoin
                                 </button>
@@ -3383,7 +3383,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                                 onClick={() =>
                                   void attemptJoinRoom(r.roomCode, { source: 'public', gameId: r.id })
                                 }
-                                className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 disabled:opacity-50"
+                                className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#E4B43B] hover:bg-[#F2CF6C] text-[#111610] text-xs font-bold shrink-0 disabled:opacity-50"
                               >
                                 {joiningRoomCode === (normalizeRoomCode(r.roomCode) || r.id)
                                   ? 'Joining...'
@@ -3412,7 +3412,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     type="checkbox"
                     checked={autoFlipLocal}
                     onChange={(e) => setAutoFlipLocal(e.target.checked)}
-                    className="accent-[#E8B400]"
+                    className="accent-[#E4B43B]"
                   />
                   <span>Automatically flip board after each turn</span>
                 </label>
@@ -3420,7 +3420,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => startOfflineMatch('local', timeControl, 'white')}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
+                    className="w-full py-3.5 px-5 rounded-xl ind-cta-brass text-sm font-bold cursor-pointer"
                   >
                     Start match ({timeControl})
                   </button>
@@ -3430,9 +3430,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       startOfflineMatch('local', timeControl, 'white');
                       handleEnterFullScreenPassAndPlay();
                     }}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#1C1C1C] hover:bg-[#282828] text-white text-sm font-bold border border-[#3A3A3A] transition-all flex items-center justify-center gap-2 shadow-sm"
+                    className="ind-btn-glass w-full py-3.5 px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Maximize size={16} className="text-[#E8B400]" />
+                    <Maximize size={16} className="text-[#E4B43B]" />
                     <span>Fullscreen 1v1</span>
                   </button>
                 </div>
@@ -3456,7 +3456,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       id="ai-white-sel"
                       value={aiWhiteLevel}
                       onChange={(e) => setAiWhiteLevel(e.target.value as AiDifficulty)}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#F6F1E5] dark:bg-[#091812] text-sm"
                     >
                       {AI_LEVELS.map((l) => (
                         <option key={l} value={l}>
@@ -3473,7 +3473,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       id="ai-black-sel"
                       value={aiBlackLevel}
                       onChange={(e) => setAiBlackLevel(e.target.value as AiDifficulty)}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#F6F1E5] dark:bg-[#091812] text-sm"
                     >
                       {AI_LEVELS.map((l) => (
                         <option key={l} value={l}>
@@ -3487,7 +3487,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => startOfflineMatch('ai_vs_ai', timeControl, 'white')}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
+                    className="w-full py-3.5 px-5 rounded-xl ind-cta-brass text-sm font-bold cursor-pointer"
                   >
                     Start AI vs AI match
                   </button>
@@ -3497,9 +3497,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       startOfflineMatch('ai_vs_ai', timeControl, 'white');
                       handleEnterFullScreenPassAndPlay();
                     }}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#1C1C1C] hover:bg-[#282828] text-white text-sm font-bold border border-[#3A3A3A] transition-all flex items-center justify-center gap-2 shadow-sm"
+                    className="ind-btn-glass w-full py-3.5 px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Maximize size={16} className="text-[#E8B400]" />
+                    <Maximize size={16} className="text-[#E4B43B]" />
                     <span>Fullscreen Exhibition</span>
                   </button>
                 </div>
@@ -3523,8 +3523,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     onClick={() => setTimeControl(tc.id)}
                     className={`px-3.5 py-3 rounded-xl border text-left transition-colors ${
                       active
-                        ? 'border-[#E8B400] bg-white dark:bg-[#1E1E1E] text-[#141518] dark:text-white'
-                        : 'border-[#E5E5E2] dark:border-[#242424] bg-white/60 dark:bg-[#161616] hover:bg-white dark:hover:bg-[#1C1C1C]'
+                        ? 'border-[#E4B43B] bg-white dark:bg-[#132B21] text-[#141518] dark:text-white'
+                        : 'border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 bg-white/75 dark:bg-[#0C1D16]/75 hover:bg-white dark:hover:bg-[#132A21]'
                     }`}
                   >
                     <div className="font-mono-num text-sm font-semibold">
@@ -3618,7 +3618,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   notify(`Copied room code ${onlineGame.roomCode}`, 'success');
                   setTimeout(() => setCopiedCode(false), 2000);
                 }}
-                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#9E7412] dark:text-[#E4B43B] hover:underline"
                 title="Click to copy 6-character room code"
               >
                 Code {onlineGame.roomCode}
@@ -3638,9 +3638,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div
                 data-testid="live-opening-badge"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] text-[11px] font-semibold text-[#52555E] dark:text-[#D1D5DB] max-w-full"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-white/90 dark:bg-[#0D1E17]/88 text-[11px] font-semibold text-[#52555E] dark:text-[#D1D5DB] max-w-full"
               >
-                <span className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400] shrink-0">
+                <span className="font-mono-num font-bold text-[#9E7412] dark:text-[#E4B43B] shrink-0">
                   {liveOpeningMatch.eco}
                 </span>
                 <span className="truncate">{formatOpeningLabel(liveOpeningMatch)}</span>
@@ -3659,8 +3659,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 <span className="truncate">{topPlayer.name}</span>
                 {topPlayer.isCreator && <CreatorBadge size={14} className="shrink-0" />}
                 {thinking && mode === 'ai' && topPlayer.isTurn && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E8B400] shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#E8B400] animate-pulse" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E4B43B] shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E4B43B] animate-pulse" />
                     Thinking...
                   </span>
                 )}
@@ -3689,10 +3689,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   !isUnlimitedTime && !isGameOver && topPlayer.isTurn && topPlayer.time <= 10_000
                     ? 'bg-red-600 text-white animate-pulse'
                     : !isUnlimitedTime && !isGameOver && topPlayer.isTurn && topPlayer.time <= 30_000
-                      ? 'bg-amber-500 text-[#0F0F0F]'
+                      ? 'bg-amber-500 text-[#111610]'
                       : topPlayer.isTurn && !isGameOver
-                        ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
-                        : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
+                        ? 'bg-[#10241C] dark:bg-[#F4EBD0] text-[#FAF5E8] dark:text-[#0B1B14]'
+                        : 'bg-[#EAE4D6] dark:bg-[#10231B] text-[#52555E] dark:text-[#8E93A0]'
                 }`}
               >
                 {isOnlineSession ? (
@@ -3721,7 +3721,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   data-testid="top-right-fullscreen-btn"
                   onClick={handleEnterFullScreenPassAndPlay}
                   title="Fullscreen Board Mode"
-                  className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-white dark:bg-[#1C1C1C] hover:border-[#E8B400] text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-[#E8B400] transition-colors flex items-center gap-1.5 text-xs font-semibold shadow-xs"
+                  className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-white/90 dark:bg-[#11261E] hover:border-[#E4B43B] text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-[#E4B43B] transition-colors flex items-center gap-1.5 text-xs font-semibold shadow-xs"
                 >
                   <Maximize size={15} />
                   <span className="hidden sm:inline">Fullscreen</span>
@@ -3831,10 +3831,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 !isUnlimitedTime && !isGameOver && bottomPlayer.isTurn && bottomPlayer.time <= 10_000
                   ? 'bg-red-600 text-white animate-pulse'
                   : !isUnlimitedTime && !isGameOver && bottomPlayer.isTurn && bottomPlayer.time <= 30_000
-                    ? 'bg-amber-500 text-[#0F0F0F]'
+                    ? 'bg-amber-500 text-[#111610]'
                     : bottomPlayer.isTurn && !isGameOver
-                      ? 'bg-[#141518] dark:bg-[#F4F5F7] text-white dark:text-[#0F0F0F]'
-                      : 'bg-[#EAEAE6] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#8E93A0]'
+                      ? 'bg-[#10241C] dark:bg-[#F4EBD0] text-[#FAF5E8] dark:text-[#0B1B14]'
+                      : 'bg-[#EAE4D6] dark:bg-[#10231B] text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
               {isOnlineSession ? (
@@ -3899,10 +3899,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             onlineGame.creatorUid === profile.uid && (
               <div
                 data-testid="waiting-room-invite-card"
-                className="rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 p-4 space-y-2.5"
+                className="rounded-xl border border-[#E4B43B]/50 bg-[#E4B43B]/10 p-4 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#B58900] dark:text-[#E8B400]">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#9E7412] dark:text-[#E4B43B]">
                     Waiting for Opponent
                   </span>
                   <span className="font-mono-num text-sm font-extrabold text-[#141518] dark:text-white">
@@ -3919,7 +3919,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       void navigator.clipboard?.writeText(onlineGame.roomCode);
                       notify(`Copied room code ${onlineGame.roomCode}`, 'success');
                     }}
-                    className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-xs font-bold text-[#0F0F0F] inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-[#E4B43B] hover:bg-[#F2CF6C] text-xs font-bold text-[#111610] inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
                   >
                     <Copy size={15} />
                     <span>Copy Room Code ({onlineGame.roomCode})</span>
@@ -3935,7 +3935,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             onlineGame.drawOfferBy &&
             onlineGame.drawOfferBy !== profile.uid &&
             myOnlineColor && (
-              <div className="rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 p-4 flex items-center justify-between gap-3">
+              <div className="rounded-xl border border-[#E4B43B]/50 bg-[#E4B43B]/10 p-4 flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold">Opponent offered a draw</span>
                 <div className="flex gap-2">
                   <button
@@ -3946,7 +3946,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         await acceptOnlineDraw(onlineGame.id, profile);
                       })
                     }
-                    className="px-3 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-[#E4B43B] text-[#111610] text-xs font-bold disabled:opacity-50"
                   >
                     Accept
                   </button>
@@ -3958,7 +3958,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         await declineOnlineDraw(onlineGame.id);
                       })
                     }
-                    className="px-3 py-1.5 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] text-xs font-semibold disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] text-xs font-semibold disabled:opacity-50"
                   >
                     Decline
                   </button>
@@ -3971,10 +3971,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             <div
               ref={postMatchCardRef}
               data-testid="play-game-over-summary"
-              className="rounded-xl border border-[#E8B400]/50 bg-white dark:bg-[#161616] p-4 space-y-3"
+              className="rounded-xl border border-[#E4B43B]/50 bg-white/90 dark:bg-[#0D1E17]/88 p-4 space-y-3"
             >
               <div>
-                <div className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400]">
+                <div className="text-xs font-semibold text-[#9E7412] dark:text-[#E4B43B]">
                   Match finished · {gameResult.result}
                 </div>
                 <div className="text-base font-bold mt-0.5">
@@ -3985,7 +3985,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 {mode === 'ai' && adaptiveBotEnabled && !customGame && (
                   <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
                     Next game bot:{' '}
-                    <strong className="font-mono-num text-[#B58900] dark:text-[#E8B400]">
+                    <strong className="font-mono-num text-[#9E7412] dark:text-[#E4B43B]">
                       {adaptiveBot.targetElo} ELO
                     </strong>{' '}
                     · {adaptiveBot.streakStatus}
@@ -4008,8 +4008,8 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     onNotify={notify}
                   />
                 ) : (
-                  <div className="px-3 py-2 rounded-lg bg-[#0F0F0F] border border-[#242424] text-xs text-[#9CA3AF] inline-flex items-center gap-2">
-                    <Loader2 size={13} className="animate-spin text-[#E8B400]" />
+                  <div className="px-3 py-2 rounded-lg bg-[#0A1A14] border border-[#D8B24C]/22 text-xs text-[#9CA3AF] inline-flex items-center gap-2">
+                    <Loader2 size={13} className="animate-spin text-[#E4B43B]" />
                     <span>Computing match overview...</span>
                   </div>
                 )
@@ -4030,7 +4030,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         lastCustomFenRef.current ?? undefined,
                       )
                     }
-                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#E4B43B] hover:bg-[#F2CF6C] text-[#111610] text-xs font-bold shadow-[0_2px_0_#8F6A10]"
                   >
                     Play again
                   </button>
@@ -4047,7 +4047,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         notify(`Rematch room ${created.roomCode} created & opponent invited!`, 'success');
                       });
                     }}
-                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#E4B43B] hover:bg-[#F2CF6C] text-[#111610] text-xs font-bold shadow-[0_2px_0_#8F6A10] disabled:opacity-50"
                   >
                     Rematch room
                   </button>
@@ -4061,7 +4061,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       if (pgn) openGameInAnalysis(pgn);
                     }}
                     disabled={!buildAnalyzablePgn()}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-xs font-semibold disabled:opacity-40"
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold disabled:opacity-40"
                   >
                     Analyze game
                   </button>
@@ -4070,7 +4070,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => void handleShareOverview()}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Share2 size={13} />
                     <span>Share</span>
@@ -4092,11 +4092,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           {/* Match Chat Above Move History (Available in ALL Modes) */}
           <div
             data-testid="match-chat-card"
-            className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-3.5 flex flex-col gap-2.5"
+            className="ind-glass-card rounded-2xl border border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 p-3.5 flex flex-col gap-2.5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
-                <MessageSquare size={14} className="text-[#B58900] dark:text-[#E8B400]" />
+                <MessageSquare size={14} className="text-[#9E7412] dark:text-[#E4B43B]" />
                 Match Chat
               </div>
               <span className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">
@@ -4112,7 +4112,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               ) : onlineGame ? (
                 displayedOnlineChat.map((m) => (
                   <div key={m.id} className={`text-xs leading-snug ${m.id.startsWith('pending_') ? 'opacity-65' : ''}`}>
-                    <span className="font-semibold text-[#B58900] dark:text-[#E8B400] mr-1.5">
+                    <span className="font-semibold text-[#9E7412] dark:text-[#E4B43B] mr-1.5">
                       {m.senderName}:
                     </span>
                     <span>{m.text}</span>
@@ -4121,7 +4121,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               ) : (
                 localChatMessages.map((m) => (
                   <div key={m.id} className="text-xs leading-snug">
-                    <span className="font-semibold text-[#B58900] dark:text-[#E8B400] mr-1.5">
+                    <span className="font-semibold text-[#9E7412] dark:text-[#E4B43B] mr-1.5">
                       {m.senderName}:
                     </span>
                     <span>{m.text}</span>
@@ -4138,7 +4138,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       key={chip}
                       type="button"
                       onClick={() => void sendChatText(chip)}
-                      className="px-2 py-1 rounded-md bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E4E4DC] dark:hover:bg-[#2E2E2E] text-[11px] font-medium text-[#52555E] dark:text-[#CBD5E1] transition-colors"
+                      className="px-2 py-1 rounded-md bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-[11px] font-medium text-[#52555E] dark:text-[#CBD5E1] transition-colors"
                     >
                       {chip}
                     </button>
@@ -4151,12 +4151,12 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                     onChange={(e) => setChatInput(e.target.value)}
                     maxLength={280}
                     placeholder="Type a message..."
-                    className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-xs"
+                    className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#F6F1E5] dark:bg-[#091812] text-xs"
                   />
                   <button
                     type="submit"
                     aria-label="Send chat message"
-                    className="px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] font-semibold shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-[#E4B43B] hover:bg-[#F2CF6C] text-[#111610] font-semibold shrink-0"
                   >
                     <Send size={13} />
                   </button>
@@ -4166,9 +4166,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           </div>
 
           {/* Unified Match Sheet: Status + Move Notation + Controls */}
-          <div className="flex-1 min-h-0 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] flex flex-col overflow-hidden">
+          <div className="ind-glass-card flex-1 min-h-0 rounded-2xl border border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 flex flex-col overflow-hidden">
             {/* Sheet Header */}
-            <div className="shrink-0 px-4 py-3.5 border-b border-[#ECECE8] dark:border-[#242424] flex items-center justify-between gap-2">
+            <div className="shrink-0 px-4 py-3.5 border-b border-[#8C6C2A]/16 dark:border-[#D8B24C]/15 flex items-center justify-between gap-2">
               <div>
                 <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
                   {thinking ? 'IND Bot is thinking...' : gameResult.label}
@@ -4181,7 +4181,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 type="button"
                 onClick={handleCopyPgn}
                 disabled={moveHistory.length === 0}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#F0F0EC] dark:bg-[#242424] text-xs font-semibold text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#ECE6D8] dark:bg-[#132920] text-xs font-semibold text-[#52555E] dark:text-[#CBD5E1] hover:text-[#141518] dark:hover:text-white disabled:opacity-40"
               >
                 <Download size={12} />
                 PGN
@@ -4195,11 +4195,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <p>Make a move on the board to begin recording notation.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#F0F0EC] dark:divide-[#202020]">
+                <div className="divide-y divide-[#8C6C2A]/12 dark:divide-[#D8B24C]/12">
                   {movePairs.map((row) => (
                     <div
                       key={row.num}
-                      className="grid grid-cols-12 py-2 px-4 text-xs font-mono-num odd:bg-[#FAFAF8] dark:odd:bg-[#1A1A1A]"
+                      className="grid grid-cols-12 py-2 px-4 text-xs font-mono-num odd:bg-[#F6F1E5]/70 dark:odd:bg-[#11251D]/70"
                     >
                       <span className="col-span-2 text-[#8E93A0]">{row.num}.</span>
                       <span className="col-span-5 font-semibold text-[#141518] dark:text-[#F4F5F7]">{row.white}</span>
@@ -4211,7 +4211,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             </div>
 
             {/* Docked Match Controls */}
-            <div className="shrink-0 p-3.5 border-t border-[#ECECE8] dark:border-[#242424] bg-[#FAFAF8] dark:bg-[#121212] space-y-2.5">
+            <div className="shrink-0 p-3.5 border-t border-[#8C6C2A]/16 dark:border-[#D8B24C]/15 bg-[#F5EFE2] dark:bg-[#091812] space-y-2.5">
               {/* Quick Board Utility Row */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -4219,7 +4219,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
                   aria-label="Flip board"
                   title={withShortcutHint('Flip board', 'flipBoard')}
-                  className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
+                  className="p-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-[#141518] dark:text-[#E5E7EB]"
                 >
                   <ArrowLeftRight size={15} />
                 </button>
@@ -4228,7 +4228,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   onClick={() => updatePreferences({ soundEnabled: !prefs.soundEnabled })}
                   aria-label={prefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
                   title={withShortcutHint(prefs.soundEnabled ? 'Mute sound' : 'Unmute sound', 'toggleSound')}
-                  className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
+                  className="p-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-[#141518] dark:text-[#E5E7EB]"
                 >
                   {prefs.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
                 </button>
@@ -4238,7 +4238,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   onClick={() => setShortcutsModalOpen(true)}
                   aria-label="Keyboard shortcuts"
                   title="Keyboard shortcuts"
-                  className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-[#141518] dark:text-[#E5E7EB]"
+                  className="p-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-[#141518] dark:text-[#E5E7EB]"
                 >
                   <Keyboard size={15} />
                 </button>
@@ -4253,7 +4253,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         mode === 'ai' ? 'Undo your last move and the AI reply' : 'Undo last move',
                         'undoMove',
                       )}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold disabled:opacity-40"
                     >
                       <RotateCcw size={13} />
                       {mode === 'ai' ? 'Takeback (You + AI)' : 'Takeback'}
@@ -4264,7 +4264,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         onClick={handleRedo}
                         disabled={thinking}
                         title={withShortcutHint('Redo move', 'redoMove')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold disabled:opacity-40"
                       >
                         <RotateCw size={13} />
                         Redo
@@ -4277,7 +4277,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         onClick={() => void handleHint()}
                         disabled={isGameOver || thinking}
                         title={withShortcutHint('Hint', 'requestHint')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
                       >
                         <Lightbulb size={13} />
                         Hint ({HINT_COST_GEMS}g)
@@ -4290,7 +4290,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => setAiVsAiRunning((r) => !r)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E4B43B] text-[#111610] text-xs font-bold"
                   >
                     {aiVsAiRunning ? <Pause size={13} /> : <Play size={13} />}
                     {aiVsAiRunning ? 'Pause' : 'Resume'}
@@ -4300,11 +4300,11 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 {/* In-Game Reel Mode Selector in Toolbox */}
                 <div
                   data-testid="in-game-reel-toolbox"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] border border-[#DFDFD9] dark:border-[#2C2C2C] text-[11px]"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] border border-[#8C6C2A]/20 dark:border-[#D8B24C]/20 text-[11px]"
                 >
                   <Sparkles
                     size={12}
-                    className={isReelActiveNow ? 'text-[#E8B400]' : 'text-[#52555E] dark:text-[#9CA3AF]'}
+                    className={isReelActiveNow ? 'text-[#E4B43B]' : 'text-[#52555E] dark:text-[#9CA3AF]'}
                   />
                   <span className="font-semibold text-[#52555E] dark:text-[#CBD5E1] mr-0.5">Reel:</span>
                   {(['auto', 'on', 'off'] as const).map((opt) => {
@@ -4317,7 +4317,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         onClick={() => updatePreferences({ reelMode: opt })}
                         className={`px-2 py-1 rounded-md font-bold capitalize transition-colors ${
                           selected
-                            ? 'bg-[#E8B400] text-[#0F0F0F]'
+                            ? 'bg-[#E4B43B] text-[#111610]'
                             : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
                         }`}
                       >
@@ -4335,7 +4335,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         })
                       }
                       title="Toggle Reel speed (Fast vs Cinematic)"
-                      className="ml-0.5 px-2 py-1 rounded-md bg-white/80 dark:bg-[#141414] border border-[#D8D8D4] dark:border-[#323232] text-[#B58900] dark:text-[#E8B400] font-bold"
+                      className="ml-0.5 px-2 py-1 rounded-md bg-white/85 dark:bg-[#0B1C15] border border-[#8C6C2A]/26 dark:border-[#D8B24C]/24 text-[#9E7412] dark:text-[#E4B43B] font-bold"
                     >
                       {prefs.reelSpeed === 'cinematic' ? 'Cine' : 'Fast'}
                     </button>
@@ -4358,7 +4358,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         )
                       }
                       title={withShortcutHint('New game', 'newGame')}
-                      className="flex-1 py-2.5 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-semibold transition-colors"
+                      className="flex-1 py-2.5 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold transition-colors"
                     >
                       New game
                     </button>
@@ -4415,7 +4415,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                             })
                           }
                           title={withShortcutHint('Offer draw', 'offerDraw')}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] text-xs font-semibold disabled:opacity-50"
                         >
                           <Handshake size={14} />
                           {onlineGame.drawOfferBy
@@ -4452,7 +4452,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                                   await claimOnlineTimeout(onlineGame.id, profile);
                                 })
                               }
-                              className="px-3 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
+                              className="px-3 py-2 rounded-lg bg-[#E4B43B] text-[#111610] text-xs font-bold disabled:opacity-50"
                             >
                               Claim timeout
                             </button>
@@ -4467,7 +4467,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           }
                           aria-label="Report game bug"
                           title="Report game bug"
-                          className="p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF] hover:text-[#E8B400]"
+                          className="p-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] text-[#52555E] dark:text-[#9CA3AF] hover:text-[#E4B43B]"
                         >
                           <Bug size={15} />
                         </button>
@@ -4476,7 +4476,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                           onClick={() => setReportOpen(true)}
                           aria-label="Report player"
                           title="Report player"
-                          className="ml-auto p-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-[#52555E] dark:text-[#9CA3AF] hover:text-rose-500"
+                          className="ml-auto p-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] text-[#52555E] dark:text-[#9CA3AF] hover:text-rose-500"
                         >
                           <ShieldAlert size={15} />
                         </button>
@@ -4501,7 +4501,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         >
           <form
             onSubmit={handleReportSubmit}
-            className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] p-6 space-y-4"
+            className="ind-glass-card w-full max-w-md rounded-2xl border border-[#8C6C2A]/24 dark:border-[#D8B24C]/22 p-6 space-y-4"
           >
             <h2 className="font-display text-xl font-bold">Report Fair Play or Chat Abuse</h2>
             <div>
@@ -4514,7 +4514,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 onChange={(e) =>
                   setReportCategory(e.target.value as 'cheating' | 'chat_abuse' | 'harassment' | 'other')
                 }
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#F6F1E5] dark:bg-[#091812] text-sm"
               >
                 <option value="cheating">Suspected engine assistance</option>
                 <option value="chat_abuse">Chat abuse or spam</option>
@@ -4535,14 +4535,14 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Describe what happened..."
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm resize-none"
+                className="w-full px-3 py-2 rounded-lg border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#F6F1E5] dark:bg-[#091812] text-sm resize-none"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setReportOpen(false)}
-                className="px-4 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -4677,10 +4677,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             }
           }}
         >
-          <div className="w-full max-w-xl rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+          <div className="ind-glass-card w-full max-w-xl rounded-2xl border border-[#8C6C2A]/24 dark:border-[#D8B24C]/22 p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Keyboard size={18} className="text-[#E8B400]" />
+                <Keyboard size={18} className="text-[#E4B43B]" />
                 <h2 id="play-shortcuts-title" className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
                   Keyboard Shortcuts
                 </h2>
@@ -4721,7 +4721,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
             if (e.target === e.currentTarget) setConfirmResignOpen(false);
           }}
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4">
+          <div className="ind-glass-card w-full max-w-sm rounded-2xl border border-[#8C6C2A]/24 dark:border-[#D8B24C]/22 p-5 space-y-4">
             <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
               <Flag size={18} />
               <h2 id="shortcut-resign-title" className="text-base font-bold">
@@ -4739,7 +4739,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               <button
                 type="button"
                 onClick={() => setConfirmResignOpen(false)}
-                className="px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#323232] text-xs font-semibold"
+                className="px-3.5 py-2 rounded-lg border border-[#8C6C2A]/26 dark:border-[#D8B24C]/24 text-xs font-semibold"
               >
                 Cancel
               </button>

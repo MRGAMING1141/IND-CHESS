@@ -113,6 +113,7 @@ export function LearnPage() {
             src={academyBanner}
             alt=""
             aria-hidden="true"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setBannerImgFailed(true)}
             className="absolute inset-y-0 right-0 w-[60%] h-full object-cover object-[92%_50%] scale-105 ind-hero-photo pointer-events-none select-none [mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.45)_24%,black_52%)] [-webkit-mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.45)_24%,black_52%)]"

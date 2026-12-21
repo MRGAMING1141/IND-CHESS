@@ -26,6 +26,8 @@ import {
   checkDailyTicketRateLimit5,
   computeTicketPriority,
   hashEmailHex,
+  redactTicketForPublicLookup,
+  type PublicAppealStatus,
 } from '../chess/ticketsLogic';
 import type {
   Ticket,
@@ -319,30 +321,60 @@ export async function fetchUserTicketsPage(
 export async function lookupBannedAppealByIdOrEmail(
   ticketId: string,
   email?: string,
-): Promise<Ticket | null> {
+): Promise<PublicAppealStatus | null> {
   const cleanId = ticketId.trim();
+  const cleanEmail = (email ?? '').trim().toLowerCase();
+
+  // Prefer the server-side redaction endpoint so raw emails are never exposed in responses.
+  if (typeof window !== 'undefined' && (cleanId || cleanEmail)) {
+    try {
+      const qs = new URLSearchParams();
+      if (cleanId) qs.set('ticketId', cleanId);
+      if (cleanEmail) qs.set('email', cleanEmail);
+      const res = await fetch(`/api/appeal-status?${qs.toString()}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      if (res.status === 200) {
+        const body = (await res.json()) as { appeal?: PublicAppealStatus };
+        if (body.appeal && body.appeal.type === 'BANNED_APPEAL') {
+          return body.appeal;
+        }
+      } else if (res.status === 400 || res.status === 404) {
+        return null;
+      }
+      // On 503/network failure in static previews, fall back to direct lookup + client redaction below.
+    } catch {
+      // Static preview or offline fallback below
+    }
+  }
+
   if (cleanId) {
     try {
       const snap = await getDoc(doc(db, 'tickets', cleanId));
       if (snap.exists()) {
         const data = snap.data() as Omit<Ticket, 'id'>;
-        if (!email || data.emailHash === hashEmailHex(email) || data.email.toLowerCase() === email.trim().toLowerCase()) {
-          return { id: snap.id, ...data };
+        if (
+          !cleanEmail ||
+          data.emailHash === hashEmailHex(cleanEmail) ||
+          data.email.toLowerCase() === cleanEmail
+        ) {
+          return redactTicketForPublicLookup({ id: snap.id, ...data });
         }
       }
     } catch {
       return null;
     }
   }
-  if (email?.trim()) {
-    const emailHash = hashEmailHex(email.trim());
+  if (cleanEmail) {
+    const emailHash = hashEmailHex(cleanEmail);
     const lockSnap = await getDoc(doc(db, 'appealLocks', `email_${emailHash}`)).catch(() => null);
     if (lockSnap?.exists()) {
       const lockTicketId = (lockSnap.data() as { ticketId?: string }).ticketId;
       if (lockTicketId) {
         const tSnap = await getDoc(doc(db, 'tickets', lockTicketId)).catch(() => null);
         if (tSnap?.exists()) {
-          return { id: tSnap.id, ...(tSnap.data() as Omit<Ticket, 'id'>) };
+          return redactTicketForPublicLookup({ id: tSnap.id, ...(tSnap.data() as Omit<Ticket, 'id'>) });
         }
       }
     }

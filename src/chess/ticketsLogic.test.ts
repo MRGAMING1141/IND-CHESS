@@ -10,6 +10,8 @@ import {
   checkAppealRateLimit24h,
   checkDailyTicketRateLimit5,
   computeTicketPriority,
+  maskEmail,
+  redactTicketForPublicLookup,
   validateEconomyMutation,
   validateSuspendExtension,
 } from './ticketsLogic';
@@ -157,4 +159,40 @@ test('8) ELO and match stats are never changed by ticket actions', () => {
     title: 'ELO bug report',
   });
   assert.deepEqual(after, profile);
+});
+
+test('9) Public appeal lookup masks email and strips sensitive fields', () => {
+  assert.equal(maskEmail('player.one@gmail.com'), 'pl***@gmail.com');
+  assert.equal(maskEmail('ab@example.org'), 'a*@example.org');
+  assert.equal(maskEmail('x@example.org'), '*@example.org');
+  assert.equal(maskEmail('not-an-email'), '');
+  assert.equal(maskEmail(''), '');
+
+  const redacted = redactTicketForPublicLookup({
+    id: 'tkt_abc123',
+    type: 'BANNED_APPEAL',
+    userId: 'banned_deadbeef',
+    email: 'secret.player@gmail.com',
+    emailHash: '0123456789abcdef0123456789abcdef',
+    username: 'secretplayer',
+    title: 'Appeal review',
+    description: 'Please review my suspension.',
+    status: 'open',
+    priority: 'high',
+    adminReply: 'Under review',
+    metadata: { deviceInfo: 'Desktop · Chrome · 1440x900' },
+  });
+  assert.ok(redacted);
+  assert.equal(redacted.maskedEmail, 'se***@gmail.com');
+  assert.equal('email' in redacted, false);
+  assert.equal('emailHash' in redacted, false);
+  assert.equal('userId' in redacted, false);
+  assert.equal('metadata' in redacted, false);
+
+  const nonAppeal = redactTicketForPublicLookup({
+    id: 'tkt_bug1',
+    type: 'BUG_REPORT',
+    email: 'someone@gmail.com',
+  });
+  assert.equal(nonAppeal, null);
 });
