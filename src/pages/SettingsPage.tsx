@@ -6,11 +6,11 @@ import {
   LogOut,
   Moon,
   ShoppingBag,
-  Sparkles,
   Sun,
   Trash2,
   Volume2,
   VolumeX,
+  Wand2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { deleteAccountAndData } from '../lib/authService';
@@ -78,42 +78,42 @@ export function SettingsPage() {
   const volumePct = Math.round((prefs.soundVolume ?? 0.8) * 100);
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-bold text-[#141518] dark:text-[#F4F5F7]">
+    <div className="max-w-3xl space-y-6 ind-stagger">
+      <div className="border-b border-[#B79033]/22 pb-5">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141518] dark:text-[#FAF5E8]">
           Settings
         </h1>
-        <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+        <p className="text-sm text-[#52555E] dark:text-[#B6C2BA] mt-1">
           Personalize your theme, board finish, piece animations, audio volume, and account security.
         </p>
       </div>
 
       {/* Appearance & Board */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-5">
-        <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-5">
+        <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#FAF5E8]">
           Appearance &amp; Board
         </h2>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+            <div className="text-sm font-semibold text-[#141518] dark:text-[#FAF5E8]">
               Interface theme
             </div>
-            <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-              Switch between light daylight mode and dark tournament mode.
+            <div className="text-xs text-[#52555E] dark:text-[#B6C2BA]">
+              Switch between light Museum Ivory and dark Royal Emerald mode.
             </div>
           </div>
-          <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] p-1 bg-[#F5F5F3] dark:bg-[#101010] self-start">
+          <div className="ind-tab-track inline-flex rounded-xl p-1 self-start gap-1">
             <button
               type="button"
               onClick={() => {
                 chessSound.playUiClick();
                 updatePreferences({ theme: 'light' });
               }}
-              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 prefs.theme === 'light'
-                  ? 'bg-[#E8B400] text-[#0F0F0F]'
-                  : 'text-[#52555E] dark:text-[#9CA3AF]'
+                  ? 'ind-tab-active'
+                  : 'text-[#52555E] dark:text-[#A9B5AE]'
               }`}
             >
               <Sun size={14} /> Light
@@ -124,10 +124,10 @@ export function SettingsPage() {
                 chessSound.playUiClick();
                 updatePreferences({ theme: 'dark' });
               }}
-              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 prefs.theme === 'dark'
-                  ? 'bg-[#E8B400] text-[#0F0F0F]'
-                  : 'text-[#52555E] dark:text-[#9CA3AF]'
+                  ? 'ind-tab-active'
+                  : 'text-[#52555E] dark:text-[#A9B5AE]'
               }`}
             >
               <Moon size={14} /> Dark
@@ -220,11 +220,11 @@ export function SettingsPage() {
       </section>
 
       {/* Piece Movement Animation */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-2.5">
-          <Sparkles size={18} className="text-[#E8B400] mt-0.5 shrink-0" />
+          <Wand2 size={18} className="text-[#A87B16] dark:text-[#F2CF6C] mt-0.5 shrink-0" />
           <div>
-            <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+            <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#FAF5E8]">
               Piece Movement Animation
             </h2>
             <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-0.5">

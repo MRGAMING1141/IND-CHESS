@@ -485,6 +485,33 @@ export function resolveEffectiveCloudPrivateWallet<
 }
 
 /**
+ * Resolves the authoritative balance for an admin economy mutation by preferring
+ * userPrivate when its timestamp is strictly newer than users.lastEconomyUpdate.
+ * Prevents stale public profile values from overwriting recent shop purchases.
+ */
+export function pickNewestWalletBalance(input: {
+  publicBalance?: number | null;
+  privateBalance?: number | null;
+  lastEconomyUpdate?: unknown;
+  privateUpdatedAt?: unknown;
+}): number {
+  const pubVal =
+    typeof input.publicBalance === 'number' && Number.isFinite(input.publicBalance)
+      ? Math.max(0, Math.floor(input.publicBalance))
+      : null;
+  const privVal =
+    typeof input.privateBalance === 'number' && Number.isFinite(input.privateBalance)
+      ? Math.max(0, Math.floor(input.privateBalance))
+      : null;
+
+  if (privVal !== null && toEpochMs(input.privateUpdatedAt) > toEpochMs(input.lastEconomyUpdate)) {
+    return privVal;
+  }
+  if (pubVal !== null) return pubVal;
+  return privVal ?? 0;
+}
+
+/**
  * Merges cloud userPrivate wallet state with local wallet state so daily rewards stay 1x/day
  * across reloads & devices, and cloud currency balances override stale guest caches.
  */

@@ -332,10 +332,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onPopState = () => {
+      const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
       const parsed = parseTicketRouteFromPath(window.location.pathname, window.location.search);
       if (parsed.isTicketPath) {
         setTicketRoute(parsed.route);
         setPageState('Tickets');
+      } else if (cleanPath === '/admin') {
+        setPageState('Admin');
+      } else if (cleanPath === '/') {
+        setPageState((curr) => (curr === 'Tickets' || curr === 'Admin' ? 'Home' : curr));
       }
     };
     window.addEventListener('popstate', onPopState);

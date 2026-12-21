@@ -509,6 +509,112 @@ html:not(.dark) .ind-spotlight::before {
   background: linear-gradient(90deg, rgba(226, 180, 68, 0.65), rgba(226, 180, 68, 0.14) 70%, transparent);
 }
 
+/* Segmented frosted tab track & antique brass active tab */
+.ind-tab-track {
+  background: rgba(240, 232, 214, 0.72);
+  border: 1px solid rgba(146, 110, 38, 0.24);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.dark .ind-tab-track {
+  background: rgba(11, 25, 20, 0.68);
+  border: 1px solid rgba(228, 186, 82, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 212, 0.08);
+}
+
+.ind-tab-active {
+  background: linear-gradient(135deg, #f3d26f 0%, #dda92e 55%, #c7901c 100%);
+  color: #101610;
+  border: 1px solid rgba(255, 245, 205, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 232, 0.75),
+    0 4px 14px -4px rgba(212, 160, 42, 0.52);
+}
+
+.ind-btn-glass {
+  background: rgba(255, 252, 245, 0.72);
+  border: 1px solid rgba(146, 110, 38, 0.28);
+  color: #1a231e;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.ind-btn-glass:hover:not(:disabled) {
+  background: rgba(255, 252, 245, 0.92);
+  border-color: rgba(168, 123, 22, 0.58);
+}
+
+.dark .ind-btn-glass {
+  background: rgba(16, 36, 29, 0.62);
+  border: 1px solid rgba(228, 186, 82, 0.24);
+  color: #f4efe0;
+}
+
+.dark .ind-btn-glass:hover:not(:disabled) {
+  background: rgba(24, 52, 42, 0.80);
+  border-color: rgba(242, 207, 108, 0.55);
+}
+
+/* Framed dark emerald-velvet hero photo banner (high contrast in both Light & Dark mode) */
+.ind-photo-banner {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #07140f 0%, #0e241b 60%, #081510 100%);
+  border: 1px solid rgba(228, 186, 82, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 206, 0.16),
+    0 20px 46px -22px rgba(7, 18, 14, 0.58);
+}
+
+.ind-photo-banner-scrim {
+  background:
+    linear-gradient(90deg, rgba(7, 18, 14, 0.94) 0%, rgba(7, 18, 14, 0.80) 40%, rgba(7, 18, 14, 0.28) 72%, rgba(7, 18, 14, 0.08) 100%),
+    linear-gradient(180deg, rgba(7, 18, 14, 0.16) 0%, transparent 32%, rgba(7, 18, 14, 0.44) 100%);
+}
+
+/* Wide left scrim specifically hiding the diptych split seam in academy_banner */
+.ind-academy-banner-scrim {
+  background:
+    linear-gradient(90deg, rgba(7, 18, 14, 0.98) 0%, rgba(7, 18, 14, 0.95) 46%, rgba(7, 18, 14, 0.72) 60%, rgba(7, 18, 14, 0.28) 82%, rgba(7, 18, 14, 0.18) 100%),
+    linear-gradient(180deg, rgba(7, 18, 14, 0.18) 0%, transparent 35%, rgba(7, 18, 14, 0.48) 100%);
+}
+
+/* Translucent frosted sticky table header */
+.ind-table-head {
+  background: rgba(246, 239, 226, 0.92);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+.dark .ind-table-head {
+  background: rgba(11, 24, 19, 0.90);
+}
+
+/* Antique podium rank medallions (Gold, Silver, Bronze) */
+.ind-medal-1 {
+  background: linear-gradient(135deg, #f8e29a 0%, #e0ab2e 55%, #9d6f12 100%);
+  color: #161208;
+  border: 1px solid rgba(255, 248, 214, 0.7);
+  box-shadow: 0 2px 10px -2px rgba(224, 171, 46, 0.55);
+}
+
+.ind-medal-2 {
+  background: linear-gradient(135deg, #f0f2f4 0%, #bcc4cc 55%, #7d8690 100%);
+  color: #14181d;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 8px -2px rgba(160, 170, 182, 0.45);
+}
+
+.ind-medal-3 {
+  background: linear-gradient(135deg, #f0c9a2 0%, #c48046 55%, #7f4c21 100%);
+  color: #1b1108;
+  border: 1px solid rgba(255, 232, 206, 0.55);
+  box-shadow: 0 2px 8px -2px rgba(196, 128, 70, 0.45);
+}
+
 /* Larger, more comfortable typography on laptops (1024px+) and desktop PCs (1440px+)
    without altering html root font-size (keeps rem layout/board sizing intact) or mobile. */
 @media (min-width: 1024px) {

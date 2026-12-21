@@ -201,13 +201,13 @@ export function HistoryPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-6 ind-stagger">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#B79033]/22 pb-5">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141518] dark:text-[#FAF5E8]">
             Game History
           </h1>
-          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+          <p className="text-sm text-[#52555E] dark:text-[#B6C2BA] mt-1">
             Review every completed match, export PGN notation, or launch engine analysis in one click.
           </p>
         </div>
@@ -217,7 +217,7 @@ export function HistoryPage() {
               type="button"
               onClick={() => void loadCloudHistory(profile.uid)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-50 whitespace-nowrap"
+              className="ind-btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               Sync cloud games
@@ -226,7 +226,7 @@ export function HistoryPage() {
           <button
             type="button"
             onClick={() => setPage('Play')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap"
+            className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             Play new game
           </button>
@@ -289,11 +289,11 @@ export function HistoryPage() {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E2E8F0] dark:divide-[#242424]">
+          <div className="divide-y divide-[#8E7742]/16">
             {filtered.map((row) => (
               <div
                 key={row.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F7F9F5] dark:hover:bg-[#1C1C1C] transition-colors"
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#E4B43B]/[0.07] transition-colors"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -335,7 +335,7 @@ export function HistoryPage() {
                     type="button"
                     onClick={() => openGameInAnalysis(row.pgn)}
                     disabled={!row.pgn}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40 whitespace-nowrap"
+                    className="ind-cta-brass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 whitespace-nowrap cursor-pointer"
                   >
                     <Microscope size={13} />
                     Analyze
@@ -344,7 +344,7 @@ export function HistoryPage() {
                     type="button"
                     onClick={() => void handleCopyPgn(row)}
                     disabled={!row.pgn}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] hover:border-[#E8B400] disabled:opacity-40 whitespace-nowrap"
+                    className="ind-btn-glass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 whitespace-nowrap cursor-pointer"
                   >
                     {copiedId === row.id ? <Check size={13} /> : <Copy size={13} />}
                     PGN

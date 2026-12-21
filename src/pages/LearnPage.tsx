@@ -7,6 +7,7 @@ import { loadCachedLessons } from '../lib/localStore';
 import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import type { ChessLesson } from '../chess/types';
+import academyBanner from '../assets/images/academy_banner_1797851709767.jpg';
 
 export function LearnPage() {
   const { prefs, completedLessons, completeLesson, notify, recordQuestEvent } = useApp();
@@ -30,6 +31,7 @@ export function LearnPage() {
     key: string;
   } | null>(null);
   const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const reelClearTimerRef = useRef<number | null>(null);
 
   function clearReelFeedbackTimers() {
@@ -103,28 +105,44 @@ export function LearnPage() {
   const progressPct = Math.round((completedLessons.length / lessons.length) * 100);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#1F1F1F] pb-5">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
-            Beginner Chess Academy
-          </h1>
-          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
-            Interactive curriculum sorted from Lesson 01 (Basics) to Lesson 09 (Endgames).
-          </p>
-        </div>
-        <div className="text-right">
-          <span className="font-mono-num text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] block">
-            {completedLessons.length} / {lessons.length} completed
-          </span>
-          <div className="w-40 h-1.5 rounded-full bg-[#E5E5E2] dark:bg-[#242424] mt-1.5 overflow-hidden">
-            <div
-              className="h-full bg-[#779952] transition-all"
-              style={{ width: `${progressPct}%` }}
-            />
+    <div className="space-y-6 ind-stagger">
+      {/* Framed Heritage Academy Banner — crops cleanly to the right chess-desk scene so zero diptych seam shows */}
+      <section className="ind-photo-banner rounded-2xl p-6 sm:p-7">
+        {!bannerImgFailed && (
+          <img
+            src={academyBanner}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setBannerImgFailed(true)}
+            className="absolute inset-y-0 right-0 w-[60%] h-full object-cover object-[92%_50%] scale-105 ind-hero-photo pointer-events-none select-none [mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.45)_24%,black_52%)] [-webkit-mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.45)_24%,black_52%)]"
+          />
+        )}
+        <div className="absolute inset-0 ind-academy-banner-scrim pointer-events-none" />
+
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-5">
+          <div className="space-y-2 max-w-xl">
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#FAF5E8] leading-tight">
+              Beginner Chess Academy
+            </h1>
+            <div className="ind-brass-rule w-28" aria-hidden="true" />
+            <p className="text-xs sm:text-sm text-[#DFD8C1]/90">
+              Interactive curriculum guided step-by-step from Lesson 01 (Basics) to Lesson 09 (Endgames).
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E8C563]/28 bg-[#081611]/72 backdrop-blur-md px-4 py-3 text-right min-w-[180px]">
+            <span className="font-mono-num text-xs font-semibold text-[#F2CF6C] block">
+              {completedLessons.length} / {lessons.length} completed
+            </span>
+            <div className="w-40 h-2 rounded-full bg-white/10 mt-2 overflow-hidden">
+              <div
+                className="h-full rounded-full ind-progress-bar transition-all duration-500"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Interactive Board & Guidance (Primary Focal Area) */}
@@ -152,11 +170,11 @@ export function LearnPage() {
             />
           </div>
 
-          <div className="md:col-span-5 space-y-4">
-            <div className="text-xs font-mono-num text-[#B58900] dark:text-[#E8B400] font-semibold">
+          <div className="md:col-span-5 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 space-y-4">
+            <div className="text-xs font-mono-num text-[#9B7210] dark:text-[#F2CF6C] font-semibold">
               Lesson {selectedLesson.number} · {selectedLesson.category}
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#141518] dark:text-[#F4F5F7] leading-tight">
+            <h2 className="font-display text-2xl font-bold text-[#141518] dark:text-[#F6F1E4] leading-tight">
               {selectedLesson.title}
             </h2>
             <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] leading-relaxed">
@@ -196,7 +214,7 @@ export function LearnPage() {
               <button
                 type="button"
                 onClick={() => openLesson(selectedLesson)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#202020] hover:bg-[#DFDFD9] dark:hover:bg-[#2A2A2A] text-xs font-semibold transition-colors"
+                className="ind-btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 <RotateCcw size={13} />
                 Reset
@@ -204,7 +222,7 @@ export function LearnPage() {
               <button
                 type="button"
                 onClick={nextLesson}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] transition-colors"
+                className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
               >
                 Next lesson
                 <ChevronRight size={14} />
@@ -213,12 +231,13 @@ export function LearnPage() {
           </div>
         </section>
 
-        {/* Clean Unboxed Curriculum Index */}
-        <aside className="lg:col-span-4 space-y-2">
-          <div className="text-xs font-semibold text-[#52555E] dark:text-[#8E93A0] pb-1">
+        {/* Frosted Glass Curriculum Index */}
+        <aside className="lg:col-span-4 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-4 space-y-2.5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#60656E] dark:text-[#C8B98B] px-2 pt-1">
             Curriculum (01 → 09)
           </div>
-          <div className="divide-y divide-[#E5E5E2] dark:divide-[#1F1F1F] border-t border-[#E5E5E2] dark:border-[#1F1F1F]">
+          <div className="ind-brass-rule" aria-hidden="true" />
+          <div className="divide-y divide-[#8E7742]/14">
             {lessons.map((lesson) => {
               const done = completedLessons.includes(lesson.id);
               const active = selectedLesson.id === lesson.id;
@@ -228,19 +247,19 @@ export function LearnPage() {
                   key={lesson.id}
                   type="button"
                   onClick={() => openLesson(lesson)}
-                  className={`w-full py-3 px-2.5 text-left flex items-center justify-between gap-2 transition-colors ${
+                  className={`w-full py-3 px-2.5 text-left flex items-center justify-between gap-2.5 rounded-xl ind-row-glide cursor-pointer ${
                     active
-                      ? 'bg-[#EAEAE6]/80 dark:bg-[#1C1F27] text-[#141518] dark:text-white rounded-lg'
-                      : 'hover:bg-[#F0F0EC] dark:hover:bg-[#16181E] rounded-lg'
+                      ? 'bg-[#E4B43B]/[0.14] text-[#141518] dark:text-[#FAF5E8] ring-1 ring-[#E4B43B]/42'
+                      : 'hover:bg-[#E4B43B]/[0.07]'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono-num text-[#52555E] dark:text-[#8E93A0] flex items-center gap-1.5">
+                    <div className="text-[11px] font-mono-num text-[#52555E] dark:text-[#A9B5AE] flex items-center gap-1.5">
                       <span>
                         {lesson.number} · {lesson.category}
                       </span>
                       {isNextUp && (
-                        <span className="font-sans font-semibold text-[#B58900] dark:text-[#E8B400]">
+                        <span className="font-sans font-semibold text-[#9B7210] dark:text-[#F2CF6C]">
                           · Next up
                         </span>
                       )}
@@ -248,9 +267,9 @@ export function LearnPage() {
                     <div className="text-sm font-semibold truncate">{lesson.title}</div>
                   </div>
                   {done ? (
-                    <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+                    <CheckCircle2 size={16} className="text-[#176849] dark:text-[#4EC290] shrink-0" />
                   ) : (
-                    <ChevronRight size={15} className="text-[#8E93A0] shrink-0" />
+                    <ChevronRight size={15} className="text-[#8E93A0] ind-row-arrow shrink-0" />
                   )}
                 </button>
               );

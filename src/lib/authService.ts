@@ -1,11 +1,11 @@
 import {
   deleteUser,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
 import {
-  deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
@@ -473,15 +473,40 @@ export async function updateUserPrivateSettings(
 
 export async function deleteAccountAndData(user: User, usernameLower?: string): Promise<void> {
   try {
-    if (usernameLower) {
-      await deleteDoc(doc(db, 'usernames', usernameLower));
+    // Require a recent sign-in BEFORE deleting any Firestore documents so a
+    // failed requires-recent-login check can never permanently wipe user data.
+    const lastSignInMs = user.metadata.lastSignInTime
+      ? Date.parse(user.metadata.lastSignInTime)
+      : 0;
+    const isStaleSession = !Number.isFinite(lastSignInMs) || Date.now() - lastSignInMs > 4 * 60 * 1000;
+    if (isStaleSession) {
+      try {
+        await reauthenticateWithPopup(user, googleProvider);
+      } catch (reauthErr) {
+        const msg = reauthErr instanceof Error ? reauthErr.message : '';
+        if (msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
+          throw new Error('Account deletion cancelled. No data was removed.');
+        }
+        throw new Error(
+          'For your security, please sign out and sign in with Google again before deleting your account.',
+        );
+      }
     }
-    await deleteDoc(doc(db, 'userPrivate', user.uid));
-    await deleteDoc(doc(db, 'users', user.uid));
+
+    const batch = writeBatch(db);
+    if (usernameLower) {
+      batch.delete(doc(db, 'usernames', usernameLower));
+    }
+    batch.delete(doc(db, 'userPrivate', user.uid));
+    batch.delete(doc(db, 'users', user.uid));
+    await batch.commit();
     await deleteUser(user);
   } catch (error) {
     if (error instanceof Error && error.message.includes('requires-recent-login')) {
       throw new Error('For your security, please sign out and sign in with Google again before deleting your account.');
+    }
+    if (error instanceof Error && error.message.startsWith('Account deletion cancelled.')) {
+      throw error;
     }
     handleFirestoreError(error, OperationType.DELETE, `users/${user.uid}`);
   }

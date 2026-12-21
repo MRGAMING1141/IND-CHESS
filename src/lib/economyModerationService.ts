@@ -22,7 +22,7 @@ import {
   validateEconomyMutation,
   validateSuspendExtension,
 } from '../chess/ticketsLogic';
-import { toEpochMs } from '../chess/hardening';
+import { pickNewestWalletBalance } from '../chess/hardening';
 import type {
   EconomyActionType,
   EconomyCurrencyType,
@@ -63,18 +63,12 @@ export async function adminAdjustUserEconomy(input: {
         ? (privSnap.data() as { walletCoins?: number; walletGems?: number; updatedAt?: unknown })
         : null;
 
-      const privBalance =
-        input.type === 'coins' ? privData?.walletCoins : privData?.walletGems;
-      const pubBalance = input.type === 'coins' ? userData.coins : userData.gems;
-      const privIsNewer =
-        typeof privBalance === 'number' &&
-        Number.isFinite(privBalance) &&
-        toEpochMs(privData?.updatedAt) > toEpochMs(userData.lastEconomyUpdate);
-      const oldBalance = privIsNewer
-        ? Math.max(0, Math.floor(privBalance))
-        : typeof pubBalance === 'number' && Number.isFinite(pubBalance)
-          ? Math.max(0, Math.floor(pubBalance))
-          : Math.max(0, Math.floor(privBalance ?? 0));
+      const oldBalance = pickNewestWalletBalance({
+        publicBalance: input.type === 'coins' ? userData.coins : userData.gems,
+        privateBalance: input.type === 'coins' ? privData?.walletCoins : privData?.walletGems,
+        lastEconomyUpdate: userData.lastEconomyUpdate,
+        privateUpdatedAt: privData?.updatedAt,
+      });
 
       const check = validateEconomyMutation({
         adminUid: input.adminUid,
@@ -171,25 +165,21 @@ export async function adminAdjustBothEconomy(input: {
       }
       const userData = userSnap.data() as UserPublicProfile;
       const privData = privSnap.exists()
-        ? (privSnap.data() as { walletCoins?: number; walletGems?: number })
+        ? (privSnap.data() as { walletCoins?: number; walletGems?: number; updatedAt?: unknown })
         : null;
 
-      const oldCoins = Math.max(
-        0,
-        Math.floor(
-          typeof userData.coins === 'number' && Number.isFinite(userData.coins)
-            ? userData.coins
-            : (privData?.walletCoins ?? 0)
-        )
-      );
-      const oldGems = Math.max(
-        0,
-        Math.floor(
-          typeof userData.gems === 'number' && Number.isFinite(userData.gems)
-            ? userData.gems
-            : (privData?.walletGems ?? 0)
-        )
-      );
+      const oldCoins = pickNewestWalletBalance({
+        publicBalance: userData.coins,
+        privateBalance: privData?.walletCoins,
+        lastEconomyUpdate: userData.lastEconomyUpdate,
+        privateUpdatedAt: privData?.updatedAt,
+      });
+      const oldGems = pickNewestWalletBalance({
+        publicBalance: userData.gems,
+        privateBalance: privData?.walletGems,
+        lastEconomyUpdate: userData.lastEconomyUpdate,
+        privateUpdatedAt: privData?.updatedAt,
+      });
 
       if (input.coinsAmount > 0) {
         const coinCheck = validateEconomyMutation({

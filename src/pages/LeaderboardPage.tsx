@@ -36,8 +36,27 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import leaderboardBanner from '../assets/images/leaderboard_banner_1797851709405.jpg';
 
 type LeaderboardScope = 'global' | 'weekly' | 'monthly' | 'country' | 'streak';
+
+function RankBadge({ rank }: { rank: number }) {
+  if (rank === 1 || rank === 2 || rank === 3) {
+    const cls = rank === 1 ? 'ind-medal-1' : rank === 2 ? 'ind-medal-2' : 'ind-medal-3';
+    return (
+      <span
+        className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-mono-num text-[11px] font-bold ${cls}`}
+      >
+        {rank}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center justify-center min-w-[24px] font-mono-num text-xs font-semibold text-[#606863] dark:text-[#9AA8A0]">
+      #{rank}
+    </span>
+  );
+}
 
 const LEADERBOARD_REFRESH_MS = 30_000;
 
@@ -56,6 +75,7 @@ export function LeaderboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<UserPublicProfile | null>(null);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
 
   const [friends, setFriends] = useState<FriendshipDoc[]>([]);
   const [incoming, setIncoming] = useState<FriendRequestDoc[]>([]);
@@ -283,167 +303,198 @@ export function LeaderboardPage() {
   const isStreakTab = scope === 'streak';
 
   return (
-    <div data-testid="leaderboard-page" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141518] dark:text-[#F4F5F7]">
-            {isStreakTab ? 'Winning Streak Leaderboard' : 'ELO Leaderboard'}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-            {isStreakTab
-              ? 'Active win streaks · updates every 30s.'
-              : 'Rated standings · updates every 30s.'}
-          </p>
-        </div>
+    <div data-testid="leaderboard-page" className="space-y-5 ind-stagger">
+      {/* Framed Heritage Club Standings Hero Banner */}
+      <section className="ind-photo-banner rounded-2xl p-6 sm:p-7">
+        {!bannerImgFailed && (
+          <img
+            src={leaderboardBanner}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setBannerImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-[78%_48%] ind-hero-photo pointer-events-none select-none"
+          />
+        )}
+        <div className="absolute inset-0 ind-photo-banner-scrim pointer-events-none" />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap p-1 rounded-lg bg-[#EAEAE6] dark:bg-[#171717] border border-[#E5E5E2] dark:border-[#242424]">
-            {(
-              [
-                { id: 'global', label: 'Global' },
-                { id: 'weekly', label: 'Weekly' },
-                { id: 'monthly', label: 'Monthly' },
-                { id: 'country', label: 'Country' },
-                { id: 'streak', label: 'Win Streak' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                data-testid={`leaderboard-tab-${tab.id}`}
-                onClick={() => setScope(tab.id)}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  scope === tab.id
-                    ? 'bg-white dark:bg-[#242424] text-[#141518] dark:text-white'
-                    : 'text-[#52555E] dark:text-[#9CA3AF]'
-                }`}
-              >
-                {tab.id === 'streak' && <Flame size={13} className="text-[#8F6A00] dark:text-[#E5B200]" />}
-                {tab.label}
-              </button>
-            ))}
+        <div className="relative z-10 flex flex-col gap-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2 max-w-xl">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase text-[#F2CF6C]">
+                <Trophy size={14} />
+                <span>Club Standings</span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-4xl font-semibold text-[#FAF5E8] leading-tight">
+                {isStreakTab ? 'Winning Streak Leaderboard' : 'ELO Leaderboard'}
+              </h1>
+              <div className="ind-brass-rule w-28" aria-hidden="true" />
+              <p className="text-xs sm:text-sm text-[#DFD8C1]/90">
+                {isStreakTab
+                  ? 'Active public match win streaks · refreshes every 30 seconds.'
+                  : 'Official rated standings across IND Chess · refreshes every 30 seconds.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              data-testid="leaderboard-refresh-btn"
+              disabled={loading || refreshing}
+              onClick={() => void loadPage(scope, country, currentCursorRef.current, { silent: true })}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E8C563]/35 bg-[#091913]/70 hover:bg-[#133126]/85 text-[#FAF5E8] text-xs font-semibold backdrop-blur-md disabled:opacity-50 whitespace-nowrap transition-colors cursor-pointer"
+            >
+              <RefreshCw size={13} className={`text-[#F2CF6C] ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{updatedTimeText ? `Refresh · ${updatedTimeText}` : 'Refresh'}</span>
+            </button>
           </div>
 
-          {scope === 'country' && (
-            <select
-              aria-label="Filter by country"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-white dark:bg-[#171717] text-xs font-semibold"
-            >
-              {COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name} ({c.code})
-                </option>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap p-1 rounded-xl border border-[#E8C563]/28 bg-[#071610]/72 backdrop-blur-md gap-1">
+              {(
+                [
+                  { id: 'global', label: 'Global' },
+                  { id: 'weekly', label: 'Weekly' },
+                  { id: 'monthly', label: 'Monthly' },
+                  { id: 'country', label: 'Country' },
+                  { id: 'streak', label: 'Win Streak' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`leaderboard-tab-${tab.id}`}
+                  onClick={() => setScope(tab.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    scope === tab.id
+                      ? 'ind-tab-active font-bold'
+                      : 'text-[#D6CEB4] hover:text-[#FAF5E8] hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {tab.id === 'streak' && (
+                    <Flame
+                      size={13}
+                      className={scope === tab.id ? 'text-[#101610]' : 'text-[#F2CF6C]'}
+                    />
+                  )}
+                  {tab.label}
+                </button>
               ))}
-            </select>
-          )}
+            </div>
 
-          <button
-            type="button"
-            data-testid="leaderboard-refresh-btn"
-            disabled={loading || refreshing}
-            onClick={() => void loadPage(scope, country, currentCursorRef.current, { silent: true })}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-white dark:bg-[#171717] text-xs font-semibold hover:border-[#8F6A00] dark:hover:border-[#E5B200] disabled:opacity-50 whitespace-nowrap"
-          >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-            <span>{updatedTimeText ? `Refresh · ${updatedTimeText}` : 'Refresh'}</span>
-          </button>
+            {scope === 'country' && (
+              <select
+                aria-label="Filter by country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-[#E8C563]/35 bg-[#071610]/80 text-[#FAF5E8] text-xs font-semibold backdrop-blur-md"
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code} className="bg-[#0B1B15] text-[#FAF5E8]">
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Personal local streak strip when viewing Win Streak tab */}
       {isStreakTab && localStreak.games > 0 && (
         <div
           data-testid="leaderboard-local-streak-bar"
-          className="rounded-xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 text-xs sm:text-sm">
-            <Flame size={16} className="text-[#8F6A00] dark:text-[#E5B200] shrink-0" />
-            <span className="font-semibold text-[#141518] dark:text-[#F4F5F7]">
+            <Flame size={16} className="text-[#A87B16] dark:text-[#F2CF6C] shrink-0" />
+            <span className="font-semibold text-[#141518] dark:text-[#F6F1E4]">
               Your recent match streak
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono-num text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center gap-5 font-mono-num text-xs sm:text-sm">
             <span>
-              <span className="text-[#52555E] dark:text-[#9CA3AF]">Current: </span>
-              <strong className="text-[#8F6A00] dark:text-[#E5B200]">{localStreak.currentStreak}</strong>
+              <span className="text-[#52555E] dark:text-[#A9B5AE]">Current: </span>
+              <strong className="text-[#9B7210] dark:text-[#F2CF6C]">{localStreak.currentStreak}</strong>
             </span>
             <span>
-              <span className="text-[#52555E] dark:text-[#9CA3AF]">Best: </span>
-              <strong className="text-[#4E7A45] dark:text-[#78A66C]">{localStreak.bestStreak}</strong>
+              <span className="text-[#52555E] dark:text-[#A9B5AE]">Best: </span>
+              <strong className="text-[#176849] dark:text-[#4EC290]">{localStreak.bestStreak}</strong>
             </span>
             <span>
-              <span className="text-[#52555E] dark:text-[#9CA3AF]">Wins: </span>
-              <strong>{localStreak.wins}/{localStreak.games}</strong>
+              <span className="text-[#52555E] dark:text-[#A9B5AE]">Wins: </span>
+              <strong className="text-[#141518] dark:text-[#F6F1E4]">{localStreak.wins}/{localStreak.games}</strong>
             </span>
           </div>
         </div>
       )}
 
-      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] overflow-hidden">
+      <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card overflow-hidden">
         {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-2 text-sm text-[#52555E] dark:text-[#9CA3AF]">
-            <Loader2 size={22} className="animate-spin" />
+          <div className="py-14 flex flex-col items-center justify-center gap-2.5 text-sm text-[#52555E] dark:text-[#A9B5AE]">
+            <Loader2 size={24} className="animate-spin text-[#A87B16] dark:text-[#F2CF6C]" />
             <span>{isStreakTab ? 'Loading winning streaks...' : 'Loading rankings...'}</span>
           </div>
         ) : error ? (
-          <div className="py-12 px-6 text-center space-y-3">
-            <h2 className="text-lg font-semibold">Unable to load leaderboard</h2>
-            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] max-w-sm mx-auto">{error}</p>
+          <div className="py-14 px-6 text-center space-y-3">
+            <h2 className="font-display text-xl font-semibold text-[#141518] dark:text-[#F6F1E4]">
+              Unable to load leaderboard
+            </h2>
+            <p className="text-xs text-[#52555E] dark:text-[#A9B5AE] max-w-sm mx-auto">{error}</p>
             <button
               type="button"
               onClick={() => void loadPage(scope, country, currentCursorRef.current)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E5B200] text-[#0F0F0F] text-xs font-bold hover:opacity-90"
+              className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
             >
               <RefreshCw size={13} /> Retry
             </button>
           </div>
         ) : isStreakTab ? (
           streakEntries.length === 0 ? (
-            <div className="py-12 px-6 text-center space-y-3">
-              <Flame size={30} className="mx-auto text-[#8F6A00] dark:text-[#E5B200]" />
-              <h2 className="text-lg font-semibold">No winning streaks recorded yet</h2>
-              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] max-w-sm mx-auto">
+            <div className="py-14 px-6 text-center space-y-3">
+              <Flame size={30} className="mx-auto text-[#A87B16] dark:text-[#F2CF6C]" />
+              <h2 className="font-display text-xl font-semibold text-[#141518] dark:text-[#F6F1E4]">
+                No winning streaks recorded yet
+              </h2>
+              <p className="text-xs text-[#52555E] dark:text-[#A9B5AE] max-w-sm mx-auto">
                 Win completed public online matches to climb the Winning Streak Leaderboard.
               </p>
               <button
                 type="button"
                 onClick={() => setPage('Play')}
-                className="px-4 py-2 rounded-lg bg-[#E5B200] text-[#0F0F0F] text-xs font-bold hover:opacity-90"
+                className="ind-cta-brass px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
                 Play an online match
               </button>
             </div>
           ) : (
             <>
-              <div className="max-h-[calc(100vh-290px)] overflow-y-auto overflow-x-auto">
+              <div className="max-h-[calc(100vh-300px)] overflow-y-auto overflow-x-auto">
                 <table className="w-full text-left border-collapse">
-                  <thead className="sticky top-0 bg-white dark:bg-[#161616] z-10">
-                    <tr className="border-b border-[#E5E5E2] dark:border-[#242424] text-[11px] font-semibold text-[#52555E] dark:text-[#9CA3AF]">
-                      <th className="py-2.5 px-3">Rank</th>
-                      <th className="py-2.5 px-3">Player</th>
-                      <th className="py-2.5 px-3 text-right">Current Streak</th>
-                      <th className="py-2.5 px-3 text-right">Best Streak</th>
-                      <th className="hidden sm:table-cell py-2.5 px-3 text-right">Wins</th>
-                      <th className="hidden md:table-cell py-2.5 px-3 text-right">Rating</th>
-                      <th className="hidden sm:table-cell py-2.5 px-3 text-right">Actions</th>
+                  <thead className="sticky top-0 ind-table-head z-10">
+                    <tr className="border-b border-[#B79033]/22 text-[11px] uppercase tracking-wider font-semibold text-[#5C665F] dark:text-[#C5B996]">
+                      <th className="py-3 px-4">Rank</th>
+                      <th className="py-3 px-3">Player</th>
+                      <th className="py-3 px-3 text-right">Current Streak</th>
+                      <th className="py-3 px-3 text-right">Best Streak</th>
+                      <th className="hidden sm:table-cell py-3 px-3 text-right">Wins</th>
+                      <th className="hidden md:table-cell py-3 px-3 text-right">Rating</th>
+                      <th className="hidden sm:table-cell py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#ECECE8] dark:divide-[#202020] text-xs sm:text-sm">
+                  <tbody className="divide-y divide-[#8E7742]/14 text-xs sm:text-sm">
                     {streakEntries.map((entry, idx) => {
                       const isMe = profile?.uid === entry.uid;
                       return (
                         <tr
                           key={entry.uid}
-                          className={
+                          className={`transition-colors ${
                             isMe
-                              ? 'bg-[#F5F5F0] dark:bg-[#1E1D16]'
-                              : 'hover:bg-[#F8F8F6] dark:hover:bg-[#1B1B1B]'
-                          }
+                              ? 'bg-[#E4B43B]/[0.12]'
+                              : 'hover:bg-[#E4B43B]/[0.07]'
+                          }`}
                         >
-                          <td className="py-2 px-3 font-mono-num font-semibold text-[#52555E] dark:text-[#9CA3AF]">
-                            #{idx + 1}
+                          <td className="py-2.5 px-4">
+                            <RankBadge rank={idx + 1} />
                           </td>
                           <td className="py-2 px-3 min-w-0">
                             <button
@@ -493,12 +544,12 @@ export function LeaderboardPage() {
                           <td className="hidden md:table-cell py-2 px-3 text-right font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
                             {entry.rating}
                           </td>
-                          <td className="hidden sm:table-cell py-2 px-3 text-right">
+                          <td className="hidden sm:table-cell py-2.5 px-4 text-right">
                             <button
                               type="button"
                               aria-label={`View ${entry.username} profile`}
                               onClick={() => handleOpenStreakProfile(entry)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-[11px] font-semibold hover:border-[#9CA3AF]"
+                              className="ind-btn-glass inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer"
                             >
                               <UserRound size={11} />
                               <span>Profile</span>
@@ -510,104 +561,113 @@ export function LeaderboardPage() {
                   </tbody>
                 </table>
               </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#E5E5E2] dark:border-[#242424] text-xs">
-                <span className="font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+              <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[#B79033]/18 text-xs">
+                <span className="font-mono-num text-[#5C665F] dark:text-[#A9B5AE]">
                   {streakEntries.length} {streakEntries.length === 1 ? 'player' : 'players'} · auto-refreshes every 30s
                 </span>
               </div>
             </>
           )
         ) : players.length === 0 ? (
-          <div className="py-12 px-6 text-center space-y-3">
-            <Trophy size={30} className="mx-auto text-[#E8B400]" />
-            <h2 className="text-lg font-semibold">No ranked players in this view yet</h2>
-            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] max-w-sm mx-auto">
+          <div className="py-14 px-6 text-center space-y-3">
+            <Trophy size={30} className="mx-auto text-[#A87B16] dark:text-[#F2CF6C]" />
+            <h2 className="font-display text-xl font-semibold text-[#141518] dark:text-[#F6F1E4]">
+              No ranked players in this view yet
+            </h2>
+            <p className="text-xs text-[#52555E] dark:text-[#A9B5AE] max-w-sm mx-auto">
               Complete rated online matches to appear on the IND Chess leaderboard.
             </p>
             <button
               type="button"
               onClick={() => setPage('Play')}
-              className="px-4 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold hover:opacity-90"
+              className="ind-cta-brass px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
             >
               Play an online match
             </button>
           </div>
         ) : (
           <>
-            <div className="max-h-[calc(100vh-270px)] overflow-y-auto overflow-x-auto">
+            <div className="max-h-[calc(100vh-300px)] overflow-y-auto overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-white dark:bg-[#161616] z-10">
-                  <tr className="border-b border-[#E5E5E2] dark:border-[#242424] text-[11px] font-semibold text-[#52555E] dark:text-[#9CA3AF]">
-                    <th className="py-2.5 px-3">Rank</th>
-                    <th className="py-2.5 px-3">Player</th>
-                    <th className="hidden sm:table-cell py-2.5 px-3">Country</th>
-                    <th className="py-2.5 px-3 text-right">Rating</th>
-                    <th className="hidden md:table-cell py-2.5 px-3 text-right">Peak</th>
-                    <th className="hidden md:table-cell py-2.5 px-3 text-right">Games</th>
-                    <th className="hidden sm:table-cell py-2.5 px-3 text-right">Win %</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                <thead className="sticky top-0 ind-table-head z-10">
+                  <tr className="border-b border-[#B79033]/22 text-[11px] uppercase tracking-wider font-semibold text-[#5C665F] dark:text-[#C5B996]">
+                    <th className="py-3 px-4">Rank</th>
+                    <th className="py-3 px-3">Player</th>
+                    <th className="hidden sm:table-cell py-3 px-3">Country</th>
+                    <th className="py-3 px-4 text-right">Rating</th>
+                    <th className="hidden md:table-cell py-3 px-3 text-right">Peak</th>
+                    <th className="hidden md:table-cell py-3 px-3 text-right">Games</th>
+                    <th className="hidden sm:table-cell py-3 px-3 text-right">Win %</th>
+                    <th className="hidden sm:table-cell py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#ECECE8] dark:divide-[#202020] text-xs sm:text-sm">
+                <tbody className="divide-y divide-[#8E7742]/14 text-xs sm:text-sm">
                   {players.map((p, i) => {
                     const isMe = profile?.uid === p.uid;
                     return (
                       <tr
                         key={p.uid}
-                        className={
+                        onClick={() => setSelectedPlayer(p)}
+                        className={`transition-colors cursor-pointer sm:cursor-default ${
                           isMe
-                            ? 'bg-[#F5F5F0] dark:bg-[#1E1D16]'
-                            : 'hover:bg-[#F8F8F6] dark:hover:bg-[#1B1B1B]'
-                        }
+                            ? 'bg-[#E4B43B]/[0.12]'
+                            : 'hover:bg-[#E4B43B]/[0.07]'
+                        }`}
                       >
-                        <td className="py-2 px-3 font-mono-num font-semibold text-[#52555E] dark:text-[#9CA3AF]">
-                          #{rankOffset + i + 1}
+                        <td className="py-2.5 px-4">
+                          <RankBadge rank={rankOffset + i + 1} />
                         </td>
-                        <td className="py-2 px-3 min-w-0">
+                        <td className="py-2.5 px-3 min-w-0">
                           <button
                             type="button"
                             onClick={() => setSelectedPlayer(p)}
-                            className="flex items-center gap-2 text-left group min-w-0"
+                            className="flex items-center gap-2.5 text-left group min-w-0 cursor-pointer"
                           >
                             <AvatarDisplay
                               avatar={p.avatar}
                               alt={p.displayName}
-                              sizeClass="w-7 h-7"
+                              sizeClass="w-8 h-8"
                               textClass="text-xs"
                               roundedClass="rounded-lg"
                             />
                             <div className="min-w-0">
-                              <div className="font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-1 group-hover:underline truncate">
+                              <div className="font-semibold text-[#141518] dark:text-[#F6F1E4] flex items-center gap-1 group-hover:underline truncate">
                                 <span className="truncate">@{p.username}</span>
                                 {p.verified && <VerifiedBadge size={14} />}
                                 {p.creatorTick && <CreatorBadge size={14} />}
-                                {isMe && <span className="text-[11px] text-[#8F6A00] dark:text-[#E8B400]">(You)</span>}
+                                {isMe && (
+                                  <span className="text-[11px] text-[#9B7210] dark:text-[#F2CF6C]">
+                                    (You)
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </button>
                         </td>
-                        <td className="hidden sm:table-cell py-2 px-3 font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                        <td className="hidden sm:table-cell py-2.5 px-3 font-mono-num text-xs text-[#5C665F] dark:text-[#A9B5AE]">
                           <span className="inline-flex items-center gap-1">
                             <Globe size={11} /> {p.country}
                           </span>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono-num font-bold text-[#8F6A00] dark:text-[#E8B400]">
+                        <td className="py-2.5 px-4 text-right font-mono-num font-bold text-[#9B7210] dark:text-[#F2CF6C]">
                           {p.rating}
                         </td>
-                        <td className="hidden md:table-cell py-2 px-3 text-right font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+                        <td className="hidden md:table-cell py-2.5 px-3 text-right font-mono-num text-[#5C665F] dark:text-[#A9B5AE]">
                           {p.highestRating}
                         </td>
-                        <td className="hidden md:table-cell py-2 px-3 text-right font-mono-num">{p.gamesPlayed}</td>
-                        <td className="hidden sm:table-cell py-2 px-3 text-right font-mono-num">
+                        <td className="hidden md:table-cell py-2.5 px-3 text-right font-mono-num">
+                          {p.gamesPlayed}
+                        </td>
+                        <td className="hidden sm:table-cell py-2.5 px-3 text-right font-mono-num">
                           {calculateWinRate(p.wins, p.losses, p.draws)}%
                         </td>
-                        <td className="py-2 px-3 text-right">
-                          <div className="inline-flex items-center gap-1">
+                        <td className="hidden sm:table-cell py-2.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setSelectedPlayer(p)}
                               aria-label={`View ${p.username} profile`}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-[11px] font-semibold hover:border-[#9CA3AF]"
+                              className="ind-btn-glass inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer"
                             >
                               <UserRound size={11} />
                               <span className="hidden sm:inline">Profile</span>
@@ -622,7 +682,7 @@ export function LeaderboardPage() {
                                     ? 'Player disabled direct challenges'
                                     : `Challenge @${p.username}`
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-[11px] font-bold disabled:opacity-40"
+                                className="ind-cta-brass inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold disabled:opacity-40 cursor-pointer"
                               >
                                 <Swords size={11} /> Play
                               </button>
@@ -637,8 +697,8 @@ export function LeaderboardPage() {
             </div>
 
             {/* 20-per-page Cursor Pagination Controls */}
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#E5E5E2] dark:border-[#242424] text-xs">
-              <span className="font-mono-num text-[#52555E] dark:text-[#9CA3AF]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[#B79033]/18 text-xs">
+              <span className="font-mono-num text-[#5C665F] dark:text-[#A9B5AE]">
                 Page {pageIndex + 1} · {players.length} {players.length === 1 ? 'player' : 'players'}
               </span>
               <div className="flex items-center gap-2">
@@ -646,7 +706,7 @@ export function LeaderboardPage() {
                   type="button"
                   disabled={pageIndex === 0 || loading}
                   onClick={handlePrevPage}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] font-semibold disabled:opacity-40"
+                  className="ind-btn-glass inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft size={14} /> Prev
                 </button>
@@ -654,7 +714,7 @@ export function LeaderboardPage() {
                   type="button"
                   disabled={!hasMore || loading}
                   onClick={handleNextPage}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] font-semibold disabled:opacity-40"
+                  className="ind-btn-glass inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   Next <ChevronRight size={14} />
                 </button>

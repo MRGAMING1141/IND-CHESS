@@ -2778,13 +2778,13 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   // --- LOBBY VIEW ---
   if (view === 'lobby') {
     return (
-      <div className="space-y-8">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#222222] pb-5">
+      <div className="space-y-6 ind-stagger">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#B79033]/22 pb-5">
           <div>
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#141518] dark:text-[#FAF5E8]">
               Play Chess
             </h1>
-            <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+            <p className="text-sm text-[#52555E] dark:text-[#B6C2BA] mt-1">
               {mode === 'online'
                 ? 'Live 1v1 matchmaking with server clocks.'
                 : mode === 'friend'
@@ -2799,15 +2799,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           <button
             type="button"
             onClick={() => setCustomModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#1E1E1E] hover:bg-[#E0E0DA] dark:hover:bg-[#282828] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] transition-colors whitespace-nowrap"
+            className="ind-btn-glass inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
-            <Settings2 size={15} />
+            <Settings2 size={15} className="text-[#A87B16] dark:text-[#F2CF6C]" />
             Custom army setup
           </button>
         </div>
 
-        {/* Clean Segmented Mode Selector */}
-        <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#161616] w-fit max-w-full">
+        {/* Frosted Heritage Segmented Mode Selector */}
+        <div className="ind-tab-track flex flex-wrap gap-1.5 p-1.5 rounded-xl w-fit max-w-full">
           {[
             { id: 'ai' as GameMode, label: 'Play vs Computer', icon: Bot },
             { id: 'online' as GameMode, label: 'Play Online', icon: Swords },
@@ -2825,10 +2825,10 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   chessSound.playUiClick();
                   setMode(tab.id);
                 }}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-white dark:bg-[#262626] text-[#141518] dark:text-white shadow-xs'
-                    : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
+                    ? 'ind-tab-active font-bold'
+                    : 'text-[#4F5A53] dark:text-[#B8C4BC] hover:text-[#141518] dark:hover:text-[#FAF5E8]'
                 }`}
               >
                 <Icon size={14} />
@@ -2838,9 +2838,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
           })}
         </div>
 
-        {/* Two-Column Flat Setup */}
+        {/* Two-Column Frosted Setup */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6 space-y-6">
+          <div className="lg:col-span-7 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-6 space-y-6">
             {mode === 'ai' && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3007,7 +3007,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   <button
                     type="button"
                     onClick={() => startOfflineMatch('ai', timeControl, colorChoice)}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_4px_0_#A67F00] active:translate-y-[2px] active:shadow-[0_2px_0_#A67F00] transition-all"
+                    className="ind-cta-brass w-full py-3.5 px-5 rounded-xl text-sm font-bold cursor-pointer"
                   >
                     {adaptiveBotEnabled
                       ? `Start vs ${activeBotPersonality.name} (${adaptiveBot.targetElo})`
@@ -3019,9 +3019,9 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                       startOfflineMatch('ai', timeControl, colorChoice);
                       handleEnterFullScreenPassAndPlay();
                     }}
-                    className="w-full py-3.5 px-5 rounded-xl bg-[#1C1C1C] hover:bg-[#282828] text-white text-sm font-bold border border-[#3A3A3A] transition-all flex items-center justify-center gap-2 shadow-sm"
+                    className="ind-btn-glass w-full py-3.5 px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Maximize size={16} className="text-[#E8B400]" />
+                    <Maximize size={16} className="text-[#A87B16] dark:text-[#F2CF6C]" />
                     <span>Fullscreen vs Computer</span>
                   </button>
                 </div>

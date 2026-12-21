@@ -328,7 +328,7 @@ export function FriendsPage() {
                     ? 'Player disabled direct match challenges'
                     : `Configure and send challenge to @${u.username}`
                 }
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                className="ind-cta-brass inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
                 <Swords size={13} /> {u.allowChallenges === false ? 'Challenges off' : 'Challenge'}
               </button>
@@ -340,26 +340,26 @@ export function FriendsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-6 ind-stagger">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#B79033]/22 pb-5">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141518] dark:text-[#FAF5E8]">
             Friends &amp; Challenges
           </h1>
-          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] mt-1">
+          <p className="text-sm text-[#52555E] dark:text-[#B6C2BA] mt-1">
             Search any IND Chess player, inspect their profile, connect as friends, and send instant match challenges.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start">
-          <span className="text-xs text-[#52555E] dark:text-[#9CA3AF] whitespace-nowrap">
+          <span className="text-xs text-[#52555E] dark:text-[#A9B5AE] whitespace-nowrap">
             Quick challenge:
           </span>
           <select
             aria-label="Default challenge time control"
             value={defaultChallengeTc}
             onChange={(e) => setDefaultChallengeTc(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] bg-white dark:bg-[#161616] font-mono-num text-xs font-semibold"
+            className="ind-btn-glass px-2.5 py-1.5 rounded-lg font-mono-num text-xs font-semibold"
           >
             {QUICK_CHALLENGE_CONTROLS.map((tc) => (
               <option key={tc} value={tc}>
@@ -371,7 +371,7 @@ export function FriendsPage() {
             type="button"
             disabled={creatingQrChallenge}
             onClick={() => void handleGenerate1v1Qr()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap"
+            className="ind-cta-brass inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <QrCode size={14} />
             {creatingQrChallenge ? 'Creating...' : '1v1 QR Challenge'}
@@ -381,7 +381,7 @@ export function FriendsPage() {
             disabled={loading}
             onClick={() => void loadSocial()}
             title="Refresh friends and online status"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-50 whitespace-nowrap"
+            className="ind-btn-glass inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             Refresh
@@ -394,21 +394,21 @@ export function FriendsPage() {
         data-testid="friends-counter"
         className="grid grid-cols-3 gap-3"
       >
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF]">Friends</div>
-          <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5">
+          <div className="text-[11px] uppercase tracking-wider font-medium text-[#52555E] dark:text-[#A9B5AE]">Friends</div>
+          <div className="font-mono-num text-2xl font-bold text-[#141518] dark:text-[#FAF5E8] mt-0.5">
             {profile ? friends.length : friendsCount}
           </div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF]">Online Now</div>
-          <div className="font-mono-num text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5">
+          <div className="text-[11px] uppercase tracking-wider font-medium text-[#52555E] dark:text-[#A9B5AE]">Online Now</div>
+          <div className="font-mono-num text-2xl font-bold text-[#176849] dark:text-[#4EC290] mt-0.5">
             {friends.filter((f) => f.peerProfile && isPlayerOnline(f.peerProfile.isOnline, f.peerProfile.lastSeenAt)).length}
           </div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#52555E] dark:text-[#9CA3AF]">Pending Requests</div>
-          <div className="font-mono-num text-xl font-bold text-[#B58900] dark:text-[#E8B400] mt-0.5">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5">
+          <div className="text-[11px] uppercase tracking-wider font-medium text-[#52555E] dark:text-[#A9B5AE]">Pending Requests</div>
+          <div className="font-mono-num text-2xl font-bold text-[#9B7210] dark:text-[#F2CF6C] mt-0.5">
             {profile ? incoming.length : pendingFriendReqCount}
           </div>
         </div>

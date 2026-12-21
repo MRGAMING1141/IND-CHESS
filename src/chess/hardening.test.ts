@@ -17,6 +17,7 @@ import {
   isPlayerOnline,
   MAX_ABANDON_CLAIM_ATTEMPTS,
   mergeCloudAndLocalWallet,
+  pickNewestWalletBalance,
   resolveAbandonClaimAttemptResult,
   resolveEffectiveCloudPrivateWallet,
   resolveLocalHistoryOutcome,
@@ -420,3 +421,35 @@ test('resolveEffectiveCloudPrivateWallet preserves deducted balance after admin 
   assert.equal(afterNewGrant?.walletCoins, 15_000);
   assert.equal(afterNewGrant?.walletGems, 600);
 });
+
+test('pickNewestWalletBalance prefers newer private wallet over stale public profile balance', () => {
+  const adminGrantAt = 1_700_000_000_000;
+  const spentAt = adminGrantAt + 4_000;
+
+  assert.equal(
+    pickNewestWalletBalance({
+      publicBalance: 10_000,
+      privateBalance: 6_200,
+      lastEconomyUpdate: { toMillis: () => adminGrantAt },
+      privateUpdatedAt: { toMillis: () => spentAt },
+    }),
+    6_200,
+  );
+
+  // If public grant is strictly newer than private update, keep public value
+  assert.equal(
+    pickNewestWalletBalance({
+      publicBalance: 12_000,
+      privateBalance: 6_200,
+      lastEconomyUpdate: { toMillis: () => spentAt + 5_000 },
+      privateUpdatedAt: { toMillis: () => spentAt },
+    }),
+    12_000,
+  );
+
+  // Handles missing public or private balances cleanly and never returns negative values
+  assert.equal(pickNewestWalletBalance({ publicBalance: -50, privateBalance: null }), 0);
+  assert.equal(pickNewestWalletBalance({ publicBalance: undefined, privateBalance: 350 }), 350);
+  assert.equal(pickNewestWalletBalance({}), 0);
+});
+

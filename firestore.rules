@@ -49,6 +49,26 @@ service cloud.firestore {
           isOwner(userId)
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.status == resource.data.status
+          && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+          && (!('ticketBanUntil' in resource.data) || request.resource.data.ticketBanUntil == resource.data.ticketBanUntil)
+          && (!('ticketBanUntil' in request.resource.data) || 'ticketBanUntil' in resource.data)
+          && (!('statusReason' in resource.data) || request.resource.data.statusReason == resource.data.statusReason)
+          && (!('statusUntil' in resource.data) || request.resource.data.statusUntil == resource.data.statusUntil)
+          && (!('bannedAt' in resource.data) || request.resource.data.bannedAt == resource.data.bannedAt)
+          && (!('bannedBy' in resource.data) || request.resource.data.bannedBy == resource.data.bannedBy)
+          && (!('creatorTickGrantedAt' in resource.data) || request.resource.data.creatorTickGrantedAt == resource.data.creatorTickGrantedAt)
+          && (
+            !('rating' in request.resource.data)
+            || (request.resource.data.rating is number && request.resource.data.rating >= 100 && request.resource.data.rating <= 3500)
+          )
+          && (
+            !('coins' in request.resource.data)
+            || (request.resource.data.coins is number && request.resource.data.coins >= 0 && request.resource.data.coins <= 10000000)
+          )
+          && (
+            !('gems' in request.resource.data)
+            || (request.resource.data.gems is number && request.resource.data.gems >= 0 && request.resource.data.gems <= 1000000)
+          )
           && (
             !('role' in request.resource.data)
             || request.resource.data.role == 'user'
@@ -110,9 +130,20 @@ service cloud.firestore {
     match /games/{gameId} {
       allow get: if resource == null
         || resource.data.visibility == 'public'
-        || isSignedIn()
+        || resource.data.status == 'waiting'
+        || (isSignedIn() && (
+          request.auth.uid in resource.data.participantUids
+          || resource.data.whiteUid == request.auth.uid
+          || resource.data.blackUid == request.auth.uid
+          || resource.data.creatorUid == request.auth.uid
+        ))
         || isAdmin();
-      allow list: if resource.data.visibility == 'public' || isSignedIn() || isAdmin();
+      allow list: if resource.data.visibility == 'public'
+        || (isSignedIn() && (
+          request.auth.uid in resource.data.participantUids
+          || resource.data.creatorUid == request.auth.uid
+        ))
+        || isAdmin();
       allow create: if isSignedIn()
         && request.resource.data.creatorUid == request.auth.uid
         && request.auth.uid in request.resource.data.participantUids;
@@ -120,12 +151,21 @@ service cloud.firestore {
         || (
           isSignedIn()
           && request.resource.data.creatorUid == resource.data.creatorUid
+          && request.resource.data.rated == resource.data.rated
+          && request.resource.data.visibility == resource.data.visibility
+          && request.resource.data.mode == resource.data.mode
           && (
-            // Waiting room: host can abort/update, or any signed-in player can take the open seat
-            resource.data.status == 'waiting'
-            // Active game: either seated player or creator can submit moves, heartbeats, draws, resign, timeout, abandon
+            // Waiting room: host can abort/update, or any signed-in player can take the empty seat (never overwrite an occupied seat)
+            (
+              resource.data.status == 'waiting'
+              && (resource.data.whiteUid == '' || request.resource.data.whiteUid == resource.data.whiteUid)
+              && (resource.data.blackUid == '' || request.resource.data.blackUid == resource.data.blackUid)
+            )
+            // Active game: either seated player or creator can submit moves, heartbeats, draws, resign, timeout, abandon (seats locked)
             || (
               resource.data.status == 'active'
+              && request.resource.data.whiteUid == resource.data.whiteUid
+              && request.resource.data.blackUid == resource.data.blackUid
               && (
                 request.auth.uid in resource.data.participantUids
                 || resource.data.whiteUid == request.auth.uid
@@ -138,9 +178,22 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /messages/{messageId} {
-        allow get, list: if isSignedIn()
-          || get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public';
-        allow create: if isSignedIn() && request.resource.data.senderUid == request.auth.uid;
+        allow get, list: if get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public'
+          || (isSignedIn() && (
+            request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.participantUids
+            || get(/databases/$(database)/documents/games/$(gameId)).data.creatorUid == request.auth.uid
+          ))
+          || isAdmin();
+        allow create: if isSignedIn()
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 300
+          && (
+            get(/databases/$(database)/documents/games/$(gameId)).data.visibility == 'public'
+            || request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.participantUids
+            || get(/databases/$(database)/documents/games/$(gameId)).data.creatorUid == request.auth.uid
+          );
         allow update: if false;
         allow delete: if isAdmin();
       }
@@ -153,7 +206,10 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.resource.data.creatorUid == request.auth.uid;
       allow update: if isSignedIn()
         && request.resource.data.gameId == resource.data.gameId
-        && request.resource.data.status in ['open', 'matched', 'closed'];
+        && (
+          (resource.data.status == 'open' && request.resource.data.status == 'matched')
+          || ((resource.data.creatorUid == request.auth.uid || isAdmin()) && request.resource.data.status in ['open', 'matched', 'closed'])
+        );
       allow delete: if isSignedIn() && (resource.data.creatorUid == request.auth.uid || isAdmin());
     }
 
@@ -261,7 +317,14 @@ service cloud.firestore {
     match /appealLocks/{lockId} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if request.resource.data.ticketId is string;
+      allow create: if request.resource.data.ticketId is string
+        && request.resource.data.lastAppealAt == request.time;
+      allow update: if isAdmin()
+        || (
+          request.resource.data.ticketId is string
+          && request.resource.data.lastAppealAt == request.time
+          && (!('lastAppealAt' in resource.data) || request.time >= resource.data.lastAppealAt + duration.value(24, 'h'))
+        );
       allow delete: if false;
     }
 
@@ -272,8 +335,14 @@ service cloud.firestore {
         || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid)
         || (!isSignedIn() && resource != null && resource.data.type == 'BANNED_APPEAL');
       allow list: if isAdmin() || isRoleAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if (isSignedIn() && request.resource.data.userId == request.auth.uid)
-        || request.resource.data.type == 'BANNED_APPEAL';
+      allow create: if request.resource.data.title is string
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 3200
+        && (
+          (isSignedIn() && request.resource.data.userId == request.auth.uid)
+          || request.resource.data.type == 'BANNED_APPEAL'
+        );
       allow update, delete: if isAdmin() || isRoleAdmin();
 
       match /replies/{replyId} {
@@ -281,10 +350,15 @@ service cloud.firestore {
           || isRoleAdmin()
           || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
           || (!isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL');
-        allow create: if isAdmin()
-          || isRoleAdmin()
-          || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
-          || (!isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL');
+        allow create: if request.resource.data.message is string
+          && request.resource.data.message.size() >= 1
+          && request.resource.data.message.size() <= 1600
+          && (
+            isAdmin()
+            || isRoleAdmin()
+            || (isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid)
+            || (!isSignedIn() && get(/databases/$(database)/documents/tickets/$(ticketId)).data.type == 'BANNED_APPEAL')
+          );
         allow update, delete: if false;
       }
     }

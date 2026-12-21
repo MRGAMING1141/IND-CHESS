@@ -8,9 +8,9 @@ import {
   Globe,
   Loader2,
   ShieldCheck,
-  Sparkles,
   UserRound,
 } from 'lucide-react';
+import profileBanner from '../assets/images/profile_banner_1797851733987.jpg';
 import type { Timestamp } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
 import { changeUserUsername, updateUserProfile } from '../lib/authService';
@@ -66,6 +66,7 @@ export function ProfilePage() {
   const [savingUsername, setSavingUsername] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [cloudStreak, setCloudStreak] = useState<{ currentStreak: number; bestStreak: number } | null>(null);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -107,79 +108,96 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-8 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-full bg-[#E8B400]/15 flex items-center justify-center text-[#B58900] dark:text-[#E8B400]">
-            <UserRound size={26} />
+      <div className="max-w-3xl mx-auto space-y-6 ind-stagger">
+        <section className="ind-photo-banner rounded-2xl p-7 sm:p-10 text-center sm:text-left">
+          {!bannerImgFailed && (
+            <img
+              src={profileBanner}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() => setBannerImgFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover object-[75%_50%] ind-hero-photo pointer-events-none select-none"
+            />
+          )}
+          <div className="absolute inset-0 ind-photo-banner-scrim pointer-events-none" />
+
+          <div className="relative z-10 max-w-xl space-y-4">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase text-[#F2CF6C]">
+              <UserRound size={14} />
+              <span>Club Membership</span>
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#FAF5E8] leading-tight">
+              Your IND Chess Profile
+            </h1>
+            <div className="ind-brass-rule w-28 mx-auto sm:mx-0" aria-hidden="true" />
+            <p className="text-sm text-[#E4DEC9]/90 leading-relaxed">
+              Sign in with Google to claim a unique handle, track your ELO rating across devices, earn club milestones, and play rated online matches.
+            </p>
+            <div className="pt-2 flex flex-wrap justify-center sm:justify-start gap-3">
+              <button
+                type="button"
+                onClick={() => void handleGoogleLogin()}
+                className="ind-cta-brass px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+              >
+                Continue with Google
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage('Play')}
+                className="px-4 py-2.5 rounded-xl border border-[#E8C563]/40 bg-[#0A1A14]/60 hover:bg-[#133025]/80 text-[#F7F1DF] text-sm font-semibold backdrop-blur-md transition-colors cursor-pointer"
+              >
+                Play as guest
+              </button>
+            </div>
           </div>
-          <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
-            Your IND Chess Profile
-          </h1>
-          <p className="text-sm text-[#52555E] dark:text-[#9CA3AF] max-w-md mx-auto">
-            Sign in with Google to claim a unique handle, track your ELO rating across devices, earn achievements, and play rated online games.
-          </p>
-          <div className="pt-2 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => void handleGoogleLogin()}
-              className="px-5 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00]"
-            >
-              Continue with Google
-            </button>
-            <button
-              type="button"
-              onClick={() => setPage('Play')}
-              className="px-4 py-2.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-sm font-semibold"
-            >
-              Play as guest
-            </button>
-          </div>
-        </div>
+        </section>
 
         {/* Guest Career Overview Card */}
         <section
           data-testid="profile-overview-card"
-          className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] p-5 space-y-3"
+          className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+            <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
               Profile Overview
             </h2>
-            <span className="text-[11px] font-mono-num text-[#60656E] dark:text-[#969DA9]">
+            <span className="text-[11px] font-mono-num uppercase tracking-wider text-[#60656E] dark:text-[#C8B98B]">
               Local Stats
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-[#EAE8E1] dark:border-[#21262D] pt-3">
+          <div className="ind-brass-rule" aria-hidden="true" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 pt-1">
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#A9B5AE]">
                 Highest Win Streak
               </div>
-              <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#E5B200] inline-flex items-center gap-1 mt-0.5">
-                <Flame size={16} /> {highestWinStreak}
+              <div className="font-mono-num text-2xl font-bold text-[#9B7210] dark:text-[#F2CF6C] inline-flex items-center gap-1.5 mt-1">
+                <Flame size={17} /> {highestWinStreak}
               </div>
-              <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              <div className="text-xs text-[#60656E] dark:text-[#98A69E] font-mono-num">
                 Current {activeWinStreak}
               </div>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#A9B5AE]">
                 Matches Won
               </div>
-              <div className="font-mono-num text-xl font-bold text-[#141518] dark:text-[#F4F5F7] mt-0.5">
+              <div className="font-mono-num text-2xl font-bold text-[#141518] dark:text-[#F6F1E4] mt-1">
                 {localWinStreak.wins}
               </div>
-              <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              <div className="text-xs text-[#60656E] dark:text-[#98A69E] font-mono-num">
                 {localWinStreak.games} played
               </div>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+              <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#A9B5AE]">
                 Puzzles Solved
               </div>
-              <div className="font-mono-num text-xl font-bold text-[#4E7A45] dark:text-[#78A66C] mt-0.5">
+              <div className="font-mono-num text-2xl font-bold text-[#176849] dark:text-[#4EC290] mt-1">
                 {puzzleProgress.solvedIds.length}
               </div>
-              <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+              <div className="text-xs text-[#60656E] dark:text-[#98A69E] font-mono-num">
                 Best {dailyPuzzleStatus.bestStreak}d daily
               </div>
             </div>
@@ -189,47 +207,47 @@ export function ProfilePage() {
         {/* Daily Puzzle Streak Card for Guest Profile */}
         <section
           data-testid="profile-daily-streak-card"
-          className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3"
+          className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <CalendarCheck2 size={18} className="text-[#E8B400]" />
-              <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              <CalendarCheck2 size={18} className="text-[#A87B16] dark:text-[#F2CF6C]" />
+              <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
                 Daily Puzzle Streak
               </h2>
             </div>
-            <span className="font-mono-num text-sm font-bold text-[#B58900] dark:text-[#E8B400] inline-flex items-center gap-1">
+            <span className="font-mono-num text-sm font-bold text-[#9B7210] dark:text-[#F2CF6C] inline-flex items-center gap-1">
               <Flame size={15} /> {dailyPuzzleStatus.effectiveStreak}d
             </span>
           </div>
           {dailyPuzzleStatus.completedToday ? (
-            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+            <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#B6C2BA]">
               Today’s daily puzzle is completed. Next reward scales with consecutive days.
             </p>
           ) : (
-            <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5">
-              <span>Solve today's daily puzzle to earn</span>
-              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-[#B58900] dark:text-[#E8B400]">
+            <div className="text-xs sm:text-sm text-[#52555E] dark:text-[#B6C2BA] flex flex-wrap items-center gap-1.5">
+              <span>Solve today’s daily puzzle to earn</span>
+              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-[#9B7210] dark:text-[#F2CF6C]">
                 <CoinIcon size={13} /> +{dailyPuzzleStatus.nextBonus.coins}
               </span>
               <span className="inline-flex items-center gap-1 font-mono-num font-bold text-[#0284C7] dark:text-[#38BDF8]">
                 <GemIcon size={13} /> +{dailyPuzzleStatus.nextBonus.gems}
               </span>
-              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 font-mono-num font-bold text-[#176849] dark:text-[#4EC290]">
                 <ExpIcon size={13} /> +{dailyPuzzleStatus.nextBonus.exp} EXP
               </span>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-xs font-mono-num text-[#52555E] dark:text-[#8E93A0]">
+            <span className="text-xs font-mono-num text-[#52555E] dark:text-[#98A69E]">
               Best: {dailyPuzzleStatus.bestStreak}d · Solved: {puzzleProgress.solvedIds.length}
             </span>
             <button
               type="button"
               onClick={() => setPage('Puzzles')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+              className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
             >
-              <Sparkles size={13} />
+              <CalendarCheck2 size={13} />
               {dailyPuzzleStatus.completedToday ? 'View Puzzles' : 'Play Daily Puzzle'}
             </button>
           </div>
@@ -342,25 +360,39 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header Identity Card */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4">
-            <AvatarDisplay
-              avatar={profile.avatar}
-              alt={profile.displayName}
-              sizeClass="w-16 h-16"
-              textClass="text-3xl"
-            />
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7] flex items-center gap-2 flex-wrap">
-                <span>{profile.displayName}</span>
+    <div className="space-y-6 ind-stagger">
+      {/* Header Identity Hero Card */}
+      <section className="ind-photo-banner rounded-2xl p-6 sm:p-7">
+        {!bannerImgFailed && (
+          <img
+            src={profileBanner}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setBannerImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-[75%_45%] ind-hero-photo pointer-events-none select-none"
+          />
+        )}
+        <div className="absolute inset-0 ind-photo-banner-scrim pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="rounded-2xl p-0.5 bg-gradient-to-br from-[#F2CF6C]/80 via-[#D49F24]/40 to-transparent shadow-lg shrink-0">
+              <AvatarDisplay
+                avatar={profile.avatar}
+                alt={profile.displayName}
+                sizeClass="w-16 h-16 sm:w-[72px] sm:h-[72px]"
+                textClass="text-3xl"
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#FAF5E8] flex items-center gap-2 flex-wrap">
+                <span className="truncate">{profile.displayName}</span>
                 {profile.verified && <VerifiedBadge size={22} />}
                 {profile.creatorTick && <CreatorBadge size={22} />}
               </h1>
-              <div className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5 mt-0.5">
-                <span className="font-mono-num inline-flex items-center gap-1">
+              <div className="text-xs sm:text-sm text-[#D7CEB3] flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span className="font-mono-num inline-flex items-center gap-1 text-[#F2CF6C]">
                   @{profile.username}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -371,50 +403,50 @@ export function ProfilePage() {
                 <span>Joined {joinDate}</span>
               </div>
               {profile.bio && (
-                <p className="text-sm text-[#39463F] dark:text-[#BAC6BD] mt-2 max-w-xl">
+                <p className="text-sm text-[#EAE4D1]/90 mt-2 max-w-xl leading-relaxed">
                   {profile.bio}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 border-t sm:border-t-0 pt-4 sm:pt-0 border-[#E2E8F0] dark:border-[#22252E]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5 rounded-xl border border-[#E8C563]/25 bg-[#081611]/70 backdrop-blur-md px-5 py-3.5 shrink-0">
             <div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Rating</div>
-              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              <div className="text-[11px] uppercase tracking-wider text-[#C8BFA2]">Rating</div>
+              <div className="font-mono-num text-xl font-semibold text-[#F2CF6C]">
                 {profile.rating}
               </div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Peak {profile.highestRating}</div>
+              <div className="text-[11px] text-[#C8BFA2] font-mono-num">Peak {profile.highestRating}</div>
             </div>
             <div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Record</div>
-              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              <div className="text-[11px] uppercase tracking-wider text-[#C8BFA2]">Record</div>
+              <div className="font-mono-num text-xl font-semibold text-[#FAF5E8]">
                 {profile.wins}-{profile.losses}-{profile.draws}
               </div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">{winRate}% score</div>
+              <div className="text-[11px] text-[#C8BFA2] font-mono-num">{winRate}% score</div>
             </div>
             <div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Puzzles</div>
-              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              <div className="text-[11px] uppercase tracking-wider text-[#C8BFA2]">Puzzles</div>
+              <div className="font-mono-num text-xl font-semibold text-[#FAF5E8]">
                 {profile.puzzleRating}
               </div>
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                {profile.puzzlesSolved} solved · {dailyPuzzleStatus.effectiveStreak}d streak
+              <div className="text-[11px] text-[#C8BFA2] font-mono-num">
+                {profile.puzzlesSolved} solved · {dailyPuzzleStatus.effectiveStreak}d
               </div>
             </div>
             <button
               type="button"
               data-testid="profile-friends-counter"
               onClick={() => setPage('Friends')}
-              className="text-left group focus:outline-none"
+              className="text-left group focus:outline-none cursor-pointer"
             >
-              <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
+              <div className="text-[11px] uppercase tracking-wider text-[#C8BFA2] group-hover:text-[#F2CF6C] transition-colors">
                 Friends
               </div>
-              <div className="font-mono-num text-xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              <div className="font-mono-num text-xl font-semibold text-[#FAF5E8]">
                 {friendsCount}
               </div>
-              <div className="text-xs text-[#B58900] dark:text-[#E8B400] group-hover:underline">
+              <div className="text-[11px] text-[#F2CF6C] group-hover:underline">
                 {pendingFriendReqCount > 0 ? `${pendingFriendReqCount} pending` : 'View friends'}
               </div>
             </button>
@@ -425,23 +457,25 @@ export function ProfilePage() {
       {/* Career Overview Strip (Highest ELO, Win Streaks, Win Rate, Puzzles & Lessons) */}
       <section
         data-testid="profile-overview-card"
-        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] p-5 space-y-3"
+        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
+          <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
             Profile Overview
           </h2>
-          <span className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
+          <span className="text-xs text-[#60656E] dark:text-[#C8B98B] font-mono-num">
             {profile.gamesPlayed} rated games · {completedLessons.length} lessons completed
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 border-t border-[#EAE8E1] dark:border-[#21262D] pt-3.5">
+        <div className="ind-brass-rule" aria-hidden="true" />
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-1">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
+            <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#A9B5AE]">
               Highest ELO
             </div>
-            <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#E5B200] mt-0.5">
+            <div className="font-mono-num text-xl font-bold text-[#9B7210] dark:text-[#F2CF6C] mt-0.5">
               {profile.highestRating}
             </div>
             <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
@@ -568,7 +602,7 @@ export function ProfilePage() {
                       setClaimingCreator(false);
                     }
                   }}
-                  className="min-h-[42px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+                  className="ind-cta-brass min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   {claimingCreator ? 'Claiming...' : 'Claim 40k Coins & 3k Gems'}
                 </button>
@@ -581,16 +615,16 @@ export function ProfilePage() {
       {/* Daily Puzzle Streak & Bonus Dashboard Section */}
       <section
         data-testid="profile-daily-streak-card"
-        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <CalendarCheck2 size={17} className="text-[#E8B400] shrink-0" />
-            <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
+            <CalendarCheck2 size={17} className="text-[#A87B16] dark:text-[#F2CF6C] shrink-0" />
+            <h2 className="font-display text-base font-semibold text-[#141518] dark:text-[#F6F1E4]">
               Daily Puzzle Streak · {dailyPuzzleStatus.nextBonus.tierLabel}
             </h2>
           </div>
-          <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+          <p className="text-xs text-[#52555E] dark:text-[#B6C2BA]">
             {dailyPuzzleStatus.completedToday
               ? 'Today’s Daily Puzzle bonus is claimed. Solve tomorrow UTC to keep your streak climbing.'
               : dailyPuzzleStatus.atRisk
@@ -601,24 +635,24 @@ export function ProfilePage() {
 
         <div className="flex flex-wrap items-center gap-5 shrink-0">
           <div>
-            <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">Active / Best</div>
-            <div className="font-mono-num text-sm font-bold text-[#141518] dark:text-[#F4F5F7] inline-flex items-center gap-1">
+            <div className="text-[11px] text-[#52555E] dark:text-[#98A69E]">Active / Best</div>
+            <div className="font-mono-num text-sm font-bold text-[#141518] dark:text-[#F6F1E4] inline-flex items-center gap-1">
               <Flame size={14} className="text-amber-500" />
               {dailyPuzzleStatus.effectiveStreak}d / {dailyPuzzleStatus.bestStreak}d
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">
+            <div className="text-[11px] text-[#52555E] dark:text-[#98A69E]">
               {dailyPuzzleStatus.completedToday ? 'Earned Today' : 'Today’s Bonus'}
             </div>
             <div className="flex flex-wrap items-center gap-2 font-mono-num text-xs font-bold mt-0.5">
-              <span className="inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]">
+              <span className="inline-flex items-center gap-1 text-[#9B7210] dark:text-[#F2CF6C]">
                 <CoinIcon size={13} /> +{dailyPuzzleStatus.nextBonus.coins}
               </span>
               <span className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#38BDF8]">
                 <GemIcon size={13} /> +{dailyPuzzleStatus.nextBonus.gems}
               </span>
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-[#176849] dark:text-[#4EC290]">
                 <ExpIcon size={13} /> +{dailyPuzzleStatus.nextBonus.exp}
               </span>
             </div>
@@ -626,13 +660,13 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={() => setPage('Puzzles')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
               dailyPuzzleStatus.completedToday
-                ? 'border border-[#D8D8D4] dark:border-[#2C2C2C] text-[#141518] dark:text-[#F4F5F7] hover:border-[#E8B400]'
-                : 'bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] shadow-[0_2px_0_#A67F00]'
+                ? 'ind-btn-glass'
+                : 'ind-cta-brass'
             }`}
           >
-            <Sparkles size={13} />
+            <CalendarCheck2 size={13} />
             {dailyPuzzleStatus.completedToday ? 'View Puzzles' : 'Play Daily Puzzle'}
           </button>
         </div>
@@ -729,7 +763,7 @@ export function ProfilePage() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+              className="ind-cta-brass inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50 cursor-pointer"
             >
               {savingProfile && <Loader2 size={15} className="animate-spin" />}
               Save profile changes

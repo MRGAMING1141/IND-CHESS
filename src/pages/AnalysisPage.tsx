@@ -471,7 +471,7 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={handleCopyFen}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#E8B400]"
+            className="ind-btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
           >
             <Copy size={13} />
             Copy FEN
@@ -479,7 +479,7 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={handleExportPgn}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#E8B400]"
+            className="ind-btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
           >
             <Download size={13} />
             Copy PGN
@@ -489,7 +489,7 @@ export function AnalysisPage() {
             data-testid="run-engine-analysis-btn"
             onClick={() => void handleRunEngineAnalysis()}
             disabled={analyzing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+            className="ind-cta-brass inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
           >
             {analyzing ? <Loader2 size={14} className="animate-spin" /> : <Cpu size={14} />}
             {analyzing ? 'Analyzing...' : 'Run Review'}

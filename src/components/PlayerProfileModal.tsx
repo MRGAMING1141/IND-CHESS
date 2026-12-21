@@ -79,7 +79,7 @@ export function PlayerProfileModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-6 space-y-5 shadow-2xl my-auto"
+        className="w-full max-w-lg rounded-2xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] ind-glass-card p-6 space-y-5 shadow-2xl my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -134,39 +134,39 @@ export function PlayerProfileModal({
 
         {/* Stats Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Rating</div>
-            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
+          <div className="rounded-xl border border-[#B79033]/22 bg-[#F7F1E3]/60 dark:bg-[#0D1E18]/65 p-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#5C665F] dark:text-[#A9B5AE]">Rating</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#FAF5E8]">
               {player.rating}
             </div>
-            <div className="text-[11px] text-[#8F6A00] dark:text-[#E5B200] font-mono-num font-semibold">
+            <div className="text-[11px] text-[#9B7210] dark:text-[#F2CF6C] font-mono-num font-semibold">
               Peak {player.highestRating}
             </div>
           </div>
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Record</div>
-            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
+          <div className="rounded-xl border border-[#B79033]/22 bg-[#F7F1E3]/60 dark:bg-[#0D1E18]/65 p-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#5C665F] dark:text-[#A9B5AE]">Record</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#FAF5E8]">
               {player.wins}-{player.losses}-{player.draws}
             </div>
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
+            <div className="text-[11px] text-[#5C665F] dark:text-[#A9B5AE] font-mono-num">
               {winRate}% score
             </div>
           </div>
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Win Streak</div>
-            <div className="font-mono-num text-lg font-semibold text-[#8F6A00] dark:text-[#E5B200]">
+          <div className="rounded-xl border border-[#B79033]/22 bg-[#F7F1E3]/60 dark:bg-[#0D1E18]/65 p-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#5C665F] dark:text-[#A9B5AE]">Win Streak</div>
+            <div className="font-mono-num text-lg font-semibold text-[#9B7210] dark:text-[#F2CF6C]">
               {streakStats ? streakStats.bestStreak : '—'}
             </div>
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
+            <div className="text-[11px] text-[#5C665F] dark:text-[#A9B5AE] font-mono-num">
               {streakStats ? `Now ${streakStats.currentStreak}` : 'Best online'}
             </div>
           </div>
-          <div className="rounded-xl border border-[#E4EAE2] dark:border-[#22252E] bg-[#F7F9F5] dark:bg-[#12141A] p-3">
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Puzzles</div>
-            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#F4F5F7]">
+          <div className="rounded-xl border border-[#B79033]/22 bg-[#F7F1E3]/60 dark:bg-[#0D1E18]/65 p-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#5C665F] dark:text-[#A9B5AE]">Puzzles</div>
+            <div className="font-mono-num text-lg font-semibold text-[#141518] dark:text-[#FAF5E8]">
               {player.puzzleRating}
             </div>
-            <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
+            <div className="text-[11px] text-[#5C665F] dark:text-[#A9B5AE] font-mono-num">
               {player.puzzlesSolved} solved
             </div>
           </div>
@@ -252,10 +252,10 @@ export function PlayerProfileModal({
 
             {/* Direct Match Challenge */}
             {onChallenge && (
-              <div className="rounded-xl border border-[#E4EAE2] dark:border-[#242424] bg-[#F7F9F5] dark:bg-[#101010] p-4 space-y-3">
+              <div className="rounded-xl border border-[#B79033]/25 bg-[#F7F1E3]/65 dark:bg-[#0B1B15]/70 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141518] dark:text-[#F4F5F7]">
-                    <Clock size={14} className="text-[#E8B400]" />
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141518] dark:text-[#FAF5E8]">
+                    <Clock size={14} className="text-[#A87B16] dark:text-[#F2CF6C]" />
                     Challenge to a match
                   </div>
                   <label className="inline-flex items-center gap-1.5 text-xs text-[#52555E] dark:text-[#9CA3AF] cursor-pointer">
@@ -281,10 +281,10 @@ export function PlayerProfileModal({
                           key={tc}
                           type="button"
                           onClick={() => setTimeControl(tc)}
-                          className={`py-1.5 rounded-lg border font-mono-num text-xs font-semibold transition-colors ${
+                          className={`py-1.5 rounded-lg font-mono-num text-xs font-semibold transition-all cursor-pointer ${
                             timeControl === tc
-                              ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#D4A400] dark:text-[#E8B400]'
-                              : 'border-[#E5E5E2] dark:border-[#2A2A2A] text-[#52555E] dark:text-[#9CA3AF]'
+                              ? 'ind-tab-active font-bold'
+                              : 'ind-btn-glass'
                           }`}
                         >
                           {tc}
@@ -301,7 +301,7 @@ export function PlayerProfileModal({
                           onClose();
                         })
                       }
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
+                      className="ind-cta-brass w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
                     >
                       {busyAction === 'challenge' ? (
                         <Loader2 size={14} className="animate-spin" />

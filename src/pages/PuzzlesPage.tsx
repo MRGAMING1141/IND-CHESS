@@ -20,6 +20,7 @@ import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import { recordPuzzleAttemptToCloud } from '../lib/socialService';
 import type { ChessPuzzle } from '../chess/types';
+import puzzlesBanner from '../assets/images/puzzles_banner_1797851710084.jpg';
 
 const DIFFICULTY_RANK: Record<ChessPuzzle['difficulty'], number> = {
   Beginner: 0,
@@ -95,6 +96,7 @@ export function PuzzlesPage() {
     key: string;
   } | null>(null);
   const [reelTextPop, setReelTextPop] = useState<{ text: string; key: number } | null>(null);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const replyTimerRef = useRef<number | null>(null);
   const reelClearTimerRef = useRef<number | null>(null);
   const missedCurrentStepRef = useRef<boolean>(false);
@@ -418,50 +420,65 @@ export function PuzzlesPage() {
   const isViewingDaily = activePuzzle.id === dailyPuzzle.id;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E5E5E2] dark:border-[#1E2128] pb-3.5">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
-            Tactical Puzzles
-          </h1>
-          <p className="text-xs sm:text-sm text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
-            Step-by-step tactics from beginner to master.
-          </p>
-        </div>
+    <div className="space-y-4 ind-stagger">
+      {/* Compact Framed Heritage Puzzles Banner */}
+      <section className="ind-photo-banner rounded-2xl px-5 py-4 sm:px-6 sm:py-5">
+        {!bannerImgFailed && (
+          <img
+            src={puzzlesBanner}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setBannerImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-[78%_48%] ind-hero-photo pointer-events-none select-none"
+          />
+        )}
+        <div className="absolute inset-0 ind-photo-banner-scrim pointer-events-none" />
 
-        <div className="flex flex-wrap items-center gap-5 text-xs">
-          <div>
-            <span className="text-[#52555E] dark:text-[#8E93A0] block">Rating</span>
-            <span className="font-mono-num text-lg font-bold">{displayRating}</span>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#FAF5E8] leading-tight">
+              Tactical Puzzles
+            </h1>
+            <p className="text-xs sm:text-sm text-[#DFD8C1]/90">
+              Step-by-step tactics from beginner to master.
+            </p>
           </div>
-          <div>
-            <span className="text-[#52555E] dark:text-[#8E93A0] block">Solve Streak</span>
-            <span className="font-mono-num text-lg font-bold inline-flex items-center gap-1">
-              <Flame size={15} className="text-amber-500" /> {displayStreak}
-            </span>
-          </div>
-          <div>
-            <span className="text-[#52555E] dark:text-[#8E93A0] block">Daily Streak</span>
-            <span
-              data-testid="daily-puzzle-streak"
-              className="font-mono-num text-lg font-bold inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]"
-            >
-              <CalendarCheck2 size={15} /> {dailyPuzzleStatus.effectiveStreak}d
-            </span>
-          </div>
-          <div>
-            <span className="text-[#52555E] dark:text-[#8E93A0] block">Solved</span>
-            <span className="font-mono-num text-lg font-bold">
-              {puzzleProgress.solvedIds.length}/{sortedPuzzles.length}
-            </span>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5 rounded-xl border border-[#E8C563]/25 bg-[#081611]/70 backdrop-blur-md px-4 py-2.5 text-xs shrink-0">
+            <div>
+              <span className="text-[#C8BFA2] uppercase tracking-wider text-[10px] block">Rating</span>
+              <span className="font-mono-num text-lg font-bold text-[#FAF5E8]">{displayRating}</span>
+            </div>
+            <div>
+              <span className="text-[#C8BFA2] uppercase tracking-wider text-[10px] block">Solve Streak</span>
+              <span className="font-mono-num text-lg font-bold text-[#FAF5E8] inline-flex items-center gap-1">
+                <Flame size={14} className="text-[#F2CF6C]" /> {displayStreak}
+              </span>
+            </div>
+            <div>
+              <span className="text-[#C8BFA2] uppercase tracking-wider text-[10px] block">Daily Streak</span>
+              <span
+                data-testid="daily-puzzle-streak"
+                className="font-mono-num text-lg font-bold inline-flex items-center gap-1 text-[#F2CF6C]"
+              >
+                <CalendarCheck2 size={14} /> {dailyPuzzleStatus.effectiveStreak}d
+              </span>
+            </div>
+            <div>
+              <span className="text-[#C8BFA2] uppercase tracking-wider text-[10px] block">Solved</span>
+              <span className="font-mono-num text-lg font-bold text-[#FAF5E8]">
+                {puzzleProgress.solvedIds.length}/{sortedPuzzles.length}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Daily Puzzle Streak & Escalating Reward Bonus Banner */}
       <section
         data-testid="daily-puzzle-streak-card"
-        className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3"
+        className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3"
       >
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -520,7 +537,7 @@ export function PuzzlesPage() {
                 chessSound.playUiClick();
                 loadPuzzle(dailyPuzzle);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] whitespace-nowrap"
+              className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer"
             >
               <CalendarCheck2 size={13} />
               Play Daily Puzzle
@@ -617,7 +634,7 @@ export function PuzzlesPage() {
                     data-testid="puzzle-hint-btn"
                     onClick={handleShowHint}
                     disabled={Boolean(activeHintText)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+                    className="ind-btn-glass inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap disabled:opacity-50 cursor-pointer"
                   >
                     <Lightbulb size={14} />
                     {activeHintText ? 'Hint shown' : `Hint (${HINT_COST_GEMS}g)`}
@@ -626,7 +643,7 @@ export function PuzzlesPage() {
                 <button
                   type="button"
                   onClick={() => loadPuzzle(activePuzzle)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#22252E] hover:bg-[#DFDFD9] dark:hover:bg-[#2B2F3B] text-xs font-semibold whitespace-nowrap"
+                  className="ind-btn-glass inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
                 >
                   <RotateCcw size={14} />
                   Retry
@@ -634,7 +651,7 @@ export function PuzzlesPage() {
                 <button
                   type="button"
                   onClick={goToNextPuzzle}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] active:translate-y-[1px] whitespace-nowrap"
+                  className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer"
                 >
                   Next puzzle
                   <ChevronRight size={14} />
@@ -723,14 +740,14 @@ export function PuzzlesPage() {
                         loadPuzzle(dailyPuzzle);
                       }
                     }}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#E8B400] text-[#0F0F0F] font-bold shadow-sm'
-                        : 'bg-[#F0F0EC] dark:bg-[#1A1A1A] text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white'
+                        ? 'ind-tab-active font-bold'
+                        : 'ind-btn-glass'
                     }`}
                   >
                     {c === 'Daily' && (
-                      <CalendarCheck2 size={12} className={active ? 'text-[#0F0F0F]' : 'text-[#E8B400]'} />
+                      <CalendarCheck2 size={12} className={active ? 'text-[#101610]' : 'text-[#A87B16] dark:text-[#F2CF6C]'} />
                     )}
                     <span>{c}</span>
                     <span
@@ -802,10 +819,10 @@ export function PuzzlesPage() {
                     key={p.id}
                     type="button"
                     onClick={() => loadPuzzle(p)}
-                    className={`w-full py-2.5 px-2.5 text-left flex items-center justify-between gap-2 rounded-lg transition-colors ${
+                    className={`w-full py-2.5 px-3 text-left flex items-center justify-between gap-2 rounded-lg ind-row-glide cursor-pointer ${
                       isCurrent
-                        ? 'bg-[#EAEAE6]/80 dark:bg-[#1C1F27] text-[#141518] dark:text-white ring-1 ring-[#E8B400]/40'
-                        : 'hover:bg-[#F0F0EC] dark:hover:bg-[#16181E]'
+                        ? 'bg-[#E4B43B]/[0.14] text-[#141518] dark:text-[#FAF5E8] ring-1 ring-[#E4B43B]/45'
+                        : 'hover:bg-[#E4B43B]/[0.07]'
                     }`}
                   >
                     <div className="min-w-0">
