@@ -234,7 +234,7 @@ export function HistoryPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 flex flex-col md:flex-row gap-3">
+      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-4 flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#717580]" />
           <input
@@ -242,7 +242,7 @@ export function HistoryPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by opponent, time control, or finish..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] bg-[#F8F8F6] dark:bg-[#101010] text-sm text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:border-[#E8B400]"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#101010] text-sm text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:border-[#DFB247]"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -275,7 +275,7 @@ export function HistoryPage() {
       </div>
 
       {/* Game Archive Table / Cards */}
-      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] overflow-hidden">
+      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <History size={28} className="mx-auto text-[#7B8A80]" />
@@ -300,7 +300,7 @@ export function HistoryPage() {
                     <span className="font-semibold text-sm text-[#141518] dark:text-[#F4F5F7] truncate">
                       {row.whiteName} vs {row.blackName}
                     </span>
-                    <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#E8B400]">
+                    <span className="font-mono-num text-xs font-bold text-[#8F6A00] dark:text-[#DFB247]">
                       {row.result}
                     </span>
                     {row.ratingDelta !== 0 && (
@@ -362,7 +362,7 @@ export function HistoryPage() {
             type="button"
             disabled={loadingMore}
             onClick={() => void loadOlderHistory(profile.uid)}
-            className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] disabled:opacity-50"
+            className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-xs font-semibold hover:border-[#DFB247] disabled:opacity-50"
           >
             {loadingMore ? 'Loading older games...' : 'Load older games'}
           </button>

@@ -131,7 +131,7 @@ export function OnboardingModal({
           <div className="flex items-center gap-3 mb-3">
             <BrandLogo size="md" />
             <div>
-              <div className="flex items-center gap-1.5 text-xs text-[#B58900] dark:text-[#E8B400] font-semibold">
+              <div className="flex items-center gap-1.5 text-xs text-[#9E7412] dark:text-[#DFB247] font-semibold">
                 <ShieldCheck size={14} />
                 <span>First-time player setup</span>
               </div>
@@ -171,7 +171,7 @@ export function OnboardingModal({
                   type="button"
                   onClick={handleCheckAvailability}
                   disabled={checking}
-                  className="px-3.5 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400] whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#DFB247] whitespace-nowrap shrink-0"
                 >
                   {checking ? 'Checking...' : 'Check'}
                 </button>
@@ -247,7 +247,7 @@ export function OnboardingModal({
                 type="checkbox"
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
-                className="mt-0.5 accent-[#E8B400]"
+                className="mt-0.5 accent-[#DFB247]"
               />
               <span>
                 I agree to IND Chess Fair Play guidelines (no engine assistance during online games, respectful chat) and terms of use.
@@ -264,14 +264,14 @@ export function OnboardingModal({
               <button
                 type="button"
                 onClick={onCancelSignOut}
-                className="px-4 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#E8B400]"
+                className="px-4 py-2.5 rounded-lg border border-[#E5E5E2] dark:border-[#262A34] text-xs font-semibold hover:border-[#DFB247]"
               >
                 Sign out
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-sm font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-sm font-bold shadow-[0_2px_0_#8A6512] disabled:opacity-50"
               >
                 {submitting && <Loader2 size={15} className="animate-spin" />}
                 Complete setup

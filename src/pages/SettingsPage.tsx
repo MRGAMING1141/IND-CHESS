@@ -89,7 +89,7 @@ export function SettingsPage() {
       </div>
 
       {/* Appearance & Board */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-5">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-5">
         <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#FAF5E8]">
           Appearance &amp; Board
         </h2>
@@ -135,7 +135,7 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424]">
+        <div className="pt-4 border-t border-[#ECECE8] dark:border-[#D8B24C]/15">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
               Chessboard theme
@@ -146,7 +146,7 @@ export function SettingsPage() {
                 chessSound.playUiClick();
                 setPage('Shop');
               }}
-              className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+              className="text-xs font-semibold text-[#9E7412] dark:text-[#DFB247] hover:underline"
             >
               More boards in Shop →
             </button>
@@ -171,8 +171,8 @@ export function SettingsPage() {
                   }}
                   className={`p-3 rounded-xl border text-left transition-colors ${
                     active
-                      ? 'border-[#E8B400] bg-[#E8B400]/10 dark:bg-[#1E1E1E]'
-                      : 'border-[#E5E5E2] dark:border-[#2A2A2A] hover:border-[#9CA3AF]'
+                      ? 'border-[#DFB247] bg-[#DFB247]/10 dark:bg-[#1E1E1E]'
+                      : 'border-[#E5E5E2] dark:border-[#D8B24C]/18 hover:border-[#9CA3AF]'
                   }`}
                 >
                   <div className="grid grid-cols-2 w-12 h-12 rounded-md overflow-hidden border border-black/10 mb-2">
@@ -190,9 +190,9 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] flex items-center justify-between gap-4">
+        <div className="pt-4 border-t border-[#ECECE8] dark:border-[#D8B24C]/15 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <Grid size={16} className="text-[#E8B400] shrink-0" />
+            <Grid size={16} className="text-[#DFB247] shrink-0" />
             <div>
               <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Board coordinates
@@ -210,7 +210,7 @@ export function SettingsPage() {
             }}
             className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
               prefs.showCoordinates
-                ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400]'
+                ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#9E7412] dark:text-[#DFB247]'
                 : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
             }`}
           >
@@ -220,7 +220,7 @@ export function SettingsPage() {
       </section>
 
       {/* Piece Movement Animation */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-2.5">
           <Wand2 size={18} className="text-[#A87B16] dark:text-[#F2CF6C] mt-0.5 shrink-0" />
           <div>
@@ -255,8 +255,8 @@ export function SettingsPage() {
                 }}
                 className={`min-h-[56px] p-3.5 rounded-xl border text-left transition-colors ${
                   active
-                    ? 'border-[#E8B400] bg-[#E8B400]/10 dark:bg-[#1E1E1E]'
-                    : 'border-[#E5E5E2] dark:border-[#2A2A2A] hover:border-[#9CA3AF]'
+                    ? 'border-[#DFB247] bg-[#DFB247]/10 dark:bg-[#1E1E1E]'
+                    : 'border-[#E5E5E2] dark:border-[#D8B24C]/18 hover:border-[#9CA3AF]'
                 }`}
               >
                 <div className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
@@ -270,7 +270,7 @@ export function SettingsPage() {
           })}
         </div>
 
-        <div className="pt-3 border-t border-[#ECECE8] dark:border-[#242424] grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="pt-3 border-t border-[#ECECE8] dark:border-[#D8B24C]/15 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
             <div className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
               Reel Mode (Viral Chess FX)
@@ -278,7 +278,7 @@ export function SettingsPage() {
             <p className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
               Auto = ON for Puzzles, Lessons &amp; Analysis; OFF for Online Rated &amp; Computer.
             </p>
-            <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] p-1 bg-[#F5F5F3] dark:bg-[#101010]">
+            <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/18 p-1 bg-[#F5F5F3] dark:bg-[#101010]">
               {(['auto', 'on', 'off'] as ReelModePreference[]).map((mode) => (
                 <button
                   key={mode}
@@ -292,7 +292,7 @@ export function SettingsPage() {
                   }}
                   className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold uppercase transition-colors ${
                     (prefs.reelMode ?? 'auto') === mode
-                      ? 'bg-[#E8B400] text-[#0F0F0F]'
+                      ? 'bg-[#DFB247] text-[#111610]'
                       : 'text-[#52555E] dark:text-[#9CA3AF]'
                   }`}
                 >
@@ -309,7 +309,7 @@ export function SettingsPage() {
             <p className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
               Fast keeps moves snappy under 200ms; Cinematic emphasizes tactical pops.
             </p>
-            <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] p-1 bg-[#F5F5F3] dark:bg-[#101010]">
+            <div className="inline-flex rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/18 p-1 bg-[#F5F5F3] dark:bg-[#101010]">
               {(['fast', 'cinematic'] as ReelSpeedMode[]).map((spd) => (
                 <button
                   key={spd}
@@ -323,7 +323,7 @@ export function SettingsPage() {
                   }}
                   className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold capitalize transition-colors ${
                     (prefs.reelSpeed ?? 'fast') === spd
-                      ? 'bg-[#E8B400] text-[#0F0F0F]'
+                      ? 'bg-[#DFB247] text-[#111610]'
                       : 'text-[#52555E] dark:text-[#9CA3AF]'
                   }`}
                 >
@@ -348,7 +348,7 @@ export function SettingsPage() {
         {/* Compact Active Loadout Summary (Zero Shop Prices / Zero Clutter) */}
         <div
           data-testid="settings-active-loadout"
-          className="pt-4 border-t border-[#ECECE8] dark:border-[#242424] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="pt-4 border-t border-[#ECECE8] dark:border-[#D8B24C]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="space-y-2 flex-1 min-w-0">
             <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
@@ -388,7 +388,7 @@ export function SettingsPage() {
               chessSound.playUiClick();
               setPage('Shop');
             }}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shrink-0 self-start sm:self-center whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold shrink-0 self-start sm:self-center whitespace-nowrap"
           >
             <ShoppingBag size={14} /> Customize in Shop
           </button>
@@ -396,11 +396,11 @@ export function SettingsPage() {
       </section>
 
       {/* Sound Effects & Volume */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-5">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             {prefs.soundEnabled ? (
-              <Volume2 size={18} className="text-[#E8B400] shrink-0" />
+              <Volume2 size={18} className="text-[#DFB247] shrink-0" />
             ) : (
               <VolumeX size={18} className="text-[#717580] shrink-0" />
             )}
@@ -427,7 +427,7 @@ export function SettingsPage() {
             }}
             className={`min-h-[42px] px-4 py-2 rounded-lg text-xs font-bold border transition-colors shrink-0 ${
               prefs.soundEnabled
-                ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400]'
+                ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#9E7412] dark:text-[#DFB247]'
                 : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
             }`}
           >
@@ -440,7 +440,7 @@ export function SettingsPage() {
             <label htmlFor="sound-volume-slider" className="font-semibold text-[#141518] dark:text-[#F4F5F7]">
               Master volume
             </label>
-            <span className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400]">
+            <span className="font-mono-num font-bold text-[#9E7412] dark:text-[#DFB247]">
               {prefs.soundEnabled ? `${volumePct}%` : 'Muted'}
             </span>
           </div>
@@ -459,7 +459,7 @@ export function SettingsPage() {
             }}
             onMouseUp={() => chessSound.playMove()}
             onTouchEnd={() => chessSound.playMove()}
-            className="w-full accent-[#E8B400] cursor-pointer disabled:opacity-40"
+            className="w-full accent-[#DFB247] cursor-pointer disabled:opacity-40"
           />
         </div>
 
@@ -469,7 +469,7 @@ export function SettingsPage() {
             type="button"
             disabled={!prefs.soundEnabled}
             onClick={() => chessSound.playMove()}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#132920] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
           >
             Move (tok)
           </button>
@@ -477,7 +477,7 @@ export function SettingsPage() {
             type="button"
             disabled={!prefs.soundEnabled}
             onClick={() => chessSound.playCapture()}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#132920] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
           >
             Capture
           </button>
@@ -485,7 +485,7 @@ export function SettingsPage() {
             type="button"
             disabled={!prefs.soundEnabled}
             onClick={() => chessSound.playCheck()}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#132920] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
           >
             Check
           </button>
@@ -493,7 +493,7 @@ export function SettingsPage() {
             type="button"
             disabled={!prefs.soundEnabled}
             onClick={() => chessSound.playCheckmate(true)}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#222222] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F0F0EC] dark:bg-[#132920] hover:bg-[#E4E4DE] dark:hover:bg-[#2B2B2B] text-xs font-semibold disabled:opacity-40"
           >
             Checkmate
           </button>
@@ -501,7 +501,7 @@ export function SettingsPage() {
       </section>
 
       {/* Keyboard Shortcuts */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 sm:p-6">
         <KeyboardShortcutsEditor
           shortcuts={prefs.shortcuts}
           enabled={prefs.shortcutsEnabled}
@@ -511,7 +511,7 @@ export function SettingsPage() {
       </section>
 
       {/* Account & Session Management */}
-      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 sm:p-6 space-y-4">
         <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
           Account &amp; Session
         </h2>
@@ -531,7 +531,7 @@ export function SettingsPage() {
                   chessSound.playUiClick();
                   void handleLogout();
                 }}
-                className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
+                className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
               >
                 <LogOut size={14} /> Sign out
               </button>
@@ -558,7 +558,7 @@ export function SettingsPage() {
                 chessSound.playUiClick();
                 void handleGoogleLogin();
               }}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold"
             >
               Continue with Google
             </button>
@@ -574,7 +574,7 @@ export function SettingsPage() {
           aria-modal="true"
           aria-labelledby="delete-account-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-6 space-y-4">
             <div className="flex items-center gap-2.5 text-rose-600 dark:text-rose-400">
               <AlertTriangle size={20} />
               <h3 id="delete-account-title" className="text-lg font-semibold">

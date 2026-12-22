@@ -302,7 +302,7 @@ export default function App() {
           <Icon
             size={17}
             className={`shrink-0 ${
-              active ? 'text-[#8F6A00] dark:text-[#E5B200]' : 'text-[#737882] dark:text-[#767D8A]'
+              active ? 'text-[#8F6A00] dark:text-[#DFB247]' : 'text-[#737882] dark:text-[#767D8A]'
             }`}
           />
           <span>{item.label}</span>
@@ -310,14 +310,14 @@ export default function App() {
         {item.id === 'Missions' && claimableMissionsCount > 0 ? (
           <span
             data-testid="nav-missions-ready-badge"
-            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E5B200] text-[#0F0F0F]"
+            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#DFB247] text-[#111610]"
           >
             {claimableMissionsCount}
           </span>
         ) : isFriends && profile && pendingFriendReqCount > 0 ? (
           <span
             data-testid="nav-friends-pending-badge"
-            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E8B400] text-[#0F0F0F]"
+            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#DFB247] text-[#111610]"
           >
             {pendingFriendReqCount}
           </span>
@@ -335,13 +335,11 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden text-[#161A18] dark:text-[#F3EFE4] flex">
-      {/* Ambient Heritage Emerald, Walnut & Candlelit Brass Lighting Layer */}
+      {/* Subtle Heritage Emerald & Brass Ambient Layer */}
       <div className="ind-ambient-backdrop" aria-hidden="true">
-        <span className="ind-mote w-1.5 h-1.5 left-[14%] bottom-[16%]" style={{ animationDelay: '0s', animationDuration: '19s' }} />
-        <span className="ind-mote w-1 h-1 left-[38%] bottom-[10%]" style={{ animationDelay: '4s', animationDuration: '23s' }} />
-        <span className="ind-mote w-2 h-2 left-[62%] bottom-[22%]" style={{ animationDelay: '2s', animationDuration: '21s' }} />
-        <span className="ind-mote w-1 h-1 left-[82%] bottom-[12%]" style={{ animationDelay: '7s', animationDuration: '17s' }} />
-        <span className="ind-mote w-1.5 h-1.5 left-[91%] bottom-[28%]" style={{ animationDelay: '11s', animationDuration: '25s' }} />
+        <span className="ind-mote w-1 h-1 left-[18%] bottom-[16%]" style={{ animationDelay: '0s', animationDuration: '22s' }} />
+        <span className="ind-mote w-1.5 h-1.5 left-[64%] bottom-[22%]" style={{ animationDelay: '5s', animationDuration: '26s' }} />
+        <span className="ind-mote w-1 h-1 left-[86%] bottom-[14%]" style={{ animationDelay: '10s', animationDuration: '24s' }} />
       </div>
 
       {/* Frosted Glass Left Navigation Rail (Desktop) */}
@@ -370,7 +368,7 @@ export default function App() {
 
         {/* Clean Guest Sign-In / Theme Utility Footer inside Rail */}
         {!profile && (
-          <div className="p-3 border-t border-[#ECECE8] dark:border-[#222222]">
+          <div className="p-3 border-t border-[#ECECE8] dark:border-[#D8B24C]/14">
             <button
               type="button"
               onClick={() => {
@@ -408,7 +406,7 @@ export default function App() {
               className="ind-glass-card fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border p-3.5 z-50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#222222]">
+              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#D8B24C]/14">
                 <span className="text-xs font-semibold">Notifications</span>
                 <div className="flex items-center gap-2">
                   {notifications.some((n) => !n.read) && (
@@ -419,7 +417,7 @@ export default function App() {
                         await markAllNotificationsRead(unreadIds);
                         await refreshNotifications();
                       }}
-                      className="text-[11px] font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline"
+                      className="text-[11px] font-semibold text-[#8F6A00] dark:text-[#DFB247] hover:underline"
                     >
                       Mark all read
                     </button>
@@ -439,7 +437,7 @@ export default function App() {
                   You are all caught up.
                 </p>
               ) : (
-                <ul className="max-h-72 overflow-y-auto divide-y divide-[#ECECE8] dark:divide-[#222222]">
+                <ul className="max-h-72 overflow-y-auto divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
                   {notifications.map((n) => (
                     <li key={n.id} className="py-2.5 space-y-1">
                       <div className="flex items-start justify-between gap-2">
@@ -497,7 +495,7 @@ export default function App() {
                                 setBusyNotifId(null);
                               }
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-[11px] font-bold disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-[11px] font-bold disabled:opacity-50"
                           >
                             <Check size={12} /> Accept
                           </button>
@@ -521,7 +519,7 @@ export default function App() {
                                 setBusyNotifId(null);
                               }
                             }}
-                            className="px-2.5 py-1 rounded-md border border-[#D8D8D4] dark:border-[#2C2C2C] text-[11px] font-semibold disabled:opacity-50"
+                            className="px-2.5 py-1 rounded-md border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-[11px] font-semibold disabled:opacity-50"
                           >
                             Decline
                           </button>
@@ -532,7 +530,7 @@ export default function App() {
                               setNotifOpen(false);
                               setPage('Friends');
                             }}
-                            className="text-[11px] font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline ml-auto"
+                            className="text-[11px] font-semibold text-[#8F6A00] dark:text-[#DFB247] hover:underline ml-auto"
                           >
                             View Friends
                           </button>
@@ -573,7 +571,7 @@ export default function App() {
                               setBusyNotifId(null);
                             }
                           }}
-                          className="text-xs font-semibold text-[#8F6A00] dark:text-[#E8B400] hover:underline disabled:opacity-50"
+                          className="text-xs font-semibold text-[#8F6A00] dark:text-[#DFB247] hover:underline disabled:opacity-50"
                         >
                           {busyNotifId === n.id ? 'Joining match...' : 'Accept & join match'}
                         </button>
@@ -589,7 +587,7 @@ export default function App() {
         {/* Full-Height Spacious Main Arena (Banned/Suspended Guard: allowIfBanned = true ONLY on /ticket routes) */}
         <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-5 lg:py-8 pb-24 lg:pb-12">
           {isRestrictedAccount && page !== 'Tickets' ? (
-            <div className="max-w-lg mx-auto rounded-2xl border border-rose-500/40 bg-white dark:bg-[#161616] p-6 sm:p-8 text-center space-y-4">
+            <div className="max-w-lg mx-auto rounded-2xl border border-rose-500/40 bg-white dark:bg-[#0D1C16]/88 p-6 sm:p-8 text-center space-y-4">
               <ShieldAlert size={34} className="mx-auto text-rose-500" />
               <h1 className="font-display text-2xl font-bold text-[#141518] dark:text-[#F4F5F7]">
                 Account {profile?.status === 'banned' ? 'Banned' : 'Suspended'}
@@ -601,14 +599,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateTicket('/ticket')}
-                  className="px-4 py-2.5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                  className="px-4 py-2.5 rounded-xl bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold"
                 >
                   Submit Appeal (/ticket)
                 </button>
                 <button
                   type="button"
                   onClick={() => navigateTicket('/ticket/status')}
-                  className="px-4 py-2.5 rounded-xl border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                  className="px-4 py-2.5 rounded-xl border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-xs font-semibold"
                 >
                   View Appeal Status
                 </button>
@@ -684,7 +682,7 @@ export default function App() {
               onClick={() => handleNavigate(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                 active
-                  ? 'text-[#8F6A00] dark:text-[#E5B200] font-semibold'
+                  ? 'text-[#8F6A00] dark:text-[#DFB247] font-semibold'
                   : 'text-[#52555E] dark:text-[#8E93A0]'
               }`}
             >
@@ -701,7 +699,7 @@ export default function App() {
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             mobileMenuOpen
-              ? 'text-[#8F6A00] dark:text-[#E5B200] font-semibold'
+              ? 'text-[#8F6A00] dark:text-[#DFB247] font-semibold'
               : 'text-[#52555E] dark:text-[#8E93A0]'
           }`}
         >
@@ -710,19 +708,23 @@ export default function App() {
         </button>
       </nav>
 
-      {/* Mobile "More" Sheet */}
+      {/* Mobile "More" Sheet — Heritage Emerald Glass */}
       {mobileMenuOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/60 flex items-end"
+          className="lg:hidden fixed inset-0 z-40 bg-[#050C09]/68 backdrop-blur-[4px] flex items-end"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full rounded-t-xl bg-white dark:bg-[#16191D] border-t border-[#DFDDD5] dark:border-[#2C323B] p-5 pb-8 space-y-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="More navigation"
+            className="w-full rounded-t-2xl bg-[#F7F2E7]/96 dark:bg-[#0B1B15]/96 backdrop-blur-2xl border-t border-[#9E7412]/28 dark:border-[#DFB247]/22 px-5 pt-3 pb-7 space-y-4 shadow-[0_-18px_48px_-14px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="mx-auto w-10 h-1 rounded-full bg-[#9E7412]/30 dark:bg-[#DFB247]/25" aria-hidden="true" />
+            <div className="flex items-center justify-between pb-1 border-b border-[#8C6C2A]/16 dark:border-[#D8B24C]/14">
               <BrandLogo size="sm" showWordmark />
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   aria-label={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -730,7 +732,7 @@ export default function App() {
                     chessSound.playUiClick();
                     updatePreferences({ theme: prefs.theme === 'dark' ? 'light' : 'dark' });
                   }}
-                  className="p-2 rounded-lg bg-[#F5F5F3] dark:bg-[#121212] text-[#52555E] dark:text-[#9CA3AF]"
+                  className="p-2 rounded-lg border border-[#8C6C2A]/20 dark:border-[#D8B24C]/18 bg-[#EFE8D9]/80 dark:bg-[#12261E]/85 text-[#49534E] dark:text-[#C5D1CA] hover:border-[#DFB247]/40 transition-colors"
                 >
                   {prefs.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
                 </button>
@@ -738,47 +740,67 @@ export default function App() {
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close menu"
-                  className="p-2 rounded-lg text-[#52555E] dark:text-[#9CA3AF]"
+                  className="p-2 rounded-lg border border-transparent hover:border-[#8C6C2A]/20 dark:hover:border-[#D8B24C]/18 text-[#49534E] dark:text-[#9CB0A6] hover:text-[#16201B] dark:hover:text-[#F4EFE2] transition-colors"
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {navItems
-                .filter((item) => !['Home', 'Play', 'Shop', 'Puzzles'].includes(item.id))
-                .map((item) => {
-                  const Icon = item.icon;
-                  const active = page === item.id;
-                  const isFriends = item.id === 'Friends';
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onMouseEnter={() => prefetchPage(item.id)}
-                      onFocus={() => prefetchPage(item.id)}
-                      onClick={() => handleNavigate(item.id)}
-                      className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-sm font-medium ${
-                        active
-                          ? 'bg-[#EAEAE6] dark:bg-[#222222] text-[#141518] dark:text-white font-semibold'
-                          : 'bg-[#F5F5F3] dark:bg-[#121212] text-[#52555E] dark:text-[#9CA3AF]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon size={16} />
-                        <span>{item.label}</span>
-                      </span>
-                      {isFriends && profile && pendingFriendReqCount > 0 ? (
-                        <span className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E8B400] text-[#0F0F0F]">
-                          {pendingFriendReqCount}
+            {(() => {
+              const moreItems = navItems.filter(
+                (item) => !['Home', 'Play', 'Shop', 'Puzzles'].includes(item.id),
+              );
+              const hasOddTail = moreItems.length % 2 === 1;
+              return (
+                <div className="grid grid-cols-2 gap-2">
+                  {moreItems.map((item, idx) => {
+                    const Icon = item.icon;
+                    const active = page === item.id;
+                    const isFriends = item.id === 'Friends';
+                    const isOddLast = hasOddTail && idx === moreItems.length - 1;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseEnter={() => prefetchPage(item.id)}
+                        onFocus={() => prefetchPage(item.id)}
+                        onClick={() => handleNavigate(item.id)}
+                        className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl border text-sm transition-all ${
+                          isOddLast ? 'col-span-2' : ''
+                        } ${
+                          active
+                            ? 'bg-[#E4B43B]/16 dark:bg-[#E4B43B]/14 border-[#C9971F]/38 dark:border-[#DFB247]/34 text-[#16201B] dark:text-[#F7F1E2] font-semibold'
+                            : 'bg-[#EFE8D9]/75 dark:bg-[#10231C]/82 border-[#8C6C2A]/16 dark:border-[#D8B24C]/14 text-[#3F4A44] dark:text-[#C0CFC7] hover:bg-[#E8DFCC] dark:hover:bg-[#163026] font-medium'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon
+                            size={16}
+                            className={
+                              active
+                                ? 'text-[#9E7412] dark:text-[#DFB247] shrink-0'
+                                : 'text-[#6B7670] dark:text-[#86A094] shrink-0'
+                            }
+                          />
+                          <span className="truncate">{item.label}</span>
                         </span>
-                      ) : isFriends && profile ? (
-                        <span className="font-mono-num text-xs opacity-75">{friendsCount}</span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-            </div>
+                        {isFriends && profile && pendingFriendReqCount > 0 ? (
+                          <span className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#E4B43B] text-[#111610]">
+                            {pendingFriendReqCount}
+                          </span>
+                        ) : isFriends && profile ? (
+                          <span className="font-mono-num text-xs opacity-75">{friendsCount}</span>
+                        ) : isOddLast && item.id === 'Tickets' ? (
+                          <span className="text-[11px] text-[#6B7670] dark:text-[#7E968A] font-normal">
+                            Support &amp; appeals
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
             {!profile && (
               <button
                 type="button"
@@ -787,7 +809,7 @@ export default function App() {
                   setMobileMenuOpen(false);
                   void handleGoogleLogin();
                 }}
-                className="w-full py-3 rounded-xl bg-[#E8B400] text-[#0F0F0F] text-sm font-bold"
+                className="ind-cta-brass w-full py-3 rounded-xl text-sm font-bold cursor-pointer"
               >
                 Sign in with Google
               </button>
@@ -814,12 +836,12 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-[70] max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-lg shadow-lg border text-xs font-semibold pointer-events-none ${
+          className={`fixed top-16 left-1/2 -translate-x-1/2 lg:top-auto lg:left-auto lg:translate-x-0 lg:bottom-6 lg:right-4 z-[70] max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-2.5 rounded-xl shadow-lg backdrop-blur-xl border text-xs font-semibold pointer-events-none ${
             toast.tone === 'error'
-              ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+              ? 'bg-rose-50/95 dark:bg-rose-950/90 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
               : toast.tone === 'success'
-                ? 'bg-white dark:bg-[#16191D] border-[#E5B200] text-[#16181C] dark:text-[#F0F1F3]'
-                : 'bg-white dark:bg-[#16191D] border-[#DFDDD5] dark:border-[#2C323B] text-[#16181C] dark:text-[#F0F1F3]'
+                ? 'bg-[#F8F3E8]/95 dark:bg-[#0D1E17]/94 border-[#C9971F]/45 dark:border-[#DFB247]/38 text-[#16201B] dark:text-[#F4EFE2]'
+                : 'bg-[#F8F3E8]/95 dark:bg-[#0D1E17]/94 border-[#8C6C2A]/24 dark:border-[#D8B24C]/22 text-[#16201B] dark:text-[#F4EFE2]'
           }`}
         >
           {toast.text}

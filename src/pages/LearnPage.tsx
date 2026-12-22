@@ -171,7 +171,7 @@ export function LearnPage() {
             />
           </div>
 
-          <div className="md:col-span-5 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 space-y-4">
+          <div className="md:col-span-5 rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight p-5 space-y-4">
             <div className="text-xs font-mono-num text-[#9B7210] dark:text-[#F2CF6C] font-semibold">
               Lesson {selectedLesson.number} · {selectedLesson.category}
             </div>
@@ -188,7 +188,7 @@ export function LearnPage() {
                   key={i}
                   className="text-xs sm:text-[13px] text-[#272930] dark:text-[#D1D5DB] leading-relaxed flex gap-2.5 pt-2"
                 >
-                  <span className="font-mono-num text-[#B58900] dark:text-[#E8B400] font-semibold shrink-0">
+                  <span className="font-mono-num text-[#9E7412] dark:text-[#DFB247] font-semibold shrink-0">
                     {i + 1}.
                   </span>
                   <span>{pt}</span>
@@ -202,7 +202,7 @@ export function LearnPage() {
                   ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                   : feedback.tone === 'retry'
                     ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                    : 'bg-white dark:bg-[#161616] border border-[#E5E5E2] dark:border-[#242424]'
+                    : 'bg-white dark:bg-[#0D1C16]/88 border border-[#E5E5E2] dark:border-[#D8B24C]/15'
               }`}
             >
               <div className="font-bold mb-0.5">
@@ -233,7 +233,7 @@ export function LearnPage() {
         </section>
 
         {/* Frosted Glass Curriculum Index */}
-        <aside className="lg:col-span-4 rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-4 space-y-2.5">
+        <aside className="lg:col-span-4 rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight p-4 space-y-2.5">
           <div className="text-xs font-semibold uppercase tracking-wider text-[#60656E] dark:text-[#C8B98B] px-2 pt-1">
             Curriculum (01 → 09)
           </div>

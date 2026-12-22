@@ -264,7 +264,7 @@ export function FriendsPage() {
             roundedClass="rounded-xl"
           />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-[#141518] dark:text-[#F4F5F7] group-hover:text-[#9E7412] dark:group-hover:text-[#DFB247]">
               <span className="truncate">{u.displayName}</span>
               {u.verified && <VerifiedBadge size={15} />}
               {u.creatorTick && <CreatorBadge size={15} />}
@@ -282,7 +282,7 @@ export function FriendsPage() {
           <button
             type="button"
             onClick={() => setSelectedPlayer(u)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400]"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-xs font-semibold hover:border-[#DFB247]"
           >
             <UserRound size={13} /> Profile
           </button>
@@ -297,7 +297,7 @@ export function FriendsPage() {
                 <button
                   type="button"
                   onClick={() => void handleRespond(incomingReq, true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold"
                 >
                   <Check size={13} /> Accept
                 </button>
@@ -305,7 +305,7 @@ export function FriendsPage() {
                 <button
                   type="button"
                   onClick={() => void handleCancelOutgoing(outgoingReq)}
-                  className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]"
+                  className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]"
                 >
                   Sent · Cancel
                 </button>
@@ -313,7 +313,7 @@ export function FriendsPage() {
                 <button
                   type="button"
                   onClick={() => void handleAddFriend(u)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/10"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DFB247] text-[#9E7412] dark:text-[#DFB247] text-xs font-semibold hover:bg-[#DFB247]/10"
                 >
                   <UserPlus size={13} /> Add friend
                 </button>
@@ -394,19 +394,19 @@ export function FriendsPage() {
         data-testid="friends-counter"
         className="grid grid-cols-3 gap-3"
       >
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight px-4 py-3.5">
           <div className="text-[11px] uppercase tracking-wider font-medium text-[#52555E] dark:text-[#A9B5AE]">Friends</div>
           <div className="font-mono-num text-2xl font-bold text-[#141518] dark:text-[#FAF5E8] mt-0.5">
             {profile ? friends.length : friendsCount}
           </div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight px-4 py-3.5">
           <div className="text-[11px] uppercase tracking-wider font-medium text-[#52555E] dark:text-[#A9B5AE]">Online Now</div>
           <div className="font-mono-num text-2xl font-bold text-[#176849] dark:text-[#4EC290] mt-0.5">
             {friends.filter((f) => f.peerProfile && isPlayerOnline(f.peerProfile.isOnline, f.peerProfile.lastSeenAt)).length}
           </div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight px-4 py-3.5">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight px-4 py-3.5">
           <div className="text-[11px] uppercase tracking-wider font-medium text-[#52555E] dark:text-[#A9B5AE]">Pending Requests</div>
           <div className="font-mono-num text-2xl font-bold text-[#9B7210] dark:text-[#F2CF6C] mt-0.5">
             {profile ? incoming.length : pendingFriendReqCount}
@@ -459,7 +459,7 @@ export function FriendsPage() {
       {/* Player Search Bar (works for guests too so anyone can search & view profiles) */}
       <form
         onSubmit={handleSearch}
-        className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 flex gap-2"
+        className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-4 flex gap-2"
       >
         <div className="relative flex-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#52555E] dark:text-[#9CA3AF]" />
@@ -469,13 +469,13 @@ export function FriendsPage() {
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by username or name (e.g. IND_CHESS)..."
             aria-label="Search player username or name"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-base sm:text-sm"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#0A1712] text-base sm:text-sm"
           />
         </div>
         <button
           type="submit"
           disabled={searching}
-          className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap shrink-0"
+          className="px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold whitespace-nowrap shrink-0"
         >
           {searching ? 'Searching...' : 'Search'}
         </button>
@@ -483,7 +483,7 @@ export function FriendsPage() {
 
       {/* Search Results */}
       {hasSearched && (
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 space-y-2">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-4 space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">
               Search results ({results.length})
@@ -505,7 +505,7 @@ export function FriendsPage() {
               No active players matched “{searchTerm}”.
             </p>
           ) : (
-            <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+            <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
               {results.map((u) => renderPlayerRow(u))}
             </ul>
           )}
@@ -513,9 +513,9 @@ export function FriendsPage() {
       )}
 
       {!profile && (
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Users size={24} className="text-[#E8B400] shrink-0" />
+            <Users size={24} className="text-[#DFB247] shrink-0" />
             <div>
               <h2 className="text-base font-semibold">Sign in to add friends and send challenges</h2>
               <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
@@ -526,7 +526,7 @@ export function FriendsPage() {
           <button
             type="button"
             onClick={() => void handleGoogleLogin()}
-            className="px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold whitespace-nowrap shrink-0 self-start sm:self-center"
+            className="px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold whitespace-nowrap shrink-0 self-start sm:self-center"
           >
             Continue with Google
           </button>
@@ -536,7 +536,7 @@ export function FriendsPage() {
       {profile && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Friends List */}
-          <section className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5">
+          <section className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold">Your Friends ({friends.length})</h2>
               {loading && <Loader2 size={16} className="animate-spin text-[#52555E]" />}
@@ -546,7 +546,7 @@ export function FriendsPage() {
                 No friends connected yet. Share your Friend QR code or search by username above.
               </p>
             ) : (
-              <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+              <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
                 {friends.map((f) => {
                   const peerUid = f.uidA === profile.uid ? f.uidB : f.uidA;
                   const peerName = f.uidA === profile.uid ? f.usernameB : f.usernameA;
@@ -567,7 +567,7 @@ export function FriendsPage() {
                         />
                         <div className="min-w-0">
                           <div className="text-sm font-semibold flex items-center gap-1.5">
-                            <span className="truncate group-hover:text-[#B58900] dark:group-hover:text-[#E8B400]">
+                            <span className="truncate group-hover:text-[#9E7412] dark:group-hover:text-[#DFB247]">
                               {peer?.displayName || peerName}
                             </span>
                             {peer?.verified && <VerifiedBadge size={15} />}
@@ -589,7 +589,7 @@ export function FriendsPage() {
                         <button
                           type="button"
                           onClick={() => void openProfileByUid(peerUid, peer)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-xs font-semibold"
                         >
                           <UserRound size={13} /> Profile
                         </button>
@@ -602,7 +602,7 @@ export function FriendsPage() {
                               allowChallenges: peer?.allowChallenges,
                             })
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold"
                         >
                           <Swords size={13} />
                           Challenge
@@ -611,7 +611,7 @@ export function FriendsPage() {
                           type="button"
                           aria-label={`Remove ${peerName}`}
                           onClick={() => void handleRemoveFriend(f)}
-                          className="p-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-[#52555E] hover:text-red-500"
+                          className="p-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-[#52555E] hover:text-red-500"
                         >
                           <UserMinus size={14} />
                         </button>
@@ -624,13 +624,13 @@ export function FriendsPage() {
           </section>
 
           {/* Pending Requests */}
-          <section className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4">
+          <section className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 space-y-4">
             <div>
               <h2 className="text-base font-semibold mb-2">Incoming Requests ({incoming.length})</h2>
               {incoming.length === 0 ? (
                 <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">No pending incoming requests.</p>
               ) : (
-                <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+                <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
                   {incoming.map((req) => (
                     <li key={req.id} className="py-2.5 flex items-center justify-between gap-2">
                       <button
@@ -645,7 +645,7 @@ export function FriendsPage() {
                           type="button"
                           onClick={() => void handleRespond(req, true)}
                           aria-label={`Accept ${req.fromUsername}`}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#DFB247] text-[#111610] text-xs font-bold inline-flex items-center gap-1"
                         >
                           <Check size={13} /> Accept
                         </button>
@@ -653,7 +653,7 @@ export function FriendsPage() {
                           type="button"
                           onClick={() => void handleRespond(req, false)}
                           aria-label={`Reject ${req.fromUsername}`}
-                          className="p-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C]"
+                          className="p-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18"
                         >
                           <X size={14} />
                         </button>
@@ -664,12 +664,12 @@ export function FriendsPage() {
               )}
             </div>
 
-            <div className="pt-3 border-t border-[#ECECE8] dark:border-[#242424]">
+            <div className="pt-3 border-t border-[#ECECE8] dark:border-[#D8B24C]/15">
               <h3 className="text-sm font-semibold mb-2">Outgoing ({outgoing.length})</h3>
               {outgoing.length === 0 ? (
                 <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">No outgoing friend requests.</p>
               ) : (
-                <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+                <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
                   {outgoing.map((req) => (
                     <li key={req.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                       <button
@@ -696,7 +696,7 @@ export function FriendsPage() {
       )}
 
       {/* Discover Players */}
-      <section className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5">
+      <section className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-base font-semibold">Discover IND Chess Players</h2>

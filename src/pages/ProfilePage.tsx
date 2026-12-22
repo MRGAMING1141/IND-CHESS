@@ -157,7 +157,7 @@ export function ProfilePage() {
         {/* Guest Career Overview Card */}
         <section
           data-testid="profile-overview-card"
-          className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
+          className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
@@ -208,7 +208,7 @@ export function ProfilePage() {
         {/* Daily Puzzle Streak Card for Guest Profile */}
         <section
           data-testid="profile-daily-streak-card"
-          className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
+          className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -459,7 +459,7 @@ export function ProfilePage() {
       {/* Career Overview Strip (Highest ELO, Win Streaks, Win Rate, Puzzles & Lessons) */}
       <section
         data-testid="profile-overview-card"
-        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
+        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
@@ -489,7 +489,7 @@ export function ProfilePage() {
             <div className="text-[11px] uppercase tracking-wider text-[#60656E] dark:text-[#969DA9]">
               Best Win Streak
             </div>
-            <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#E5B200] inline-flex items-center gap-1 mt-0.5">
+            <div className="font-mono-num text-xl font-bold text-[#8F6A00] dark:text-[#DFB247] inline-flex items-center gap-1 mt-0.5">
               <Flame size={16} /> {highestWinStreak}
             </div>
             <div className="text-xs text-[#60656E] dark:text-[#969DA9] font-mono-num">
@@ -563,7 +563,7 @@ export function ProfilePage() {
         return (
           <section
             data-testid="profile-creator-perks-card"
-            className="rounded-2xl border border-[#E8B400]/60 bg-white dark:bg-[#161616] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+            className="rounded-2xl border border-[#DFB247]/60 bg-white dark:bg-[#0D1C16]/88 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
           >
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -574,7 +574,7 @@ export function ProfilePage() {
               </div>
               <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] flex flex-wrap items-center gap-1.5">
                 <span>Monthly creator stipend:</span>
-                <strong className="inline-flex items-center gap-1 text-[#B58900] dark:text-[#E8B400]">
+                <strong className="inline-flex items-center gap-1 text-[#9E7412] dark:text-[#DFB247]">
                   <CoinIcon size={14} /> +40,000 Coins
                 </strong>
                 <span>&amp;</span>
@@ -587,7 +587,7 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center gap-4 shrink-0">
               <div>
                 <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0]">Next reward</div>
-                <div className="font-mono-num text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+                <div className="font-mono-num text-xs font-bold text-[#9E7412] dark:text-[#DFB247]">
                   {nextClaimDate}
                 </div>
               </div>
@@ -617,7 +617,7 @@ export function ProfilePage() {
       {/* Daily Puzzle Streak & Bonus Dashboard Section */}
       <section
         data-testid="profile-daily-streak-card"
-        className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card ind-spotlight p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card ind-spotlight p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -679,10 +679,10 @@ export function ProfilePage() {
         <div className="lg:col-span-7 space-y-6">
           <form
             onSubmit={handleSaveProfile}
-            className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-4"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 space-y-4"
           >
             <div className="flex items-center gap-2">
-              <Edit3 size={16} className="text-[#B58900] dark:text-[#E8B400]" />
+              <Edit3 size={16} className="text-[#9E7412] dark:text-[#DFB247]" />
               <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Edit profile
               </h2>
@@ -748,7 +748,7 @@ export function ProfilePage() {
                   type="checkbox"
                   checked={allowChallenges}
                   onChange={(e) => setAllowChallenges(e.target.checked)}
-                  className="accent-[#E8B400]"
+                  className="accent-[#DFB247]"
                 />
               </label>
               <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
@@ -757,7 +757,7 @@ export function ProfilePage() {
                   type="checkbox"
                   checked={showFriendsPublicly}
                   onChange={(e) => setShowFriendsPublicly(e.target.checked)}
-                  className="accent-[#E8B400]"
+                  className="accent-[#DFB247]"
                 />
               </label>
             </div>
@@ -775,10 +775,10 @@ export function ProfilePage() {
           {/* Username Change with 14-day Cooldown */}
           <form
             onSubmit={handleChangeUsername}
-            className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 space-y-3"
           >
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-[#B58900] dark:text-[#E8B400]" />
+              <ShieldCheck size={16} className="text-[#9E7412] dark:text-[#DFB247]" />
               <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Change username
               </h2>
@@ -793,7 +793,7 @@ export function ProfilePage() {
                 type="button"
                 disabled={savingUsername}
                 onClick={() => setNewUsername(OFFICIAL_HANDLE)}
-                className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                className="text-xs font-semibold text-[#9E7412] dark:text-[#DFB247] hover:underline"
               >
                 Use official handle: {OFFICIAL_HANDLE}
               </button>
@@ -809,12 +809,12 @@ export function ProfilePage() {
                     ? 'Enter new username'
                     : `Available in ${usernameCooldown.daysRemaining} day(s)`
                 }
-                className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm disabled:opacity-60"
+                className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#0A1712] text-sm disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={!usernameCooldown.allowed || savingUsername || !newUsername.trim()}
-                className="px-4 py-2 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-sm font-semibold hover:bg-[#E8B400]/10 disabled:opacity-40 whitespace-nowrap"
+                className="px-4 py-2 rounded-lg border border-[#DFB247] text-[#9E7412] dark:text-[#DFB247] text-sm font-semibold hover:bg-[#DFB247]/10 disabled:opacity-40 whitespace-nowrap"
               >
                 {savingUsername ? 'Updating...' : 'Update handle'}
               </button>
@@ -838,14 +838,14 @@ export function ProfilePage() {
             onCopied={() => notify(`Copied @${profile.username}!`, 'success')}
           />
 
-          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Award size={16} className="text-[#B58900] dark:text-[#E8B400]" />
+              <Award size={16} className="text-[#9E7412] dark:text-[#DFB247]" />
               <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Milestones
               </h2>
             </div>
-            <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+            <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
               {achievements.map((a) => (
                 <li key={a.id} className="py-3 flex items-start gap-2.5">
                   <CheckCircle2
@@ -867,7 +867,7 @@ export function ProfilePage() {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-[#141518] dark:text-[#F4F5F7]">
                 Recent local games
@@ -875,7 +875,7 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setPage('History')}
-                className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline"
+                className="text-xs font-semibold text-[#9E7412] dark:text-[#DFB247] hover:underline"
               >
                 Full history
               </button>
@@ -885,7 +885,7 @@ export function ProfilePage() {
                 Play a match to see instant replay links here.
               </p>
             ) : (
-              <ul className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+              <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
                 {localGames.slice(0, 4).map((g) => (
                   <li key={g.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -899,7 +899,7 @@ export function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => openGameInAnalysis(g.pgn)}
-                      className="text-xs font-semibold text-[#B58900] dark:text-[#E8B400] hover:underline shrink-0"
+                      className="text-xs font-semibold text-[#9E7412] dark:text-[#DFB247] hover:underline shrink-0"
                     >
                       Analyze
                     </button>

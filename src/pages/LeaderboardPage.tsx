@@ -410,7 +410,7 @@ export function LeaderboardPage() {
       {isStreakTab && localStreak.games > 0 && (
         <div
           data-testid="leaderboard-local-streak-bar"
-          className="rounded-xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 text-xs sm:text-sm">
             <Flame size={16} className="text-[#A87B16] dark:text-[#F2CF6C] shrink-0" />
@@ -435,7 +435,7 @@ export function LeaderboardPage() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] ind-glass-card overflow-hidden">
+      <div className="rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 ind-glass-card overflow-hidden">
         {loading ? (
           <div className="py-14 flex flex-col items-center justify-center gap-2.5 text-sm text-[#52555E] dark:text-[#A9B5AE]">
             <Loader2 size={24} className="animate-spin text-[#A87B16] dark:text-[#F2CF6C]" />
@@ -522,7 +522,7 @@ export function LeaderboardPage() {
                                   {entry.profile?.verified && <VerifiedBadge size={14} />}
                                   {entry.profile?.creatorTick && <CreatorBadge size={14} />}
                                   {isMe && (
-                                    <span className="text-[11px] text-[#8F6A00] dark:text-[#E8B400]">
+                                    <span className="text-[11px] text-[#8F6A00] dark:text-[#DFB247]">
                                       (You)
                                     </span>
                                   )}
@@ -533,7 +533,7 @@ export function LeaderboardPage() {
                           <td
                             className={`py-2 px-3 text-right font-mono-num font-bold ${
                               entry.currentStreak > 0
-                                ? 'text-[#8F6A00] dark:text-[#E5B200]'
+                                ? 'text-[#8F6A00] dark:text-[#DFB247]'
                                 : 'text-[#8E93A0] dark:text-[#6B7280]'
                             }`}
                           >

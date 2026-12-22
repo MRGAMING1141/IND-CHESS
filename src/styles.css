@@ -29,24 +29,23 @@
   }
 
   .dark {
-    /* Classic Heritage Palette — Royal Emerald Velvet, Mahogany & Candlelit Antique Brass */
-    --ind-brass: #e0af38;
-    --ind-brass-bright: #f2cf6c;
-    --ind-emerald: #268961;
-    --ind-emerald-soft: #4ec290;
-    --ind-glass-bg: linear-gradient(148deg, rgba(24, 48, 39, 0.66) 0%, rgba(10, 22, 18, 0.56) 100%);
-    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(16, 33, 27, 0.74) 0%, rgba(9, 20, 16, 0.64) 100%);
-    --ind-glass-border: rgba(228, 186, 82, 0.22);
-    --ind-glass-border-strong: rgba(240, 200, 96, 0.48);
-    --ind-glass-highlight: rgba(255, 245, 212, 0.14);
+    /* Classic Heritage Palette — Deep Forest Slate, Walnut & Understated Antique Brass */
+    --ind-brass: #d6a944;
+    --ind-brass-bright: #e9c974;
+    --ind-emerald: #1f6f50;
+    --ind-emerald-soft: #43a87e;
+    --ind-glass-bg: linear-gradient(155deg, rgba(16, 31, 26, 0.80) 0%, rgba(10, 20, 16, 0.72) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(12, 24, 20, 0.86) 0%, rgba(9, 18, 15, 0.80) 100%);
+    --ind-glass-border: rgba(214, 178, 92, 0.16);
+    --ind-glass-border-strong: rgba(226, 190, 98, 0.36);
+    --ind-glass-highlight: rgba(255, 245, 212, 0.08);
     --ind-glass-shadow:
-      0 24px 60px -22px rgba(0, 0, 0, 0.78),
-      0 4px 16px -4px rgba(0, 0, 0, 0.45);
+      0 18px 44px -22px rgba(0, 0, 0, 0.72),
+      0 2px 10px -2px rgba(0, 0, 0, 0.38);
     --ind-canvas-bg:
-      radial-gradient(1100px 620px at 10% 4%, rgba(36, 138, 96, 0.36), transparent 60%),
-      radial-gradient(880px 580px at 90% 8%, rgba(224, 170, 48, 0.26), transparent 55%),
-      radial-gradient(980px 680px at 56% 96%, rgba(118, 58, 30, 0.28), transparent 62%),
-      linear-gradient(146deg, #07120e 0%, #0e211a 48%, #091310 100%);
+      radial-gradient(960px 560px at 12% 0%, rgba(30, 102, 74, 0.18), transparent 62%),
+      radial-gradient(760px 480px at 90% 4%, rgba(196, 150, 52, 0.10), transparent 58%),
+      linear-gradient(160deg, #09120f 0%, #0d1a15 52%, #080f0c 100%);
   }
 
   html {
@@ -124,74 +123,73 @@
 .ind-ambient-backdrop::before {
   content: '';
   position: absolute;
-  inset: -14%;
+  inset: -12%;
   background:
-    radial-gradient(520px 520px at 20% 24%, rgba(44, 158, 110, 0.30), transparent 68%),
-    radial-gradient(460px 460px at 80% 18%, rgba(238, 186, 62, 0.24), transparent 66%),
-    radial-gradient(520px 460px at 64% 84%, rgba(136, 72, 38, 0.22), transparent 68%);
+    radial-gradient(560px 500px at 18% 18%, rgba(28, 108, 76, 0.14), transparent 70%),
+    radial-gradient(460px 420px at 84% 12%, rgba(206, 158, 58, 0.09), transparent 68%);
   will-change: transform, opacity;
-  animation: ind-ambient-drift 22s ease-in-out infinite alternate;
+  animation: ind-ambient-drift 28s ease-in-out infinite alternate;
 }
 
 html:not(.dark) .ind-ambient-backdrop::before {
   background:
-    radial-gradient(520px 520px at 18% 20%, rgba(24, 96, 68, 0.16), transparent 68%),
-    radial-gradient(480px 480px at 82% 16%, rgba(208, 156, 38, 0.22), transparent 66%),
-    radial-gradient(520px 440px at 66% 84%, rgba(130, 78, 42, 0.12), transparent 68%);
+    radial-gradient(520px 520px at 18% 20%, rgba(24, 96, 68, 0.12), transparent 68%),
+    radial-gradient(480px 480px at 82% 16%, rgba(208, 156, 38, 0.16), transparent 66%),
+    radial-gradient(520px 440px at 66% 84%, rgba(130, 78, 42, 0.08), transparent 68%);
 }
 
-/* Fine heritage chessboard damask sheen */
+/* Whisper-quiet heritage chessboard damask texture */
 .ind-ambient-backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
-  opacity: 0.048;
+  opacity: 0.022;
   background-image:
-    linear-gradient(45deg, rgba(236, 192, 82, 0.65) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(236, 192, 82, 0.65) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(236, 192, 82, 0.65) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(236, 192, 82, 0.65) 75%);
-  background-size: 68px 68px;
-  background-position: 0 0, 0 34px, 34px -34px, -34px 0;
-  mask-image: radial-gradient(ellipse 90% 80% at 50% 38%, #000 12%, transparent 82%);
-  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 38%, #000 12%, transparent 82%);
+    linear-gradient(45deg, rgba(214, 178, 92, 0.6) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(214, 178, 92, 0.6) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(214, 178, 92, 0.6) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(214, 178, 92, 0.6) 75%);
+  background-size: 72px 72px;
+  background-position: 0 0, 0 36px, 36px -36px, -36px 0;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 10%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 10%, transparent 78%);
 }
 
 html:not(.dark) .ind-ambient-backdrop::after {
-  opacity: 0.036;
+  opacity: 0.026;
   background-image:
-    linear-gradient(45deg, rgba(23, 87, 63, 0.72) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(23, 87, 63, 0.72) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(23, 87, 63, 0.72) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(23, 87, 63, 0.72) 75%);
+    linear-gradient(45deg, rgba(23, 87, 63, 0.65) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(23, 87, 63, 0.65) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(23, 87, 63, 0.65) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(23, 87, 63, 0.65) 75%);
 }
 
-/* Soft floating warm candlelight brass motes */
+/* Restraint: faint ambient candlelight dust motes instead of loud floating orbs */
 .ind-mote {
   position: absolute;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(246, 212, 118, 0.9) 0%, rgba(226, 174, 52, 0.25) 55%, transparent 100%);
+  background: radial-gradient(circle, rgba(234, 200, 118, 0.55) 0%, rgba(206, 160, 58, 0.1) 55%, transparent 100%);
   will-change: transform, opacity;
-  animation: ind-mote-rise 18s ease-in-out infinite;
+  animation: ind-mote-rise 22s ease-in-out infinite;
 }
 
 html:not(.dark) .ind-mote {
-  background: radial-gradient(circle, rgba(202, 150, 32, 0.55) 0%, rgba(202, 150, 32, 0.14) 55%, transparent 100%);
+  background: radial-gradient(circle, rgba(202, 150, 32, 0.4) 0%, rgba(202, 150, 32, 0.08) 55%, transparent 100%);
 }
 
 @keyframes ind-mote-rise {
   0% {
-    transform: translate3d(0, 24px, 0) scale(0.8);
+    transform: translate3d(0, 20px, 0) scale(0.8);
     opacity: 0;
   }
-  20% {
-    opacity: 0.65;
+  25% {
+    opacity: 0.28;
   }
-  80% {
-    opacity: 0.45;
+  75% {
+    opacity: 0.18;
   }
   100% {
-    transform: translate3d(18px, -110px, 0) scale(1.18);
+    transform: translate3d(14px, -96px, 0) scale(1.1);
     opacity: 0;
   }
 }

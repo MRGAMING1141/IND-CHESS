@@ -62,7 +62,7 @@ const CLASS_STYLE: Record<
   },
   tricky: {
     label: 'Tricky',
-    color: 'text-[#8F6A00] dark:text-[#E8B400]',
+    color: 'text-[#8F6A00] dark:text-[#DFB247]',
     cellTint: '',
     mark: '!?',
   },
@@ -463,7 +463,7 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setPage('Play')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#E8B400]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#DFB247]"
           >
             <ArrowLeft size={14} />
             Play
@@ -518,7 +518,7 @@ export function AnalysisPage() {
                 data-testid="analysis-opening-badge"
                 className="flex items-center gap-1.5 text-[11px] text-[#52555E] dark:text-[#9CA3AF] truncate max-w-full"
               >
-                <span className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400]">
+                <span className="font-mono-num font-bold text-[#9E7412] dark:text-[#DFB247]">
                   {openingMatch.eco}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -620,7 +620,7 @@ export function AnalysisPage() {
               <button
                 type="button"
                 onClick={handleResetExplore}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E8B400] text-[#0F0F0F] font-bold hover:bg-[#D4A400]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#DFB247] text-[#111610] font-bold hover:bg-[#E9C974]"
               >
                 <RotateCcw size={12} />
                 Back to game
@@ -664,7 +664,7 @@ export function AnalysisPage() {
                   });
                 }}
                 disabled={positions.length <= 1}
-                className="p-2 rounded-lg bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] hover:bg-[#E8B400]/25 disabled:opacity-35"
+                className="p-2 rounded-lg bg-[#DFB247]/15 text-[#9E7412] dark:text-[#DFB247] hover:bg-[#DFB247]/25 disabled:opacity-35"
               >
                 {isAutoPlaying ? <Pause size={17} /> : <Play size={17} />}
               </button>
@@ -759,7 +759,7 @@ export function AnalysisPage() {
                   type="button"
                   data-testid="analysis-prev-mistake-btn"
                   onClick={() => handleJumpKeyMoment('prev', 'errors')}
-                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
+                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
                 >
                   <ChevronLeft size={13} />
                   Prev mistake
@@ -768,7 +768,7 @@ export function AnalysisPage() {
                   type="button"
                   data-testid="analysis-next-mistake-btn"
                   onClick={() => handleJumpKeyMoment('next', 'errors')}
-                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
+                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
                 >
                   Next mistake
                   <ChevronRight size={13} />
@@ -777,7 +777,7 @@ export function AnalysisPage() {
                   type="button"
                   data-testid="analysis-key-moment-btn"
                   onClick={() => handleJumpKeyMoment('next', 'all')}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#E8B400]/12 text-[#9E7500] dark:text-[#E8B400] text-xs font-semibold hover:bg-[#E8B400]/20"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#DFB247]/12 text-[#9E7500] dark:text-[#DFB247] text-xs font-semibold hover:bg-[#DFB247]/20"
                 >
                   <Flag size={13} />
                   Jump to next key moment
@@ -827,7 +827,7 @@ export function AnalysisPage() {
                           onClick={() => selectPly(row.white!.ply)}
                           className={`${moveBtnClass} ${
                             wActive
-                              ? 'bg-[#E8B400] text-[#0F0F0F] font-bold'
+                              ? 'bg-[#DFB247] text-[#111610] font-bold'
                               : `${wCls} hover:bg-[#F3F4F6] dark:hover:bg-[#232630]`
                           }`}
                         >
@@ -848,7 +848,7 @@ export function AnalysisPage() {
                           onClick={() => selectPly(row.black!.ply)}
                           className={`${moveBtnClass} ${
                             bActive
-                              ? 'bg-[#E8B400] text-[#0F0F0F] font-bold'
+                              ? 'bg-[#DFB247] text-[#111610] font-bold'
                               : `${bCls} hover:bg-[#F3F4F6] dark:hover:bg-[#232630]`
                           }`}
                         >
@@ -890,7 +890,7 @@ export function AnalysisPage() {
               <button
                 type="button"
                 onClick={() => setPage('Play')}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00]"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold shadow-[0_2px_0_#8A6512]"
               >
                 <Play size={13} />
                 Play New Match
@@ -917,7 +917,7 @@ export function AnalysisPage() {
             {pgnError && <p className="text-xs text-red-600 dark:text-red-400">{pgnError}</p>}
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#E8B400]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
             >
               <Upload size={14} />
               Load &amp; validate PGN

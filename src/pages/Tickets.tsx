@@ -276,9 +276,9 @@ export function TicketsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header & Route Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#242424] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#D8B24C]/15 pb-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B58900] dark:text-[#E8B400] mb-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9E7412] dark:text-[#DFB247] mb-1">
             <LifeBuoy size={14} /> IND Chess Support Center
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141518] dark:text-[#F4F5F7]">
@@ -300,8 +300,8 @@ export function TicketsPage() {
               onClick={() => navigateTicket('/tickets')}
               className={`px-3 py-2 rounded-lg text-xs font-semibold border whitespace-nowrap ${
                 ticketRoute.view === 'list'
-                  ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
-                  : 'border-[#D8D8D4] dark:border-[#2C2C2C]'
+                  ? 'border-[#DFB247] bg-[#DFB247] text-[#111610]'
+                  : 'border-[#D8D8D4] dark:border-[#D8B24C]/18'
               }`}
             >
               My Tickets
@@ -312,8 +312,8 @@ export function TicketsPage() {
             onClick={() => navigateTicket(appealOnlyMode ? '/ticket' : '/ticket/new')}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${
               ticketRoute.view === 'new'
-                ? 'bg-[#E8B400] text-[#0F0F0F]'
-                : 'border border-[#D8D8D4] dark:border-[#2C2C2C]'
+                ? 'bg-[#DFB247] text-[#111610]'
+                : 'border border-[#D8D8D4] dark:border-[#D8B24C]/18'
             }`}
           >
             <Plus size={13} /> {appealOnlyMode ? 'Submit Appeal' : 'New Ticket'}
@@ -323,8 +323,8 @@ export function TicketsPage() {
             onClick={() => navigateTicket('/ticket/status')}
             className={`px-3 py-2 rounded-lg text-xs font-semibold border whitespace-nowrap ${
               ticketRoute.view === 'status'
-                ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
-                : 'border-[#D8D8D4] dark:border-[#2C2C2C]'
+                ? 'border-[#DFB247] bg-[#DFB247] text-[#111610]'
+                : 'border-[#D8D8D4] dark:border-[#D8B24C]/18'
             }`}
           >
             Check Appeal Status
@@ -334,7 +334,7 @@ export function TicketsPage() {
 
       {/* VIEW: /tickets (Signed-in My Tickets list) */}
       {ticketRoute.view === 'list' && (
-        <section className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+        <section className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
           {!firebaseUser ? (
             <div className="p-8 text-center space-y-3">
               <p className="text-sm text-[#52555E] dark:text-[#9CA3AF]">
@@ -343,7 +343,7 @@ export function TicketsPage() {
               <button
                 type="button"
                 onClick={() => void handleGoogleLogin()}
-                className="px-4 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold"
+                className="px-4 py-2 rounded-lg bg-[#DFB247] text-[#111610] text-xs font-bold"
               >
                 Sign in with Google
               </button>
@@ -360,7 +360,7 @@ export function TicketsPage() {
               <button
                 type="button"
                 onClick={() => navigateTicket(appealOnlyMode ? '/ticket' : '/ticket/new')}
-                className="px-4 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold"
+                className="px-4 py-2 rounded-lg bg-[#DFB247] text-[#111610] text-xs font-bold"
               >
                 Create Ticket
               </button>
@@ -372,19 +372,19 @@ export function TicketsPage() {
                   key={t.id}
                   type="button"
                   onClick={() => navigateTicket(`/ticket/${t.id}`, { ticketId: t.id })}
-                  className="w-full text-left p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#F8F8F6] dark:hover:bg-[#1C1C1C]"
+                  className="w-full text-left p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#F8F8F6] dark:hover:bg-[#162E25]"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 text-[11px] font-mono-num">
-                      <span className="font-bold text-[#B58900] dark:text-[#E8B400]">{t.type}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#EAEAE6] dark:bg-[#242424] uppercase font-semibold">
+                      <span className="font-bold text-[#9E7412] dark:text-[#DFB247]">{t.type}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#EAEAE6] dark:bg-[#132920] uppercase font-semibold">
                         {t.status}
                       </span>
                       <span className="text-[#8E93A0]">{t.id}</span>
                     </div>
                     <div className="text-sm font-semibold truncate">{t.title}</div>
                     {t.adminReply && (
-                      <div className="text-xs text-[#B58900] dark:text-[#E8B400] truncate">
+                      <div className="text-xs text-[#9E7412] dark:text-[#DFB247] truncate">
                         Admin reply: {t.adminReply}
                       </div>
                     )}
@@ -400,7 +400,7 @@ export function TicketsPage() {
                     type="button"
                     disabled={loadingList}
                     onClick={() => void loadMyTickets(true)}
-                    className="px-4 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                    className="px-4 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 text-xs font-semibold"
                   >
                     Load more
                   </button>
@@ -413,7 +413,7 @@ export function TicketsPage() {
 
       {/* VIEW: /ticket/status (Appeal Status Lookup) */}
       {ticketRoute.view === 'status' && (
-        <section className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4">
+        <section className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 sm:p-6 space-y-4">
           <h2 className="text-base font-bold">Check Ban Appeal Status</h2>
           <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
             Enter your Ticket ID or the Email used on your appeal submission.
@@ -424,19 +424,19 @@ export function TicketsPage() {
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
               placeholder="Ticket ID (e.g. tkt_...)"
-              className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs font-mono-num"
+              className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-xs font-mono-num"
             />
             <input
               type="email"
               value={lookupEmail}
               onChange={(e) => setLookupEmail(e.target.value)}
               placeholder="Email address"
-              className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs"
+              className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-xs"
             />
             <button
               type="submit"
               disabled={lookupBusy || (!lookupId.trim() && !lookupEmail.trim())}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold disabled:opacity-40"
             >
               {lookupBusy ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
               Lookup Appeal
@@ -444,12 +444,12 @@ export function TicketsPage() {
           </form>
 
           {lookupResult && (
-            <div className="p-4 rounded-xl border border-[#E8B400]/50 bg-[#E8B400]/10 space-y-2 text-xs">
+            <div className="p-4 rounded-xl border border-[#DFB247]/50 bg-[#DFB247]/10 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2 font-mono-num">
-                <span className="font-bold text-[#B58900] dark:text-[#E8B400]">
+                <span className="font-bold text-[#9E7412] dark:text-[#DFB247]">
                   {lookupResult.id} · {lookupResult.type}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-[#0F0F0F] text-[#E8B400] uppercase font-bold">
+                <span className="px-2 py-0.5 rounded bg-[#0F0F0F] text-[#DFB247] uppercase font-bold">
                   {lookupResult.status}
                 </span>
               </div>
@@ -470,7 +470,7 @@ export function TicketsPage() {
                 onClick={() =>
                   navigateTicket(`/ticket/${lookupResult.id}`, { ticketId: lookupResult.id })
                 }
-                className="text-xs font-bold text-[#B58900] dark:text-[#E8B400] underline"
+                className="text-xs font-bold text-[#9E7412] dark:text-[#DFB247] underline"
               >
                 Open ticket thread
               </button>
@@ -489,7 +489,7 @@ export function TicketsPage() {
       {ticketRoute.view === 'new' && (
         <form
           onSubmit={handleSubmitTicket}
-          className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-5"
+          className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 sm:p-6 space-y-5"
         >
           {!appealOnlyMode ? (
             <div>
@@ -511,12 +511,12 @@ export function TicketsPage() {
                       onClick={() => setTicketType(opt.id)}
                       className={`p-3 rounded-xl border text-left transition-colors ${
                         active
-                          ? 'border-[#E8B400] bg-[#E8B400]/10'
-                          : 'border-[#E5E5E2] dark:border-[#242424] bg-[#F8F8F6] dark:bg-[#0F0F0F]'
+                          ? 'border-[#DFB247] bg-[#DFB247]/10'
+                          : 'border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-[#F8F8F6] dark:bg-[#091511]'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 text-xs font-bold">
-                        <Icon size={14} className={active ? 'text-[#E8B400]' : ''} />
+                        <Icon size={14} className={active ? 'text-[#DFB247]' : ''} />
                         {opt.label}
                       </div>
                       <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF] mt-0.5">
@@ -528,8 +528,8 @@ export function TicketsPage() {
               </div>
             </div>
           ) : (
-            <div className="p-3.5 rounded-xl border border-[#E8B400]/40 bg-[#E8B400]/10 flex items-start gap-2.5">
-              <ShieldAlert size={18} className="text-[#E8B400] shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl border border-[#DFB247]/40 bg-[#DFB247]/10 flex items-start gap-2.5">
+              <ShieldAlert size={18} className="text-[#DFB247] shrink-0 mt-0.5" />
               <div className="text-xs">
                 <div className="font-bold text-[#141518] dark:text-[#F4F5F7]">
                   Banned / Suspended Appeal Form (1 appeal per 24h)
@@ -548,7 +548,7 @@ export function TicketsPage() {
           )}
 
           {lookupResult && formError.includes('24h') && (
-            <div className="p-3 rounded-lg border border-[#E8B400]/40 bg-[#E8B400]/10 text-xs space-y-1">
+            <div className="p-3 rounded-lg border border-[#DFB247]/40 bg-[#DFB247]/10 text-xs space-y-1">
               <div className="font-bold">Existing Appeal Status: {lookupResult.status}</div>
               <div>Ticket ID: <span className="font-mono-num">{lookupResult.id}</span></div>
             </div>
@@ -568,7 +568,7 @@ export function TicketsPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="your_username"
-                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm"
               />
             </div>
 
@@ -584,7 +584,7 @@ export function TicketsPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm"
               />
             </div>
           </div>
@@ -610,7 +610,7 @@ export function TicketsPage() {
                       ? 'YouTube / Instagram collaboration proposal'
                       : 'UPI / Donation verification inquiry'
               }
-              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm"
             />
           </div>
 
@@ -627,14 +627,14 @@ export function TicketsPage() {
                   value={gameId}
                   onChange={(e) => setGameId(e.target.value)}
                   placeholder="game_..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm font-mono-num"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
                   Screenshot (Optional, max 2MB)
                 </label>
-                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs font-semibold cursor-pointer">
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-xs font-semibold cursor-pointer">
                   <Upload size={13} />
                   {screenshotUrl ? 'Screenshot attached' : 'Upload screenshot'}
                   <input
@@ -665,7 +665,7 @@ export function TicketsPage() {
                   value={channelLink}
                   onChange={(e) => setChannelLink(e.target.value)}
                   placeholder="https://youtube.com/@yourchannel"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm"
                 />
               </div>
               <div>
@@ -680,7 +680,7 @@ export function TicketsPage() {
                   value={followers}
                   onChange={(e) => setFollowers(e.target.value)}
                   placeholder="10000"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm font-mono-num"
                 />
               </div>
             </div>
@@ -696,7 +696,7 @@ export function TicketsPage() {
                   id="tkt-pay-method"
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as 'UPI' | 'Card' | 'Other')}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm"
                 >
                   <option value="UPI">UPI</option>
                   <option value="Card">Card</option>
@@ -714,7 +714,7 @@ export function TicketsPage() {
                   value={donationAmount}
                   onChange={(e) => setDonationAmount(e.target.value)}
                   placeholder="₹500"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm"
                 />
               </div>
               <div>
@@ -728,7 +728,7 @@ export function TicketsPage() {
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
                   placeholder="UTR / Ref ID"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm font-mono-num"
                 />
               </div>
             </div>
@@ -759,7 +759,7 @@ export function TicketsPage() {
                     ? 'Share your audience details, content format, and collaboration timeline (min 50 characters)...'
                     : 'Describe exact steps or details...'
               }
-              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm resize-y"
+              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-sm resize-y"
             />
           </div>
 
@@ -770,7 +770,7 @@ export function TicketsPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_3px_0_#A67F00] disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold shadow-[0_3px_0_#8A6512] disabled:opacity-50"
             >
               {submitting ? <Loader2 size={14} className="animate-spin" /> : <FileCheck2 size={14} />}
               {appealOnlyMode ? 'Submit Appeal' : 'Submit Ticket'}
@@ -781,11 +781,11 @@ export function TicketsPage() {
 
       {/* VIEW: /ticket/{id} (Single Ticket Detail + Real-Time Replies) */}
       {ticketRoute.view === 'detail' && (
-        <section className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-5">
+        <section className="rounded-xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-5 sm:p-6 space-y-5">
           <button
             type="button"
             onClick={() => navigateTicket(firebaseUser && !isRestrictedUser ? '/tickets' : '/ticket/status')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-[#E8B400]"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-[#DFB247]"
           >
             <ArrowLeft size={14} /> Back to tickets
           </button>
@@ -796,11 +796,11 @@ export function TicketsPage() {
             </p>
           ) : (
             <>
-              <div className="border-b border-[#ECECE8] dark:border-[#242424] pb-4 space-y-1.5">
+              <div className="border-b border-[#ECECE8] dark:border-[#D8B24C]/15 pb-4 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num">
-                  <span className="font-bold text-[#B58900] dark:text-[#E8B400]">{detailTicket.type}</span>
+                  <span className="font-bold text-[#9E7412] dark:text-[#DFB247]">{detailTicket.type}</span>
                   <span>·</span>
-                  <span className="px-2 py-0.5 rounded bg-[#EAEAE6] dark:bg-[#242424] uppercase font-bold">
+                  <span className="px-2 py-0.5 rounded bg-[#EAEAE6] dark:bg-[#132920] uppercase font-bold">
                     {detailTicket.status}
                   </span>
                   <span>·</span>
@@ -816,7 +816,7 @@ export function TicketsPage() {
 
               <div className="space-y-3">
                 <div className="text-xs font-bold flex items-center gap-1.5">
-                  <MessageSquare size={14} className="text-[#E8B400]" />
+                  <MessageSquare size={14} className="text-[#DFB247]" />
                   Live Support Thread ({detailReplies.length})
                 </div>
 
@@ -831,15 +831,15 @@ export function TicketsPage() {
                         key={r.id}
                         className={`p-3.5 rounded-lg text-xs border ${
                           r.senderRole === 'admin'
-                            ? 'bg-[#E8B400]/10 border-[#E8B400]/40'
-                            : 'bg-[#F8F8F6] dark:bg-[#0F0F0F] border-[#ECECE8] dark:border-[#242424]'
+                            ? 'bg-[#DFB247]/10 border-[#DFB247]/40'
+                            : 'bg-[#F8F8F6] dark:bg-[#091511] border-[#ECECE8] dark:border-[#D8B24C]/15'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 font-semibold mb-1">
                           <span>
                             {r.senderName}{' '}
                             {r.senderRole === 'admin' && (
-                              <span className="text-[#B58900] dark:text-[#E8B400] uppercase text-[10px]">
+                              <span className="text-[#9E7412] dark:text-[#DFB247] uppercase text-[10px]">
                                 [ADMIN]
                               </span>
                             )}
@@ -862,12 +862,12 @@ export function TicketsPage() {
                       onChange={(e) => setReplyInput(e.target.value)}
                       placeholder="Add follow-up message..."
                       maxLength={1500}
-                      className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs"
+                      className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#D8B24C]/18 bg-[#F8F8F6] dark:bg-[#091511] text-xs"
                     />
                     <button
                       type="submit"
                       disabled={replyBusy || replyInput.trim().length < 2}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold disabled:opacity-40"
                     >
                       {replyBusy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                       Send

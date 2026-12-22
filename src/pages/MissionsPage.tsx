@@ -78,7 +78,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
   return (
     <div data-testid="missions-page" className="space-y-6 ind-stagger">
       {/* Frosted Heritage Header & Summary Strip */}
-      <section className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+      <section className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div className="min-w-0 space-y-1.5">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#9B7210] dark:text-[#F2CF6C]">
             <Target size={14} />
@@ -130,7 +130,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
       </section>
 
       {/* Daily Login Reward Strip */}
-      <section className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
           <div className="w-11 h-11 rounded-xl border border-[#E4B43B]/35 bg-[#E4B43B]/12 text-[#9B7210] dark:text-[#F2CF6C] flex items-center justify-center shrink-0">
             <Gift size={20} />
@@ -169,7 +169,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
       {/* DAILY QUESTS & STREAK REWARDS */}
       <section
         data-testid="daily-quests-section"
-        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4"
+        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -275,7 +275,7 @@ export function MissionsPage({ onQuickStart }: MissionsPageProps) {
       {/* WEEKLY MINI-CHALLENGES */}
       <section
         data-testid="weekly-challenges-section"
-        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#16191D] ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4"
+        className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

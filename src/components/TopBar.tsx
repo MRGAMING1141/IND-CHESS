@@ -87,8 +87,8 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           aria-label="Go to IND Chess home"
         >
           <BrandLogo size="sm" />
-          <span className="hidden sm:inline-block ml-2 font-display text-[15px] font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7] whitespace-nowrap">
-            IND <span className="text-[#8F6A00] dark:text-[#E8B400]">CHESS</span>
+          <span className="hidden sm:inline-block ml-2 font-display text-[15px] font-bold tracking-tight text-[#16201B] dark:text-[#F4EFE2] whitespace-nowrap">
+            IND <span className="text-[#9E7412] dark:text-[#DFB247]">CHESS</span>
           </span>
         </button>
 
@@ -101,7 +101,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
               chessSound.playUiClick();
               onNavigate('Home');
             }}
-            className="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 rounded-lg bg-[#F0F0EC] lg:bg-transparent dark:bg-[#1E1E1E] lg:dark:bg-transparent text-xs font-semibold text-[#141518] lg:text-[#52555E] dark:text-[#F4F5F7] lg:dark:text-[#9CA3AF] hover:bg-[#EAEAE6] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 rounded-lg bg-[#EFE8D9] lg:bg-transparent dark:bg-[#12261E] lg:dark:bg-transparent text-xs font-semibold text-[#16201B] lg:text-[#525E58] dark:text-[#F4EFE2] lg:dark:text-[#9CB0A6] hover:bg-[#E6DEC9] dark:hover:bg-[#183329] hover:text-[#16201B] dark:hover:text-[#FAF5E8] transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowLeft size={14} />
             <span className="hidden sm:inline">Back</span>
@@ -122,7 +122,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
         {activeEventFlags.length > 0 && (
           <span
             data-testid="top-bar-event-pill"
-            className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-[#E8B400]/15 border border-[#E8B400]/40 text-[11px] font-bold text-[#8F6A00] dark:text-[#E8B400] whitespace-nowrap shrink-0"
+            className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-[#DFB247]/14 border border-[#DFB247]/35 text-[11px] font-bold text-[#9E7412] dark:text-[#DFB247] whitespace-nowrap shrink-0"
           >
             {activeEventFlags.join(' · ')}
           </span>
@@ -135,7 +135,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
         <div
           data-testid="currency-bar"
           aria-label="Player currencies"
-          className="flex items-center gap-2 sm:gap-3.5 pr-1 sm:pr-2 border-r border-[#E4E2DA] dark:border-[#252A32]"
+          className="flex items-center gap-2 sm:gap-3.5 pr-1 sm:pr-2 border-r border-[#8C6C2A]/20 dark:border-[#D8B24C]/18"
         >
           <div
             title={`${wallet.gems.toLocaleString()} Gems`}
@@ -172,8 +172,8 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           }}
           className={`inline-flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 rounded-full border transition-colors shrink-0 ${
             page === 'Leaderboard'
-              ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
-              : 'border-[#E2E2DC] dark:border-[#292929] bg-[#F2F2EE] dark:bg-[#191919] text-[#8F6A00] dark:text-[#E8B400] hover:border-[#E8B400]'
+              ? 'border-[#DFB247] bg-[#DFB247] text-[#111610]'
+              : 'border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-[#EFE8D9]/80 dark:bg-[#11241D]/85 text-[#9E7412] dark:text-[#DFB247] hover:border-[#DFB247]/50'
           }`}
         >
           <Trophy size={14} />
@@ -187,7 +187,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
             chessSound.playUiClick();
             updatePreferences({ theme: prefs.theme === 'dark' ? 'light' : 'dark' });
           }}
-          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors"
+          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#525E58] dark:text-[#9CB0A6] hover:bg-[#EFE8D9] dark:hover:bg-[#142921] hover:text-[#16201B] dark:hover:text-[#F4EFE2] transition-colors"
         >
           {prefs.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
@@ -198,7 +198,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
           rel="noopener noreferrer"
           aria-label="Join Discord Community"
           title="Join Discord Community"
-          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#1C1C1C] hover:text-[#E8B400] transition-colors shrink-0"
+          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#525E58] dark:text-[#9CB0A6] hover:bg-[#EFE8D9] dark:hover:bg-[#142921] hover:text-[#DFB247] transition-colors shrink-0"
         >
           <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
             <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.927 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
@@ -214,11 +214,11 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
               chessSound.playUiClick();
               onToggleNotif();
             }}
-            className="relative inline-flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 rounded-lg text-[#52555E] dark:text-[#9CA3AF] hover:bg-[#F0F0EC] dark:hover:bg-[#1C1C1C] hover:text-[#141518] dark:hover:text-white transition-colors shrink-0"
+            className="relative inline-flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 rounded-lg text-[#525E58] dark:text-[#9CB0A6] hover:bg-[#EFE8D9] dark:hover:bg-[#142921] hover:text-[#16201B] dark:hover:text-[#F4EFE2] transition-colors shrink-0"
           >
             <Bell size={15} />
             {unreadCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#E8B400] text-[#0F0F0F] font-mono-num text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#DFB247] text-[#111610] font-mono-num text-[9px] font-bold flex items-center justify-center">
                 {unreadCount}
               </span>
             )}
@@ -238,7 +238,7 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
               ? `${profile.displayName}, Level ${levelInfo.level}, ${elo} ELO`
               : `Guest player, Level ${levelInfo.level}, ${elo} ELO`
           }
-          className="inline-flex items-center gap-1 sm:gap-2 pl-0.5 pr-1.5 sm:pl-1 sm:pr-2.5 py-0.5 sm:py-1 rounded-lg bg-[#F4F3EF] dark:bg-[#1C2026] hover:bg-[#EAE8E1] dark:hover:bg-[#232830] border border-[#DFDDD5] dark:border-[#2A3038] transition-colors min-h-[30px] sm:min-h-[36px] shrink-0"
+          className="inline-flex items-center gap-1 sm:gap-2 pl-0.5 pr-1.5 sm:pl-1 sm:pr-2.5 py-0.5 sm:py-1 rounded-lg bg-[#EFE8D9]/80 dark:bg-[#11241D]/85 hover:bg-[#E7DEC9] dark:hover:bg-[#173227] border border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 transition-colors min-h-[30px] sm:min-h-[36px] shrink-0"
         >
           {profile ? (
             <AvatarDisplay
@@ -260,11 +260,11 @@ export function TopBar({ onNavigate, notifOpen, onToggleNotif }: TopBarProps) {
 
           <div className="flex items-center gap-0.5 sm:gap-1.5 font-mono-num text-[10px] sm:text-xs font-semibold whitespace-nowrap leading-none">
             {profile?.creatorTick && <CreatorBadge size={13} className="mr-0.5 shrink-0" />}
-            <span className="text-[#141518] dark:text-[#F4F5F7]">Lv.{levelInfo.level}</span>
-            <span className="text-[#8E93A0]" aria-hidden="true">
+            <span className="text-[#16201B] dark:text-[#F4EFE2]">Lv.{levelInfo.level}</span>
+            <span className="text-[#8E9B94]" aria-hidden="true">
               ·
             </span>
-            <span className="text-[#8F6A00] dark:text-[#E8B400] font-bold">{elo} ELO</span>
+            <span className="text-[#9E7412] dark:text-[#DFB247] font-bold">{elo} ELO</span>
           </div>
         </button>
       </div>

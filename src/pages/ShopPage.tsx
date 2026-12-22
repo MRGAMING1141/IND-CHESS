@@ -136,7 +136,7 @@ export function ShopPage() {
   return (
     <div data-testid="shop-page" className="space-y-6">
       {/* Header + Balances */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#222222] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E5E5E2] dark:border-[#D8B24C]/14 pb-5">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#141518] dark:text-[#F4F5F7]">
             IND Chess Shop
@@ -149,7 +149,7 @@ export function ShopPage() {
         <div className="flex items-center gap-2.5 self-start sm:self-auto text-xs font-mono-num">
           <span className="text-[#52555E] dark:text-[#9CA3AF] font-sans">Balance</span>
           <span className="text-[#C8C6BE] dark:text-[#3A3E46]" aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1.5 font-bold text-[#8F6A00] dark:text-[#E5B200]">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#8F6A00] dark:text-[#DFB247]">
             <CoinIcon size={15} />
             {formatAbbreviatedNumber(wallet.coins)}
           </span>
@@ -233,7 +233,7 @@ export function ShopPage() {
                       e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
                       e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
                     }}
-                    className={`group ind-shop-card ind-spotlight rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#16191D] ${
+                    className={`group ind-shop-card ind-spotlight rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white dark:bg-[#0D1C16]/90 ${
                       equipped
                         ? 'border-[#E0AF38] shadow-[0_0_0_1px_rgba(224,175,56,0.22)]'
                         : 'border-[#DFDDD5] dark:border-[#242930]'
@@ -292,9 +292,9 @@ export function ShopPage() {
                 )}
 
                 {item.category === 'sound' && (
-                  <div className="h-32 rounded-xl bg-[#F4F4F0] dark:bg-[#111111] border border-[#E5E5E2] dark:border-[#242424] p-4 flex items-center justify-between gap-3">
+                  <div className="h-32 rounded-xl bg-[#F4F4F0] dark:bg-[#111111] border border-[#E5E5E2] dark:border-[#D8B24C]/15 p-4 flex items-center justify-between gap-3">
                     <div className="space-y-1">
-                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B58900] dark:text-[#E8B400]">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9E7412] dark:text-[#DFB247]">
                         <Volume2 size={14} /> Audio Pack
                       </div>
                       <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
@@ -304,7 +304,7 @@ export function ShopPage() {
                     <button
                       type="button"
                       onClick={() => handleSoundPreview(item.itemKey as SoundPackId)}
-                      className="shrink-0 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#222222] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-bold text-[#141518] dark:text-white transition-colors"
+                      className="shrink-0 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#132920] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-bold text-[#141518] dark:text-white transition-colors"
                     >
                       <Play size={13} /> Sample
                     </button>
@@ -322,20 +322,20 @@ export function ShopPage() {
                     standard: {
                       label: 'Standard',
                       flash: 'bg-[#FFF7D6]/80',
-                      ring1: 'border-[#E8B400]',
+                      ring1: 'border-[#DFB247]',
                       ring2: 'border-[#FFF3B0]',
-                      dust: '#E8B400',
+                      dust: '#DFB247',
                       kingRing: 'bg-rose-600/45 ring-rose-500',
-                      text: 'text-[#E8B400]',
+                      text: 'text-[#DFB247]',
                     },
                     cinema_reel: {
                       label: 'Reel Impact',
                       flash: 'bg-[#FFF7D6]/80',
-                      ring1: 'border-[#E8B400]',
+                      ring1: 'border-[#DFB247]',
                       ring2: 'border-[#FFF3B0]',
-                      dust: '#E8B400',
+                      dust: '#DFB247',
                       kingRing: 'bg-rose-600/45 ring-rose-500',
-                      text: 'text-[#E8B400]',
+                      text: 'text-[#DFB247]',
                     },
                     emerald_surge: {
                       label: 'Emerald Surge',
@@ -403,11 +403,11 @@ export function ShopPage() {
                     obsidian_legend: {
                       label: 'Obsidian Legend',
                       flash: 'bg-[#FDE68A]/90',
-                      ring1: 'border-[#E5B200]',
+                      ring1: 'border-[#DFB247]',
                       ring2: 'border-[#A3A3A3]',
-                      dust: '#E5B200',
-                      kingRing: 'bg-amber-600/50 ring-[#E5B200]',
-                      text: 'text-[#E5B200]',
+                      dust: '#DFB247',
+                      kingRing: 'bg-amber-600/50 ring-[#DFB247]',
+                      text: 'text-[#DFB247]',
                     },
                   };
                   const vfx = vfxMap[key] ?? vfxMap.standard;
@@ -501,7 +501,7 @@ export function ShopPage() {
                         <button
                           type="button"
                           onClick={() => triggerAnimationPreview(item.id)}
-                          className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold transition-colors"
+                          className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold transition-colors"
                         >
                           <Play size={12} /> Test FX
                         </button>
@@ -519,8 +519,8 @@ export function ShopPage() {
                           item.category === 'sound'
                             ? 'bg-sky-500/12 text-[#0284C7] dark:text-[#38BDF8]'
                             : item.category === 'animation'
-                              ? 'bg-amber-500/15 text-[#B58900] dark:text-[#E8B400]'
-                              : 'bg-[#E8B400]/14 text-[#B58900] dark:text-[#E8B400]'
+                              ? 'bg-amber-500/15 text-[#9E7412] dark:text-[#DFB247]'
+                              : 'bg-[#DFB247]/14 text-[#9E7412] dark:text-[#DFB247]'
                         }`}
                       >
                         {item.category === 'board' && <BoardTileGlyph className="w-4 h-4" />}
@@ -534,7 +534,7 @@ export function ShopPage() {
                           className={`text-[11px] font-semibold shrink-0 ${
                             item.badgeText === 'Rare'
                               ? 'text-[#4E7A45] dark:text-[#78A66C]'
-                              : 'text-[#8F6A00] dark:text-[#E8B400]'
+                              : 'text-[#8F6A00] dark:text-[#DFB247]'
                           }`}
                         >
                           · {item.badgeText}
@@ -553,7 +553,7 @@ export function ShopPage() {
                       <span
                         className={`font-mono-num text-xs font-bold inline-flex items-center gap-1 shrink-0 ${
                           item.currency === 'coins'
-                            ? 'text-[#8F6A00] dark:text-[#E8B400]'
+                            ? 'text-[#8F6A00] dark:text-[#DFB247]'
                             : 'text-[#0284C7] dark:text-[#38BDF8]'
                         }`}
                       >
@@ -582,7 +582,7 @@ export function ShopPage() {
                   type="button"
                   data-testid={`shop-equip-${item.id}`}
                   onClick={() => equipShopItem(item.id)}
-                  className="w-full min-h-[42px] rounded-xl bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-[#141518] dark:text-[#F4F5F7] text-xs font-bold transition-colors"
+                  className="w-full min-h-[42px] rounded-xl bg-[#EAEAE6] dark:bg-[#132920] hover:bg-[#DFDFD9] dark:hover:bg-[#2E2E2E] text-[#141518] dark:text-[#F4F5F7] text-xs font-bold transition-colors"
                 >
                   Equip
                 </button>
@@ -594,7 +594,7 @@ export function ShopPage() {
                   onClick={() => buyShopItem(item.id)}
                   className={`w-full min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                     affordable
-                      ? 'bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F]'
+                      ? 'bg-[#DFB247] hover:bg-[#E9C974] text-[#111610]'
                       : 'bg-[#F0F0EC] dark:bg-[#1E1E1E] text-[#6E737D] dark:text-[#A3AAB7] cursor-not-allowed'
                   }`}
                 >
