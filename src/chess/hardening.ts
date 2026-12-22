@@ -741,3 +741,99 @@ export function buildOnboardingPrivateSettings<TNow>(
   }
   return base;
 }
+
+export interface NormalizedPlayerSearchQuery {
+  raw: string;
+  textLower: string;
+  handleClean: string;
+  valid: boolean;
+  needsNameFallback: boolean;
+}
+
+export interface SearchablePlayerLike {
+  uid: string;
+  username?: string;
+  usernameLower?: string;
+  displayName?: string;
+  verified?: boolean;
+  rating?: number;
+  status?: 'active' | 'suspended' | 'banned' | string;
+}
+
+/**
+ * Normalizes a player search input from either a raw handle, "@handle", or display name.
+ */
+export function normalizePlayerSearchQuery(rawQuery: string): NormalizedPlayerSearchQuery {
+  const raw = rawQuery.trim();
+  const withoutLeadingAt = raw.replace(/^@+/, '').trim();
+  const textLower = withoutLeadingAt.toLowerCase();
+  const handleClean = textLower.replace(/[^a-z0-9_]/g, '');
+  const valid = textLower.length >= 2 || handleClean.length >= 2;
+  const isPureHandle = /^[a-z0-9_]+$/.test(textLower);
+  return {
+    raw,
+    textLower,
+    handleClean,
+    valid,
+    needsNameFallback: valid && !isPureHandle,
+  };
+}
+
+/**
+ * Returns true if a player matches the normalized query by username, usernameLower, or display name.
+ */
+export function matchesPlayerSearch(
+  player: SearchablePlayerLike,
+  query: NormalizedPlayerSearchQuery,
+): boolean {
+  if (!query.valid) return false;
+  const unameLower = (player.usernameLower || player.username || '').toLowerCase();
+  const displayLower = (player.displayName || '').toLowerCase();
+  if (query.handleClean.length >= 2 && unameLower.includes(query.handleClean)) {
+    return true;
+  }
+  if (query.textLower.length >= 2 && displayLower.includes(query.textLower)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Ranks player search matches: exact username > username prefix > display name match > verified > rating.
+ */
+export function sortPlayerSearchResults<T extends SearchablePlayerLike>(
+  players: T[],
+  query: NormalizedPlayerSearchQuery,
+): T[] {
+  const rank = (p: T): number => {
+    const unameLower = (p.usernameLower || p.username || '').toLowerCase();
+    const displayLower = (p.displayName || '').toLowerCase();
+    if (query.handleClean && unameLower === query.handleClean) return 0;
+    if (query.handleClean && unameLower.startsWith(query.handleClean)) return 1;
+    if (query.textLower && displayLower === query.textLower) return 2;
+    if (query.textLower && displayLower.startsWith(query.textLower)) return 3;
+    if (query.handleClean && unameLower.includes(query.handleClean)) return 4;
+    return 5;
+  };
+  return [...players].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      Number(Boolean(b.verified)) - Number(Boolean(a.verified)) ||
+      (b.rating ?? 0) - (a.rating ?? 0),
+  );
+}
+
+/**
+ * Returns a human-readable account presence/status label for friend search rows.
+ */
+export function getPlayerSearchStatusLabel(
+  status: string | undefined,
+  isOnline: boolean | undefined,
+  lastSeenAt: unknown,
+  nowMs?: number,
+): 'Online' | 'Offline' | 'Suspended' | 'Banned' {
+  if (status === 'banned') return 'Banned';
+  if (status === 'suspended') return 'Suspended';
+  return isPlayerOnline(isOnline, lastSeenAt, nowMs) ? 'Online' : 'Offline';
+}
+

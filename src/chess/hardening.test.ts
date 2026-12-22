@@ -14,14 +14,18 @@ import {
   formatReadableError,
   getLeaderboardWindowStartMs,
   getOpponentDisconnectState,
+  getPlayerSearchStatusLabel,
   isPlayerOnline,
+  matchesPlayerSearch,
   MAX_ABANDON_CLAIM_ATTEMPTS,
   mergeCloudAndLocalWallet,
+  normalizePlayerSearchQuery,
   pickNewestWalletBalance,
   resolveAbandonClaimAttemptResult,
   resolveEffectiveCloudPrivateWallet,
   resolveLocalHistoryOutcome,
   shouldAttemptAbandonClaim,
+  sortPlayerSearchResults,
   toLegacySafeBoardTheme,
 } from './hardening';
 import { canChangeUsername } from './validation';
@@ -452,4 +456,44 @@ test('pickNewestWalletBalance prefers newer private wallet over stale public pro
   assert.equal(pickNewestWalletBalance({ publicBalance: undefined, privateBalance: 350 }), 350);
   assert.equal(pickNewestWalletBalance({}), 0);
 });
+
+test('player search helpers handle @handles, display names, substrings, ranking, and status labels', () => {
+  const handleQ = normalizePlayerSearchQuery('  @MR_GAMING1141  ');
+  assert.equal(handleQ.valid, true);
+  assert.equal(handleQ.handleClean, 'mr_gaming1141');
+  assert.equal(handleQ.needsNameFallback, false);
+
+  const nameQ = normalizePlayerSearchQuery('MR Gaming');
+  assert.equal(nameQ.valid, true);
+  assert.equal(nameQ.textLower, 'mr gaming');
+  assert.equal(nameQ.needsNameFallback, true);
+
+  assert.equal(normalizePlayerSearchQuery('@').valid, false);
+  assert.equal(normalizePlayerSearchQuery('a').valid, false);
+
+  const players = [
+    { uid: '1', username: 'Gaming_Pro', usernameLower: 'gaming_pro', displayName: 'Pro', rating: 1500, verified: false },
+    { uid: '2', username: 'MR_GAMING1141', usernameLower: 'mr_gaming1141', displayName: 'MR Gaming', rating: 900, verified: false },
+    { uid: '3', username: 'mr_gaming_alt', usernameLower: 'mr_gaming_alt', displayName: 'Alt', rating: 1800, verified: true },
+  ];
+
+  const subQ = normalizePlayerSearchQuery('gaming');
+  assert.equal(matchesPlayerSearch(players[0], subQ), true);
+  assert.equal(matchesPlayerSearch(players[1], subQ), true);
+  assert.equal(matchesPlayerSearch(players[2], subQ), true);
+
+  const ranked = sortPlayerSearchResults(players, handleQ);
+  assert.equal(ranked[0].uid, '2');
+
+  const rankedPrefix = sortPlayerSearchResults(players, normalizePlayerSearchQuery('mr_gaming'));
+  assert.equal(rankedPrefix[0].uid, '3');
+
+  const now = 1_700_000_000_000;
+  assert.equal(getPlayerSearchStatusLabel('banned', true, now, now), 'Banned');
+  assert.equal(getPlayerSearchStatusLabel('suspended', true, now, now), 'Suspended');
+  assert.equal(getPlayerSearchStatusLabel('active', true, now - 10_000, now), 'Online');
+  assert.equal(getPlayerSearchStatusLabel('active', false, now - 10_000, now), 'Offline');
+  assert.equal(getPlayerSearchStatusLabel(undefined, false, now - 200_000, now), 'Offline');
+});
+
 

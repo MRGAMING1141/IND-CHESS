@@ -30,7 +30,7 @@ import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { QrCodeCard } from '../components/QrCodeCard';
-import { isPlayerOnline } from '../chess/hardening';
+import { getPlayerSearchStatusLabel, isPlayerOnline } from '../chess/hardening';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
 const QUICK_CHALLENGE_CONTROLS = ['1+0', '3+0', '5+0', '10+0', '15+10'] as const;
@@ -52,6 +52,7 @@ export function FriendsPage() {
   const [results, setResults] = useState<UserPublicProfile[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const [discoverPlayers, setDiscoverPlayers] = useState<UserPublicProfile[]>([]);
   const [friends, setFriends] = useState<(FriendshipDoc & { peerProfile?: UserPublicProfile })[]>([]);
@@ -100,12 +101,17 @@ export function FriendsPage() {
     setSearchTerm(handle);
     setSearching(true);
     setHasSearched(true);
+    setSearchError(null);
     searchPlayerByUsername(handle)
       .then((found) => {
-        setResults(found.filter((p) => p.uid !== profile?.uid));
+        setResults(found);
+      })
+      .catch(() => {
+        setResults([]);
+        setSearchError('Could not search players right now. Please try again.');
       })
       .finally(() => setSearching(false));
-  }, [pendingFriendUsername, setPendingFriendUsername, profile?.uid]);
+  }, [pendingFriendUsername, setPendingFriendUsername]);
 
   async function handleGenerate1v1Qr() {
     if (!profile) {
@@ -146,9 +152,13 @@ export function FriendsPage() {
     }
     setSearching(true);
     setHasSearched(true);
+    setSearchError(null);
     try {
       const found = await searchPlayerByUsername(searchTerm);
-      setResults(found.filter((p) => p.uid !== profile?.uid));
+      setResults(found);
+    } catch {
+      setResults([]);
+      setSearchError('Could not search players right now. Please try again.');
     } finally {
       setSearching(false);
     }
@@ -245,6 +255,9 @@ export function FriendsPage() {
   }
 
   function renderPlayerRow(u: UserPublicProfile) {
+    const isSelf = Boolean(profile?.uid && u.uid === profile.uid);
+    const statusLabel = getPlayerSearchStatusLabel(u.status, u.isOnline, u.lastSeenAt);
+    const isAccountRestricted = statusLabel === 'Suspended' || statusLabel === 'Banned';
     const { friendship, incomingReq, outgoingReq } = getRelationship(u.uid);
     return (
       <li
@@ -268,12 +281,30 @@ export function FriendsPage() {
               <span className="truncate">{u.displayName}</span>
               {u.verified && <VerifiedBadge size={15} />}
               {u.creatorTick && <CreatorBadge size={15} />}
+              {isSelf && (
+                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[#DFB247]/18 text-[#9E7412] dark:text-[#F2CF6C]">
+                  You
+                </span>
+              )}
               <span className="font-mono-num text-xs font-normal text-[#52555E] dark:text-[#9CA3AF]">
                 @{u.username}
               </span>
             </div>
             <div className="text-xs text-[#52555E] dark:text-[#9CA3AF] font-mono-num">
-              {u.rating} ELO · {u.country} · {isPlayerOnline(u.isOnline, u.lastSeenAt) ? 'Online' : 'Offline'}
+              {u.rating} ELO · {u.country} ·{' '}
+              <span
+                className={
+                  statusLabel === 'Online'
+                    ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                    : statusLabel === 'Banned'
+                      ? 'text-rose-600 dark:text-rose-400 font-medium'
+                      : statusLabel === 'Suspended'
+                        ? 'text-amber-600 dark:text-amber-400 font-medium'
+                        : ''
+                }
+              >
+                {statusLabel}
+              </span>
             </div>
           </div>
         </button>
@@ -287,7 +318,7 @@ export function FriendsPage() {
             <UserRound size={13} /> Profile
           </button>
 
-          {profile && (
+          {profile && !isSelf && (
             <>
               {friendship ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
@@ -312,8 +343,9 @@ export function FriendsPage() {
               ) : (
                 <button
                   type="button"
+                  disabled={isAccountRestricted}
                   onClick={() => void handleAddFriend(u)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DFB247] text-[#9E7412] dark:text-[#DFB247] text-xs font-semibold hover:bg-[#DFB247]/10"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DFB247] text-[#9E7412] dark:text-[#DFB247] text-xs font-semibold hover:bg-[#DFB247]/10 disabled:opacity-40"
                 >
                   <UserPlus size={13} /> Add friend
                 </button>
@@ -321,16 +353,23 @@ export function FriendsPage() {
 
               <button
                 type="button"
-                disabled={u.allowChallenges === false}
+                disabled={u.allowChallenges === false || isAccountRestricted}
                 onClick={() => setSelectedPlayer(u)}
                 title={
-                  u.allowChallenges === false
-                    ? 'Player disabled direct match challenges'
-                    : `Configure and send challenge to @${u.username}`
+                  isAccountRestricted
+                    ? `Player account is ${statusLabel.toLowerCase()}`
+                    : u.allowChallenges === false
+                      ? 'Player disabled direct match challenges'
+                      : `Configure and send challenge to @${u.username}`
                 }
                 className="ind-cta-brass inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                <Swords size={13} /> {u.allowChallenges === false ? 'Challenges off' : 'Challenge'}
+                <Swords size={13} />{' '}
+                {isAccountRestricted
+                  ? statusLabel
+                  : u.allowChallenges === false
+                    ? 'Challenges off'
+                    : 'Challenge'}
               </button>
             </>
           )}
@@ -493,6 +532,7 @@ export function FriendsPage() {
               onClick={() => {
                 setHasSearched(false);
                 setResults([]);
+                setSearchError(null);
                 setSearchTerm('');
               }}
               className="text-xs text-[#52555E] dark:text-[#9CA3AF] hover:underline"
@@ -500,9 +540,11 @@ export function FriendsPage() {
               Clear
             </button>
           </div>
-          {results.length === 0 ? (
+          {searchError ? (
+            <p className="text-xs text-rose-600 dark:text-rose-400 py-3">{searchError}</p>
+          ) : results.length === 0 ? (
             <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-3">
-              No active players matched “{searchTerm}”.
+              No players matched “{searchTerm}”. Search works for online and offline accounts — try an exact @username.
             </p>
           ) : (
             <ul className="divide-y divide-[#ECECE8] dark:divide-[#D8B24C]/12">
@@ -708,7 +750,7 @@ export function FriendsPage() {
         </div>
         {discoverPlayers.length === 0 ? (
           <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] py-4">
-            No other active accounts found yet. Share IND Chess with friends to start connecting.
+            No other players found yet. Share IND Chess with friends to start connecting.
           </p>
         ) : (
           <ul className="divide-y divide-[#EFF2EC] dark:divide-[#222E27]">

@@ -19,8 +19,14 @@ import {
   type DocumentSnapshot,
   type QueryConstraint,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
-import { getLeaderboardWindowStartMs, isPlayerOnline } from '../chess/hardening';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import {
+  getLeaderboardWindowStartMs,
+  isPlayerOnline,
+  matchesPlayerSearch,
+  normalizePlayerSearchQuery,
+  sortPlayerSearchResults,
+} from '../chess/hardening';
 import { DEFAULT_EVENTS_CONFIG } from '../chess/shop';
 import {
   CREATOR_MONTHLY_COINS,
@@ -177,30 +183,87 @@ export async function fetchWinStreakLeaderboard(): Promise<WinStreakEntry[]> {
 }
 
 export async function searchPlayerByUsername(rawQuery: string): Promise<UserPublicProfile[]> {
-  const trimmed = rawQuery.trim().toLowerCase();
-  const clean = trimmed.replace(/[^a-z0-9_]/g, '');
-  if (trimmed.length < 2) return [];
-  try {
-    const prefixSnap =
-      clean.length >= 2
-        ? await getDocs(
+  const normalized = normalizePlayerSearchQuery(rawQuery);
+  if (!normalized.valid) return [];
+
+  const found = new Map<string, UserPublicProfile>();
+  let succeededCount = 0;
+  let lastError: unknown = null;
+
+  const addUser = (data: UserPublicProfile | undefined) => {
+    if (data && data.uid && !found.has(data.uid)) {
+      found.set(data.uid, data);
+    }
+  };
+
+  // 1) Exact handle lookup via usernames/{handle} -> users/{uid} (signed-in only per firestore.rules).
+  // Works for online, offline, older accounts missing usernameLower, and even suspended/banned handles.
+  const exactTask =
+    auth.currentUser && normalized.handleClean.length >= 2
+      ? (async () => {
+          const unameSnap = await getDoc(doc(db, 'usernames', normalized.handleClean));
+          succeededCount += 1;
+          if (!unameSnap.exists()) return;
+          const uid = (unameSnap.data() as { uid?: string }).uid;
+          if (!uid) return;
+          const userSnap = await getDoc(doc(db, 'users', uid));
+          if (userSnap.exists()) {
+            addUser(userSnap.data() as UserPublicProfile);
+          }
+        })().catch((err) => {
+          lastError = err;
+        })
+      : Promise.resolve();
+
+  // 2) Active-status username prefix query (uses existing composite index)
+  const prefixTask =
+    normalized.handleClean.length >= 2
+      ? (async () => {
+          const prefixSnap = await getDocs(
             query(
               collection(db, 'users'),
               where('status', '==', 'active'),
-              where('usernameLower', '>=', clean),
-              where('usernameLower', '<=', `${clean}\uf8ff`),
+              where('usernameLower', '>=', normalized.handleClean),
+              where('usernameLower', '<=', `${normalized.handleClean}\uf8ff`),
               limit(20),
             ),
-          )
-        : null;
+          );
+          succeededCount += 1;
+          for (const d of prefixSnap.docs) {
+            addUser(d.data() as UserPublicProfile);
+          }
+        })().catch((err) => {
+          lastError = err;
+        })
+      : Promise.resolve();
 
-    const results = prefixSnap ? prefixSnap.docs.map((d) => d.data() as UserPublicProfile) : [];
-    return results
-      .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)) || b.rating - a.rating)
-      .slice(0, 20);
-  } catch {
-    return [];
+  await Promise.all([exactTask, prefixTask]);
+
+  // 3) Bounded display-name / substring fallback when needed (keeps normal @username lookups to 1-2 reads)
+  if (found.size === 0 || normalized.needsNameFallback) {
+    try {
+      const scanSnap = await getDocs(
+        query(collection(db, 'users'), where('status', '==', 'active'), limit(100)),
+      );
+      succeededCount += 1;
+      for (const d of scanSnap.docs) {
+        const u = d.data() as UserPublicProfile;
+        if (matchesPlayerSearch(u, normalized)) {
+          addUser(u);
+        }
+      }
+    } catch (err) {
+      lastError = err;
+    }
   }
+
+  if (found.size === 0 && succeededCount === 0 && lastError) {
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Unable to search players right now.');
+  }
+
+  return sortPlayerSearchResults(Array.from(found.values()), normalized).slice(0, 20);
 }
 
 export async function fetchActivePlayers(excludeUid?: string): Promise<UserPublicProfile[]> {
