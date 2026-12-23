@@ -1,0 +1,10 @@
+{
+  "name": "IND Chess",
+  "short_name": "IND Chess",
+  "description": "Play vs adaptive AI or friends online, solve daily tactics and Puzzle Rush, learn openings, and climb the ELO leaderboard.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1B15",
+  "theme_color": "#0B1B15",
+  "orientation": "portrait-primary"
+}

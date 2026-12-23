@@ -92,6 +92,12 @@ import {
   shouldAttemptAbandonClaim,
 } from '../chess/hardening';
 import { chessSound } from '../chess/sound';
+import {
+  formatRematchSeriesLabel,
+  recordRematchSeriesOutcome,
+  type RematchSeriesEntry,
+} from '../chess/rematchSeries';
+import { AlertTriangle } from 'lucide-react';
 import { formatClock, isUnlimitedTimeControl, parseTimeControl } from '../chess/validation';
 import { clearActiveOnlineGameSession } from '../lib/localStore';
 import {
@@ -261,6 +267,15 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [evalCp, setEvalCp] = useState(0);
   const [mateIn, setMateIn] = useState<number | null>(null);
   const [hintMove, setHintMove] = useState<{ from: string; to: string } | null>(null);
+  const [rematchSeries, setRematchSeries] = useState<RematchSeriesEntry | null>(() => {
+    try {
+      const raw = localStorage.getItem('indchess_rematch_series_v1');
+      return raw ? (JSON.parse(raw) as RematchSeriesEntry) : null;
+    } catch {
+      return null;
+    }
+  });
+  const recordedSeriesGameIdRef = useRef<string | null>(null);
   const [autoFlipLocal, setAutoFlipLocal] = useState(false);
   const [isFullScreenPassAndPlay, setIsFullScreenPassAndPlay] = useState(false);
   const [offlineClockPaused, setOfflineClockPaused] = useState(false);
@@ -575,6 +590,36 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       // Ignored
     }
   }, []);
+
+  // Track 1v1 rematch series score & win streak per opponent across completed online games
+  useEffect(() => {
+    if (!onlineGame || onlineGame.status !== 'completed' || !profile) return;
+    if (onlineGame.result !== '1-0' && onlineGame.result !== '0-1' && onlineGame.result !== '1/2-1/2') return;
+    const isWhite = onlineGame.whiteUid === profile.uid;
+    const isBlack = onlineGame.blackUid === profile.uid;
+    if (!isWhite && !isBlack) return;
+    const oppUid = isWhite ? onlineGame.blackUid : onlineGame.whiteUid;
+    if (!oppUid || oppUid === profile.uid) return;
+    if (recordedSeriesGameIdRef.current === onlineGame.id) return;
+    recordedSeriesGameIdRef.current = onlineGame.id;
+
+    const outcome: 'win' | 'loss' | 'draw' =
+      onlineGame.result === '1/2-1/2'
+        ? 'draw'
+        : (isWhite && onlineGame.result === '1-0') || (isBlack && onlineGame.result === '0-1')
+          ? 'win'
+          : 'loss';
+
+    setRematchSeries((prev) => {
+      const next = recordRematchSeriesOutcome(prev, oppUid, outcome);
+      try {
+        localStorage.setItem('indchess_rematch_series_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  }, [onlineGame, profile]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -4255,21 +4300,64 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                         </button>
                       );
                     })()}
+                  {rematchSeries &&
+                    profile &&
+                    onlineGame &&
+                    (() => {
+                      const oppUid =
+                        onlineGame.whiteUid === profile.uid
+                          ? onlineGame.blackUid
+                          : onlineGame.blackUid === profile.uid
+                            ? onlineGame.whiteUid
+                            : '';
+                      if (!oppUid || rematchSeries.opponentId !== oppUid) return null;
+                      const label = formatRematchSeriesLabel(rematchSeries);
+                      if (!label) return null;
+                      return (
+                        <span
+                          data-testid="rematch-series-badge"
+                          className="inline-flex items-center px-2.5 py-2 rounded-lg border border-[#DFB247]/45 bg-[#DFB247]/15 text-[#8A610C] dark:text-[#F2CF6C] font-mono-num text-[11px] font-bold"
+                        >
+                          {label}
+                        </span>
+                      );
+                    })()}
                   </>
                 ) : null}
                 {!customGame && (
-                  <button
-                    type="button"
-                    data-testid="analyze-game-btn"
-                    onClick={() => {
-                      const pgn = buildAnalyzablePgn();
-                      if (pgn) openGameInAnalysis(pgn);
-                    }}
-                    disabled={!buildAnalyzablePgn()}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold disabled:opacity-40"
-                  >
-                    Analyze game
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      data-testid="analyze-game-btn"
+                      onClick={() => {
+                        const pgn = buildAnalyzablePgn();
+                        if (pgn) openGameInAnalysis(pgn);
+                      }}
+                      disabled={!buildAnalyzablePgn()}
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      Analyze game
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="review-blunders-postmatch-btn"
+                      onClick={() => {
+                        const pgn = buildAnalyzablePgn();
+                        if (!pgn) return;
+                        try {
+                          sessionStorage.setItem('indchess_auto_jump_blunder', '1');
+                        } catch {
+                          // Ignore session storage errors
+                        }
+                        openGameInAnalysis(pgn);
+                      }}
+                      disabled={!buildAnalyzablePgn()}
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg border border-rose-400/40 bg-rose-500/10 hover:bg-rose-500/18 text-rose-700 dark:text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <AlertTriangle size={13} />
+                      <span>Review blunders</span>
+                    </button>
+                  </>
                 )}
                 {postMatchReport && (
                   <button

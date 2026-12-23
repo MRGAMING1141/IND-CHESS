@@ -1,4 +1,5 @@
 import type { SoundPackId } from './types';
+import { triggerHaptic } from './haptics';
 
 class ChessSoundEngine {
   private ctx: AudioContext | null = null;
@@ -188,6 +189,7 @@ class ChessSoundEngine {
 
   /** Rich wooden "tok" (or active equipped pack variation) for standard piece placement */
   playMove(overridePack?: SoundPackId) {
+    if (!overridePack) triggerHaptic('move');
     try {
       const audio = this.ensureContext();
       if (!audio) return;
@@ -394,6 +396,7 @@ class ChessSoundEngine {
 
   /** Sharper, heavier wooden snap + chesty thud for captures */
   playCapture(overridePack?: SoundPackId) {
+    if (!overridePack) triggerHaptic('capture');
     try {
       const audio = this.ensureContext();
       if (!audio) return;
@@ -682,6 +685,7 @@ class ChessSoundEngine {
 
   /** Double knock adapted to active sound pack for castling */
   playCastle(overridePack?: SoundPackId) {
+    if (!overridePack) triggerHaptic('castle');
     try {
       const audio = this.ensureContext();
       if (!audio) return;
@@ -780,6 +784,7 @@ class ChessSoundEngine {
 
   /** Clear alert harmonic chime when king is placed in check */
   playCheck(overridePack?: SoundPackId) {
+    if (!overridePack) triggerHaptic('check');
     try {
       const audio = this.ensureContext();
       if (!audio) return;
@@ -925,6 +930,7 @@ class ChessSoundEngine {
 
   /** Backward-compatible finish dispatcher */
   playGameOver(win: boolean, reason?: string) {
+    triggerHaptic(win ? 'win' : 'loss');
     if (
       reason === 'stalemate' ||
       reason === 'draw_agreement' ||

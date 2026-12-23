@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import {
+  AlertTriangle,
   ArrowLeft,
   ChevronFirst,
   ChevronLast,
@@ -31,6 +32,11 @@ import {
   describeCoachMove,
   findNextKeyMomentPly,
 } from '../chess/evalGraph';
+import {
+  findFirstBlunderIndex,
+  getCriticalReviewMoves,
+  getNextCriticalMoveIndex,
+} from '../chess/blunderReview';
 import { classifyReelMoveEvent } from '../chess/reelLogic';
 import { computeCapturedMaterial } from '../chess/material';
 import { detectOpeningFromMoves, formatOpeningLabel } from '../chess/openings';
@@ -392,7 +398,32 @@ export function AnalysisPage() {
         analysisMs: res.analysisMs,
       };
       setReport(fullSummary);
-      if (!silent) {
+      const shouldJumpBlunder = (() => {
+        try {
+          if (sessionStorage.getItem('indchess_auto_jump_blunder') === '1') {
+            sessionStorage.removeItem('indchess_auto_jump_blunder');
+            return true;
+          }
+          return false;
+        } catch {
+          return false;
+        }
+      })();
+      if (shouldJumpBlunder) {
+        const firstBlunderIdx = findFirstBlunderIndex(
+          res.moves.map((m, idx) => ({ plyIndex: idx, quality: m.classification })),
+        );
+        if (firstBlunderIdx !== null) {
+          setPlyIndex(Math.min(res.moves.length, firstBlunderIdx + 1));
+          notify(
+            `Jumped to key mistake at move ${Math.floor(firstBlunderIdx / 2) + 1}`,
+            'info',
+          );
+        } else {
+          setPlyIndex(res.moves.length);
+          notify('Clean game! No blunders or mistakes detected.', 'success');
+        }
+      } else if (!silent) {
         setPlyIndex(res.moves.length);
         recordQuestEvent('analysis_run');
         notify(
@@ -699,6 +730,27 @@ export function AnalysisPage() {
               >
                 <FlipVertical2 size={16} />
               </button>
+              {report &&
+                getCriticalReviewMoves(
+                  report.moves.map((m, idx) => ({ plyIndex: idx, quality: m.classification })),
+                ).length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="review-blunders-btn"
+                    title="Jump to next mistake or blunder"
+                    onClick={() => {
+                      const nextIdx = getNextCriticalMoveIndex(
+                        report.moves.map((m, idx) => ({ plyIndex: idx, quality: m.classification })),
+                        Math.max(-1, safePly - 1),
+                      );
+                      if (nextIdx !== null) selectPly(nextIdx + 1);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-bold cursor-pointer"
+                  >
+                    <AlertTriangle size={13} />
+                    Next mistake
+                  </button>
+                )}
             </div>
             <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF] pr-1">
               {isExploring

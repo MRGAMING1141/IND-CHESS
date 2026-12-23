@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
@@ -13,6 +13,8 @@ import {
 import { COUNTRIES, type FriendRequestDoc, type FriendshipDoc, type UserPublicProfile } from '../chess/types';
 import { calculateWinRate } from '../chess/elo';
 import { isPlayerOnline } from '../chess/hardening';
+import { computeHeadToHeadStats, type HeadToHeadStats } from '../chess/headToHead';
+import { loadLocalGames } from '../lib/localStore';
 import { VerifiedBadge } from './VerifiedBadge';
 import { CreatorBadge } from './CreatorBadge';
 import { AvatarDisplay } from './AvatarDisplay';
@@ -23,6 +25,7 @@ interface PlayerProfileModalProps {
   player: UserPublicProfile;
   currentUid?: string;
   streakStats?: { currentStreak: number; bestStreak: number };
+  headToHead?: HeadToHeadStats;
   friendship?: FriendshipDoc;
   incomingReq?: FriendRequestDoc;
   outgoingReq?: FriendRequestDoc;
@@ -42,6 +45,7 @@ export function PlayerProfileModal({
   player,
   currentUid,
   streakStats,
+  headToHead,
   friendship,
   incomingReq,
   outgoingReq,
@@ -60,6 +64,35 @@ export function PlayerProfileModal({
   const isSelf = Boolean(currentUid && currentUid === player.uid);
   const countryName = COUNTRIES.find((c) => c.code === player.country)?.name ?? player.country;
   const winRate = calculateWinRate(player.wins, player.losses, player.draws);
+
+  const resolvedH2H = useMemo<HeadToHeadStats | null>(() => {
+    if (isSelf || !currentUid) return null;
+    if (headToHead) return headToHead;
+    try {
+      const cached = loadLocalGames();
+      const targetNames = new Set([
+        player.displayName.trim().toLowerCase(),
+        player.username.trim().toLowerCase(),
+        `@${player.username.trim().toLowerCase()}`,
+      ]);
+      const mapped = cached.map((g) => {
+        const wLower = (g.whiteName ?? '').trim().toLowerCase();
+        const bLower = (g.blackName ?? '').trim().toLowerCase();
+        const oppIsWhite = targetNames.has(wLower);
+        const oppIsBlack = targetNames.has(bLower);
+        const playedAt = Date.parse(g.dateIso);
+        return {
+          whiteUid: oppIsWhite ? player.uid : oppIsBlack ? currentUid : null,
+          blackUid: oppIsBlack ? player.uid : oppIsWhite ? currentUid : null,
+          result: g.result,
+          playedAt: Number.isFinite(playedAt) ? playedAt : 0,
+        };
+      });
+      return computeHeadToHeadStats(mapped, currentUid, player.uid);
+    } catch {
+      return null;
+    }
+  }, [currentUid, headToHead, isSelf, player.displayName, player.uid, player.username]);
 
   async function runAction(key: string, fn?: () => Promise<void>) {
     if (!fn) return;
@@ -172,6 +205,29 @@ export function PlayerProfileModal({
             </div>
           </div>
         </div>
+
+        {/* Head-to-Head Stats (zero extra Firestore reads) */}
+        {!isSelf && currentUid && resolvedH2H && (
+          <div
+            data-testid="player-h2h-card"
+            className="rounded-xl border ind-modal-well px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+          >
+            <div className="flex items-center gap-1.5 font-semibold text-[#141518] dark:text-[#FAF5E8]">
+              <Swords size={13} className="text-[#9E7412] dark:text-[#F2CF6C]" />
+              <span>Head-to-Head</span>
+            </div>
+            {resolvedH2H.games > 0 ? (
+              <div className="flex items-center gap-2 font-mono-num">
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">{resolvedH2H.wins}W</span>
+                <span className="font-bold text-rose-600 dark:text-rose-400">{resolvedH2H.losses}L</span>
+                <span className="font-bold text-[#52555E] dark:text-[#A9B8B0]">{resolvedH2H.draws}D</span>
+                <span className="text-[#5C665F] dark:text-[#9CB0A6]">({resolvedH2H.scorePct}%)</span>
+              </div>
+            ) : (
+              <span className="text-[#5C665F] dark:text-[#9CB0A6]">No local games yet</span>
+            )}
+          </div>
+        )}
 
         {/* Friend Actions */}
         {!isSelf && currentUid && (

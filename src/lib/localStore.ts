@@ -72,6 +72,7 @@ export interface LocalPreferences {
   animationPack: AnimationPackId;
   soundEnabled: boolean;
   soundVolume: number;
+  hapticsEnabled: boolean;
   pieceAnimation: PieceAnimationStyle;
   reelMode: ReelModePreference;
   reelSpeed: ReelSpeedMode;
@@ -173,6 +174,7 @@ export const DEFAULT_PREFS: LocalPreferences = {
   animationPack: 'standard',
   soundEnabled: true,
   soundVolume: 0.8,
+  hapticsEnabled: true,
   pieceAnimation: 'slide',
   reelMode: 'auto',
   reelSpeed: 'fast',
@@ -215,6 +217,7 @@ export function loadLocalPrefs(): LocalPreferences {
           ? parsed.animationPack
           : 'standard',
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundVolume:
         typeof parsed.soundVolume === 'number' && Number.isFinite(parsed.soundVolume)
           ? Math.min(1, Math.max(0, parsed.soundVolume))

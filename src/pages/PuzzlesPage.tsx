@@ -25,6 +25,18 @@ import {
   getMissedPuzzleIds,
   type PuzzleStatusFilter,
 } from '../chess/puzzleReview';
+import {
+  PUZZLE_RUSH_MAX_STRIKES,
+  createInitialRushState,
+  formatRushClock,
+  recordRushSolve,
+  recordRushStrike,
+  startPuzzleRush,
+  tickPuzzleRush,
+  type PuzzleRushState,
+} from '../chess/puzzleRush';
+import { triggerHaptic } from '../chess/haptics';
+import { Timer, Zap } from 'lucide-react';
 import type { ChessPuzzle } from '../chess/types';
 import puzzlesBanner from '../assets/images/puzzles_banner_1797851710084.jpg';
 
@@ -75,6 +87,18 @@ export function PuzzlesPage() {
   );
   const [difficultyFilter, setDifficultyFilter] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<PuzzleStatusFilter>('all');
+  const [rushState, setRushState] = useState<PuzzleRushState>(() =>
+    createInitialRushState(sortedPuzzles),
+  );
+  const [rushBest, setRushBest] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('indchess_puzzle_rush_best_v1') || '0');
+      return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const rushAdvanceTimerRef = useRef<number | null>(null);
   const [activePuzzle, setActivePuzzle] = useState<ChessPuzzle>(() => {
     if (dailyPuzzleRequested || !dailyPuzzleStatus.completedToday) {
       return dailyPuzzle;
@@ -328,6 +352,39 @@ export function PuzzlesPage() {
     const playedUci = from + to + (promotion ?? '');
 
     if (playedUci !== expectedUci) {
+      triggerHaptic('wrong');
+      if (rushState.phase === 'active') {
+        const nextRush = recordRushStrike(rushState);
+        setRushState(nextRush);
+        setStatus('wrong');
+        setReelMoveBadge({ square: to, badge: '??', key: `wrong-${Date.now()}` });
+        setReelTextPop({ text: 'Strike!', key: Date.now() });
+        scheduleReelFeedbackClear();
+        chessSound.playCapture();
+        if (nextRush.phase === 'finished') {
+          if (nextRush.score > rushBest) {
+            setRushBest(nextRush.score);
+            try {
+              localStorage.setItem('indchess_puzzle_rush_best_v1', String(nextRush.score));
+            } catch {
+              // Ignore storage quota errors
+            }
+          }
+          notify(`Puzzle Rush ended · Score ${nextRush.score}`, 'info');
+        } else {
+          const nextId = nextRush.queueIds[nextRush.queueIndex];
+          const nextPuz = sortedPuzzles.find((p) => p.id === nextId);
+          if (nextPuz) {
+            if (rushAdvanceTimerRef.current) window.clearTimeout(rushAdvanceTimerRef.current);
+            rushAdvanceTimerRef.current = window.setTimeout(() => {
+              rushAdvanceTimerRef.current = null;
+              loadPuzzle(nextPuz);
+            }, 420);
+          }
+        }
+        return;
+      }
+
       setStatus('wrong');
       setReelMoveBadge({ square: to, badge: '??', key: `wrong-${Date.now()}` });
       setReelTextPop({ text: 'Oops! ??', key: Date.now() });
@@ -364,6 +421,32 @@ export function PuzzlesPage() {
       });
       scheduleReelFeedbackClear();
       chessSound.playCheckmate(true);
+      if (rushState.phase === 'active') {
+        const nextRush = recordRushSolve(rushState);
+        setRushState(nextRush);
+        if (nextRush.score > rushBest) {
+          setRushBest(nextRush.score);
+          try {
+            localStorage.setItem('indchess_puzzle_rush_best_v1', String(nextRush.score));
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+        if (nextRush.phase === 'finished') {
+          notify(`Rush Complete! Score ${nextRush.score}`, 'success');
+        } else {
+          const nextId = nextRush.queueIds[nextRush.queueIndex];
+          const nextPuz = sortedPuzzles.find((p) => p.id === nextId);
+          if (nextPuz) {
+            if (rushAdvanceTimerRef.current) window.clearTimeout(rushAdvanceTimerRef.current);
+            rushAdvanceTimerRef.current = window.setTimeout(() => {
+              rushAdvanceTimerRef.current = null;
+              loadPuzzle(nextPuz);
+            }, 380);
+          }
+        }
+        return;
+      }
       recordResult(true);
       if (activePuzzle.id !== dailyPuzzle.id || dailyPuzzleStatus.completedToday) {
         notify(`Solved "${activePuzzle.title}"!`, 'success');
@@ -444,6 +527,56 @@ export function PuzzlesPage() {
   const displayRating = profile ? profile.puzzleRating : puzzleProgress.rating;
   const displayStreak = profile ? profile.puzzleStreak : puzzleProgress.streak;
   const isViewingDaily = activePuzzle.id === dailyPuzzle.id;
+
+  useEffect(() => {
+    if (rushState.phase !== 'active') return;
+    const timer = window.setInterval(() => {
+      setRushState((prev) => {
+        const next = tickPuzzleRush(prev, 1);
+        if (next.phase === 'finished' && prev.phase === 'active') {
+          triggerHaptic('loss');
+          setRushBest((currBest) => {
+            const best = Math.max(currBest, next.score);
+            try {
+              localStorage.setItem('indchess_puzzle_rush_best_v1', String(best));
+            } catch {
+              // Ignore storage quota errors
+            }
+            return best;
+          });
+        }
+        return next;
+      });
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [rushState.phase]);
+
+  useEffect(() => {
+    return () => {
+      if (rushAdvanceTimerRef.current) window.clearTimeout(rushAdvanceTimerRef.current);
+    };
+  }, []);
+
+  function handleStartRush() {
+    if (rushAdvanceTimerRef.current) {
+      window.clearTimeout(rushAdvanceTimerRef.current);
+      rushAdvanceTimerRef.current = null;
+    }
+    const next = startPuzzleRush(sortedPuzzles);
+    setRushState(next);
+    const first = sortedPuzzles.find((p) => p.id === next.queueIds[0]);
+    if (first) loadPuzzle(first);
+    chessSound.playUiClick();
+    triggerHaptic('move');
+  }
+
+  function handleExitRush() {
+    if (rushAdvanceTimerRef.current) {
+      window.clearTimeout(rushAdvanceTimerRef.current);
+      rushAdvanceTimerRef.current = null;
+    }
+    setRushState(createInitialRushState(sortedPuzzles));
+  }
 
   return (
     <div className="space-y-4 ind-stagger">
@@ -571,6 +704,120 @@ export function PuzzlesPage() {
             </button>
           )}
         </div>
+      </section>
+
+      {/* 3-Minute Puzzle Rush Bar */}
+      <section
+        data-testid="puzzle-rush-bar"
+        className="rounded-xl border border-[#E5E5E2] dark:border-[#DFB247]/22 bg-white dark:bg-[#0D1C16]/88 ind-glass-card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      >
+        {rushState.phase === 'idle' && (
+          <>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#DFB247]/15 border border-[#DFB247]/35 flex items-center justify-center shrink-0">
+                <Zap size={16} className="text-[#9E7412] dark:text-[#F2CF6C]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[#141518] dark:text-[#FAF5E8]">
+                  Puzzle Rush · 3:00
+                </div>
+                <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                  Solve as many tactics as you can before time runs out or 3 strikes.
+                  {rushBest > 0 ? ` Best: ${rushBest}` : ''}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="start-puzzle-rush-btn"
+              onClick={handleStartRush}
+              className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <Zap size={13} />
+              Start Rush
+            </button>
+          </>
+        )}
+
+        {rushState.phase === 'active' && (
+          <>
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <span
+                data-testid="puzzle-rush-clock"
+                className={`inline-flex items-center gap-1.5 font-mono-num text-base font-bold px-2.5 py-1 rounded-lg ${
+                  rushState.secondsRemaining <= 20
+                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                    : 'bg-[#DFB247]/15 text-[#8A610C] dark:text-[#F2CF6C]'
+                }`}
+              >
+                <Timer size={14} />
+                {formatRushClock(rushState.secondsRemaining)}
+              </span>
+              <span className="font-mono-num font-bold text-[#141518] dark:text-[#FAF5E8]">
+                Score: <span data-testid="puzzle-rush-score">{rushState.score}</span>
+              </span>
+              <span className="font-mono-num text-[#52555E] dark:text-[#A9B8B0]">
+                Streak: {rushState.streak}
+              </span>
+              <span className="inline-flex items-center gap-1" aria-label={`${rushState.strikes} of ${PUZZLE_RUSH_MAX_STRIKES} strikes`}>
+                {Array.from({ length: PUZZLE_RUSH_MAX_STRIKES }).map((_, i) => (
+                  <XCircle
+                    key={i}
+                    size={15}
+                    className={
+                      i < rushState.strikes
+                        ? 'text-rose-500'
+                        : 'text-[#C8C6BE] dark:text-[#2B4338]'
+                    }
+                  />
+                ))}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleExitRush}
+              className="ind-btn-glass px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              End Run
+            </button>
+          </>
+        )}
+
+        {rushState.phase === 'finished' && (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-bold text-sm text-[#141518] dark:text-[#FAF5E8]">
+                {rushState.endReason === 'completed'
+                  ? 'All Puzzles Cleared!'
+                  : rushState.endReason === 'strikes'
+                    ? '3 Strikes — Run Over'
+                    : "Time's Up!"}
+              </span>
+              <span className="font-mono-num font-bold text-[#9E7412] dark:text-[#F2CF6C]">
+                Score {rushState.score}
+              </span>
+              <span className="font-mono-num text-[#52555E] dark:text-[#A9B8B0]">
+                Best {Math.max(rushBest, rushState.score)} · Max streak {rushState.bestStreakInRun}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleStartRush}
+                className="ind-cta-brass px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+              >
+                Play Again
+              </button>
+              <button
+                type="button"
+                onClick={handleExitRush}
+                className="ind-btn-glass px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        )}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

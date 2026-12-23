@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { CheckCircle2, ChevronRight, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ChevronRight, RotateCcw, BookOpen, GraduationCap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
+import { OpeningTrainerPanel } from '../components/OpeningTrainerPanel';
 import { loadCachedLessons } from '../lib/localStore';
 import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
@@ -18,6 +19,7 @@ export function LearnPage() {
     [lessons, completedLessons],
   );
 
+  const [learnTab, setLearnTab] = useState<'lessons' | 'openings'>('lessons');
   const [selectedLesson, setSelectedLesson] = useState<ChessLesson>(() => nextRecommended);
   const [chess, setChess] = useState(() => new Chess(selectedLesson.fen));
   const [feedback, setFeedback] = useState<{ tone: 'idle' | 'success' | 'retry'; text: string }>({
@@ -145,10 +147,42 @@ export function LearnPage() {
         </div>
       </section>
 
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="learn-tab-lessons"
+          onClick={() => setLearnTab('lessons')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            learnTab === 'lessons'
+              ? 'bg-[#DFB247] text-[#111610] shadow-xs'
+              : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
+          }`}
+        >
+          <GraduationCap size={14} />
+          Lessons ({completedLessons.length}/{lessons.length})
+        </button>
+        <button
+          type="button"
+          data-testid="learn-tab-openings"
+          onClick={() => setLearnTab('openings')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            learnTab === 'openings'
+              ? 'bg-[#DFB247] text-[#111610] shadow-xs'
+              : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
+          }`}
+        >
+          <BookOpen size={14} />
+          Opening Trainer
+        </button>
+      </div>
+
+      {learnTab === 'openings' ? (
+        <OpeningTrainerPanel />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Interactive Board & Guidance (Primary Focal Area) */}
         <section className="lg:col-span-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-          <div className="md:col-span-7 max-w-[460px] w-full mx-auto md:mx-0">
+          <div className="-mx-2 sm:mx-0 md:col-span-7 max-w-[520px] w-full mx-auto md:mx-0">
             <ChessBoard
               fen={chess.fen()}
               orientation={selectedLesson.orientation}
@@ -278,6 +312,7 @@ export function LearnPage() {
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 }

@@ -112,6 +112,7 @@ import {
   resolveEffectiveCloudPrivateWallet,
 } from '../chess/hardening';
 import { chessSound } from '../chess/sound';
+import { setHapticsEnabled } from '../chess/haptics';
 import type {
   ActiveEventsConfig,
   AnimationPackId,
@@ -448,6 +449,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     chessSound.enabled = prefs.soundEnabled;
     chessSound.volume = prefs.soundVolume;
     chessSound.pack = prefs.soundPack;
+    setHapticsEnabled(prefs.hapticsEnabled);
     saveLocalPrefs(prefs);
   }, [prefs]);
 
@@ -612,6 +614,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ? effectivePriv.reelSpeed
               : curr.reelSpeed,
           soundEnabled: effectivePriv.soundEnabled,
+          hapticsEnabled: curr.hapticsEnabled,
           soundVolume:
             typeof effectivePriv.soundVolume === 'number' && Number.isFinite(effectivePriv.soundVolume)
               ? Math.min(1, Math.max(0, effectivePriv.soundVolume))
@@ -884,6 +887,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           reelMode: (patch.reelMode ?? prev.reelMode) as ReelModePreference,
           reelSpeed: (patch.reelSpeed ?? prev.reelSpeed) as ReelSpeedMode,
           soundEnabled: patch.soundEnabled ?? prev.soundEnabled,
+          hapticsEnabled: patch.hapticsEnabled ?? prev.hapticsEnabled,
           soundVolume:
             typeof patch.soundVolume === 'number' && Number.isFinite(patch.soundVolume)
               ? Math.min(1, Math.max(0, patch.soundVolume))

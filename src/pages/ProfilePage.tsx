@@ -28,6 +28,7 @@ import { canClaimCreatorMonthlyStipend, getNextCreatorClaimDateText } from '../c
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { CreatorBadge } from '../components/CreatorBadge';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { RankShareCardButton } from '../components/RankShareCardButton';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { QrCodeCard } from '../components/QrCodeCard';
 import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
@@ -243,14 +244,28 @@ export function ProfilePage() {
             <span className="text-xs font-mono-num text-[#52555E] dark:text-[#98A69E]">
               Best: {dailyPuzzleStatus.bestStreak}d · Solved: {puzzleProgress.solvedIds.length}
             </span>
-            <button
-              type="button"
-              onClick={() => setPage('Puzzles')}
-              className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
-            >
-              <CalendarCheck2 size={13} />
-              {dailyPuzzleStatus.completedToday ? 'View Puzzles' : 'Play Daily Puzzle'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <RankShareCardButton
+                displayName="Guest Player"
+                username="guest"
+                rating={400}
+                highestRating={400}
+                wins={localWinStreak.wins}
+                losses={Math.max(0, localWinStreak.games - localWinStreak.wins)}
+                draws={0}
+                puzzlesSolved={puzzleProgress.solvedIds.length}
+                puzzleRating={puzzleProgress.rating}
+                onNotify={notify}
+              />
+              <button
+                type="button"
+                onClick={() => setPage('Puzzles')}
+                className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                <CalendarCheck2 size={13} />
+                {dailyPuzzleStatus.completedToday ? 'View Puzzles' : 'Play Daily Puzzle'}
+              </button>
+            </div>
           </div>
         </section>
       </div>
@@ -462,12 +477,26 @@ export function ProfilePage() {
         className="rounded-2xl border border-[#DFDDD5] dark:border-[#242930] bg-white dark:bg-[#0D1C16]/90 ind-glass-card ind-spotlight p-5 sm:p-6 space-y-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
-            Profile Overview
-          </h2>
-          <span className="text-xs text-[#60656E] dark:text-[#C8B98B] font-mono-num">
-            {profile.gamesPlayed} rated games · {completedLessons.length} lessons completed
-          </span>
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#141518] dark:text-[#F6F1E4]">
+              Profile Overview
+            </h2>
+            <span className="text-xs text-[#60656E] dark:text-[#C8B98B] font-mono-num">
+              {profile.gamesPlayed} rated games · {completedLessons.length} lessons completed
+            </span>
+          </div>
+          <RankShareCardButton
+            displayName={profile.displayName}
+            username={profile.username}
+            rating={profile.rating}
+            highestRating={profile.highestRating}
+            wins={profile.wins}
+            losses={profile.losses}
+            draws={profile.draws}
+            puzzlesSolved={profile.puzzlesSolved}
+            puzzleRating={profile.puzzleRating}
+            onNotify={notify}
+          />
         </div>
 
         <div className="ind-brass-rule" aria-hidden="true" />

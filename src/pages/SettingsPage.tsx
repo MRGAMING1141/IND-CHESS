@@ -16,6 +16,7 @@ import { useApp } from '../context/AppContext';
 import { deleteAccountAndData } from '../lib/authService';
 import { SHOP_ITEMS } from '../chess/shop';
 import { chessSound } from '../chess/sound';
+import { triggerHaptic } from '../chess/haptics';
 import { AnimationPreviewBoard, type DemoPresetId } from '../components/AnimationPreviewBoard';
 import { KeyboardShortcutsEditor } from '../components/KeyboardShortcutsEditor';
 import {
@@ -432,6 +433,33 @@ export function SettingsPage() {
             }`}
           >
             {prefs.soundEnabled ? 'Sound On' : 'Muted'}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 pt-3 border-t border-[#E5E5E2] dark:border-[#1F3F32]">
+          <div>
+            <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              Mobile Haptic Feedback
+            </div>
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              Subtle vibration on moves, captures, checks, and game results on supported phones.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="haptics-toggle"
+            onClick={() => {
+              const next = !prefs.hapticsEnabled;
+              updatePreferences({ hapticsEnabled: next });
+              if (next) triggerHaptic('move', { enabled: true });
+            }}
+            className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
+              prefs.hapticsEnabled
+                ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#9E7412] dark:text-[#DFB247]'
+                : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
+            }`}
+          >
+            {prefs.hapticsEnabled ? 'Haptics On' : 'Off'}
           </button>
         </div>
 
