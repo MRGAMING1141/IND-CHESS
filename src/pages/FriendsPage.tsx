@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Camera,
   Check,
   Loader2,
   QrCode,
@@ -24,12 +25,13 @@ import {
   sendMatchInviteNotification,
 } from '../lib/socialService';
 import { fetchUserProfile } from '../lib/authService';
-import { createOnlineRoom } from '../lib/multiplayerService';
+import { createOnlineRoom, joinRoomByCode } from '../lib/multiplayerService';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { CreatorBadge } from '../components/CreatorBadge';
 import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { QrCodeCard } from '../components/QrCodeCard';
+import { QrScannerModal, type ScannedQrResult } from '../components/QrScannerModal';
 import { getPlayerSearchStatusLabel, isPlayerOnline } from '../chess/hardening';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
@@ -62,6 +64,7 @@ export function FriendsPage() {
   const [defaultChallengeTc, setDefaultChallengeTc] = useState<string>('5+0');
   const [selectedPlayer, setSelectedPlayer] = useState<UserPublicProfile | null>(null);
   const [creatingQrChallenge, setCreatingQrChallenge] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [qrChallengeRoom, setQrChallengeRoom] = useState<{
     gameId: string;
     roomCode: string;
@@ -161,6 +164,40 @@ export function FriendsPage() {
       setSearchError('Could not search players right now. Please try again.');
     } finally {
       setSearching(false);
+    }
+  }
+
+  async function handleQrDetected(result: ScannedQrResult) {
+    setScannerOpen(false);
+    if (result.kind === 'friend') {
+      setSearchTerm(result.username);
+      setSearching(true);
+      setHasSearched(true);
+      setSearchError(null);
+      try {
+        const found = await searchPlayerByUsername(result.username);
+        setResults(found);
+        notify(`Scanned @${result.username}`, 'success');
+      } catch {
+        setResults([]);
+        setSearchError('Could not search players right now. Please try again.');
+      } finally {
+        setSearching(false);
+      }
+      return;
+    }
+
+    if (!profile) {
+      notify(`Room code ${result.roomCode} scanned — sign in to join.`, 'info');
+      return;
+    }
+    try {
+      const joinedId = await joinRoomByCode(result.roomCode, profile);
+      setActiveOnlineGameId(joinedId);
+      setPage('Play');
+      notify(`Joined room ${result.roomCode}!`, 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : `Could not join room ${result.roomCode}.`, 'error');
     }
   }
 
@@ -406,6 +443,15 @@ export function FriendsPage() {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            data-testid="scan-qr-btn"
+            onClick={() => setScannerOpen(true)}
+            className="ind-btn-glass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+          >
+            <Camera size={14} className="text-[#9E7412] dark:text-[#DFB247]" />
+            Scan QR
+          </button>
           <button
             type="button"
             disabled={creatingQrChallenge}
@@ -772,6 +818,14 @@ export function FriendsPage() {
           onCancelRequest={handleCancelOutgoing}
           onRemoveFriend={handleRemoveFriend}
           onChallenge={(player, opts) => handleChallengePlayer(player, opts)}
+        />
+      )}
+
+      {/* Camera / Screenshot QR Scanner Modal */}
+      {scannerOpen && (
+        <QrScannerModal
+          onClose={() => setScannerOpen(false)}
+          onDetected={(res) => void handleQrDetected(res)}
         />
       )}
     </div>

@@ -11,6 +11,7 @@ interface ServerlessRequest {
 
 interface ServerlessResponse {
   status(code: number): ServerlessResponse;
+  setHeader?(name: string, value: string): void;
   json(payload: unknown): void;
 }
 
@@ -31,16 +32,31 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 }
 
 export default async function handler(req: ServerlessRequest, res: ServerlessResponse) {
+  res.setHeader?.('Cache-Control', 'no-store');
+  res.setHeader?.('X-Content-Type-Options', 'nosniff');
+  res.setHeader?.('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (req.method !== 'POST') {
     res.status(405).json({ safe: false, moderationStatus: 'rejected', reason: 'Method not allowed.' });
     return;
   }
 
+  let rawBody: { imageDataUrl?: unknown } | undefined;
+  if (typeof req.body === 'string') {
+    try {
+      rawBody = JSON.parse(req.body) as { imageDataUrl?: unknown };
+    } catch {
+      res.status(400).json({
+        safe: false,
+        moderationStatus: 'rejected',
+        reason: 'Invalid JSON request body.',
+      });
+      return;
+    }
+  } else {
+    rawBody = req.body;
+  }
+
   try {
-    const rawBody =
-      typeof req.body === 'string'
-        ? (JSON.parse(req.body) as { imageDataUrl?: unknown })
-        : req.body;
     const imageDataUrl =
       typeof rawBody?.imageDataUrl === 'string' ? rawBody.imageDataUrl.trim() : '';
 

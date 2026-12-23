@@ -8,12 +8,16 @@ interface ServerlessRequest {
 
 interface ServerlessResponse {
   status(code: number): ServerlessResponse;
+  setHeader?(name: string, value: string): void;
   json(payload: unknown): void;
 }
 
 const IP_HASH_SALT = process.env.IP_HASH_SALT || 'indchess-rated-net-v1';
 
 export default function handler(req: ServerlessRequest, res: ServerlessResponse) {
+  res.setHeader?.('Cache-Control', 'no-store');
+  res.setHeader?.('X-Content-Type-Options', 'nosniff');
+  res.setHeader?.('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;

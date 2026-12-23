@@ -133,6 +133,8 @@ function readParam(req: ServerlessRequest, key: string): string {
 
 export default async function handler(req: ServerlessRequest, res: ServerlessResponse) {
   res.setHeader?.('Cache-Control', 'no-store');
+  res.setHeader?.('X-Content-Type-Options', 'nosniff');
+  res.setHeader?.('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;

@@ -316,14 +316,14 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
     <div
       data-testid="fullscreen-pass-and-play"
       data-sidebar-open={isSidebarOpen ? 'true' : 'false'}
-      className="game-page fixed inset-0 z-[60] md:flex-row bg-[#0F0F0F] text-[#F4F5F7] select-none font-sans"
+      className="game-page fixed inset-0 z-[60] md:flex-row bg-[#0A1712] text-[#F4F5F7] select-none font-sans"
     >
       {/* Left/Main Stage Column */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden">
         {/* Fixed 56px Solid Header — Never transparent, never overlapped */}
-        <header className="shrink-0 h-[56px] flex items-center justify-between gap-2 px-3 z-20 bg-[#0F0F0F] border-b border-[#1E1E1E]">
+        <header className="shrink-0 h-[56px] flex items-center justify-between gap-2 px-3 z-20 bg-[#0A1712] border-b border-[#1E1E1E]">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1C1C1C] text-[#E8B400] font-semibold text-[11px] tracking-wide uppercase truncate max-w-[200px] sm:max-w-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#12261E] text-[#DFB247] font-semibold text-[11px] tracking-wide uppercase truncate max-w-[200px] sm:max-w-xs">
               {aiThinking && (
                 <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-400 animate-pulse" />
               )}
@@ -331,7 +331,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
             </span>
 
             {aiThinking && (
-              <span className="text-[11px] font-semibold text-[#E8B400] shrink-0 hidden sm:inline">
+              <span className="text-[11px] font-semibold text-[#DFB247] shrink-0 hidden sm:inline">
                 Thinking...
               </span>
             )}
@@ -345,7 +345,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     ? 'bg-emerald-500/20 text-emerald-300'
                     : evalCp <= -50
                       ? 'bg-rose-500/20 text-rose-300'
-                      : 'bg-[#222222] text-gray-300'
+                      : 'bg-[#163026] text-gray-300'
                 }`}
               >
                 {mateIn ? `M${mateIn}` : `${evalCp > 0 ? '+' : ''}${(evalCp / 100).toFixed(1)}`}
@@ -377,8 +377,8 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               aria-label={isClockPaused ? 'Resume clock' : 'Pause clock'}
               className={`p-2 rounded-lg border transition-colors ${
                 (mode === 'ai_vs_ai' ? !aiVsAiRunning : isClockPaused)
-                  ? 'bg-[#E8B400] text-[#0F0F0F] border-[#E8B400]'
-                  : 'bg-[#1C1C1C] border-[#2C2C2C] text-[#C4C7CF] hover:text-white'
+                  ? 'bg-[#DFB247] text-[#0A1712] border-[#DFB247]'
+                  : 'bg-[#12261E] border-[#1F3F32] text-[#C4C7CF] hover:text-white'
               }`}
             >
               {(mode === 'ai_vs_ai' ? !aiVsAiRunning : isClockPaused) ? (
@@ -393,7 +393,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               onClick={() => setIsSidebarOpen((v) => !v)}
               title={isSidebarOpen ? 'Hide Match Sheet' : 'Show Match Sheet'}
               aria-label={isSidebarOpen ? 'Hide Match Sheet' : 'Show Match Sheet'}
-              className="p-2 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-[#C4C7CF] hover:text-white transition-colors"
+              className="p-2 rounded-lg bg-[#12261E] border border-[#1F3F32] text-[#C4C7CF] hover:text-white transition-colors"
             >
               {isSidebarOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
             </button>
@@ -447,7 +447,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
         </main>
 
         {/* Mobile Normal-Flow Footer (Never overlaps board, no duplicate Back Move bar) */}
-        <footer className="game-mobile-sheet shrink-0 md:hidden bg-[#0F0F0F] border-t border-[#1E1E1E] z-20 px-3 py-2 space-y-2">
+        <footer className="game-mobile-sheet shrink-0 md:hidden bg-[#0A1712] border-t border-[#1E1E1E] z-20 px-3 py-2 space-y-2">
           {isSidebarOpen ? (
             <>
               {/* Match Sheet Header + Compact Utility Icons */}
@@ -464,7 +464,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                       type="button"
                       onClick={onHint}
                       disabled={isGameOver || turn !== humanColor || aiThinking}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-[#E8B400] whitespace-nowrap disabled:opacity-35"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#12261E] border border-[#1F3F32] text-[11px] font-semibold text-[#DFB247] whitespace-nowrap disabled:opacity-35"
                     >
                       <Lightbulb size={12} />
                       <span>Hint</span>
@@ -475,7 +475,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     onClick={onFlipBoard}
                     title="Flip Board"
                     aria-label="Flip Board"
-                    className="p-1.5 rounded-md bg-[#1C1C1C] border border-[#2C2C2C] text-[#CBD5E1] shrink-0"
+                    className="p-1.5 rounded-md bg-[#12261E] border border-[#1F3F32] text-[#CBD5E1] shrink-0"
                   >
                     <ArrowLeftRight size={13} />
                   </button>
@@ -483,7 +483,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     type="button"
                     onClick={handleCopyPgn}
                     disabled={history.length === 0}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-[#CBD5E1] whitespace-nowrap disabled:opacity-35"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#12261E] border border-[#1F3F32] text-[11px] font-semibold text-[#CBD5E1] whitespace-nowrap disabled:opacity-35"
                   >
                     {copiedPgn ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
                     <span>PGN</span>
@@ -492,7 +492,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     type="button"
                     onClick={() => setIsSidebarOpen(false)}
                     aria-label="Hide Match Sheet"
-                    className="px-2 py-1 rounded-md bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-[#9CA3AF] whitespace-nowrap"
+                    className="px-2 py-1 rounded-md bg-[#12261E] border border-[#1F3F32] text-[11px] font-semibold text-[#9CA3AF] whitespace-nowrap"
                   >
                     <span className="sm:hidden">Hide</span>
                     <span className="hidden sm:inline">Hide Sheet</span>
@@ -505,7 +505,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 <div
                   className={`px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2 ${
                     turn === 'w' && !isGameOver && !isClockPaused
-                      ? 'bg-[#1A1A1A] border-[#E8B400]'
+                      ? 'bg-[#1A1A1A] border-[#DFB247]'
                       : 'bg-[#151515] border-[#242424]'
                   }`}
                 >
@@ -527,7 +527,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 <div
                   className={`px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2 ${
                     turn === 'b' && !isGameOver && !isClockPaused
-                      ? 'bg-[#1A1A1A] border-[#E8B400]'
+                      ? 'bg-[#1A1A1A] border-[#DFB247]'
                       : 'bg-[#151515] border-[#242424]'
                   }`}
                 >
@@ -555,7 +555,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   </span>
                   <div className="inline-flex items-center gap-1">
                     <span className="text-[10px] font-bold uppercase text-[#9CA3AF]">Reel</span>
-                    <div className="inline-flex rounded-md border border-[#2C2C2C] bg-[#141414] p-0.5">
+                    <div className="inline-flex rounded-md border border-[#1F3F32] bg-[#141414] p-0.5">
                       {(['auto', 'on', 'off'] as ReelModePreference[]).map((rm) => (
                         <button
                           key={rm}
@@ -564,7 +564,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                           onClick={() => onUpdatePreferences({ reelMode: rm })}
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase transition-colors ${
                             (prefs.reelMode ?? 'auto') === rm
-                              ? 'bg-[#E8B400] text-[#0F0F0F]'
+                              ? 'bg-[#DFB247] text-[#0A1712]'
                               : 'text-[#9CA3AF]'
                           }`}
                         >
@@ -581,7 +581,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     disabled={!canUndoOfflineMove(history.length, isGameOver) || aiThinking}
                     className="py-2 px-3 rounded-xl bg-[#1E1E1E] hover:bg-[#282828] border border-[#2E2E2E] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35"
                   >
-                    <RotateCcw size={13} className="text-[#E8B400]" />
+                    <RotateCcw size={13} className="text-[#DFB247]" />
                     <span>Back Move</span>
                   </button>
 
@@ -591,7 +591,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     disabled={!canRedo || !onRedo || isGameOver || aiThinking}
                     className="py-2 px-3 rounded-xl bg-[#1E1E1E] hover:bg-[#282828] border border-[#2E2E2E] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35"
                   >
-                    <RotateCw size={13} className="text-[#E8B400]" />
+                    <RotateCw size={13} className="text-[#DFB247]" />
                     <span>Forward</span>
                   </button>
                 </div>
@@ -601,7 +601,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
             /* Compact Collapsed Footer Bar when Hide Sheet is active */
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <div className="px-2 py-1 rounded-lg bg-[#161616] border border-[#242424] flex items-center gap-1">
+                <div className="px-2 py-1 rounded-lg bg-[#0D1C16] border border-[#242424] flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-white" />
                   <Clock
                     baseTimeMs={whiteTimeMs}
@@ -611,7 +611,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     className="font-mono-num text-xs font-bold"
                   />
                 </div>
-                <div className="px-2 py-1 rounded-lg bg-[#161616] border border-[#242424] flex items-center gap-1">
+                <div className="px-2 py-1 rounded-lg bg-[#0D1C16] border border-[#242424] flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#181818] border border-white/40" />
                   <Clock
                     baseTimeMs={blackTimeMs}
@@ -628,7 +628,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     type="button"
                     onClick={onHint}
                     disabled={isGameOver || turn !== humanColor || aiThinking}
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-[#E8B400] disabled:opacity-35"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#12261E] border border-[#1F3F32] text-[11px] font-semibold text-[#DFB247] disabled:opacity-35"
                   >
                     <Lightbulb size={12} />
                     <span>Hint</span>
@@ -641,8 +641,8 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   title="Cycle Reel FX (Auto / On / Off)"
                   className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold uppercase ${
                     reelActive
-                      ? 'bg-[#E8B400]/20 border-[#E8B400] text-[#E8B400]'
-                      : 'bg-[#1C1C1C] border-[#2C2C2C] text-[#9CA3AF]'
+                      ? 'bg-[#DFB247]/20 border-[#DFB247] text-[#DFB247]'
+                      : 'bg-[#12261E] border-[#1F3F32] text-[#9CA3AF]'
                   }`}
                 >
                   Reel:{prefs.reelMode ?? 'auto'}
@@ -651,14 +651,14 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   type="button"
                   onClick={onFlipBoard}
                   aria-label="Flip Board"
-                  className="p-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-[#CBD5E1]"
+                  className="p-1.5 rounded-lg bg-[#12261E] border border-[#1F3F32] text-[#CBD5E1]"
                 >
                   <ArrowLeftRight size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsSidebarOpen(true)}
-                  className="px-2 py-1.5 rounded-lg bg-[#1C1C1C] border border-[#2C2C2C] text-[11px] font-semibold text-white"
+                  className="px-2 py-1.5 rounded-lg bg-[#12261E] border border-[#1F3F32] text-[11px] font-semibold text-white"
                 >
                   Sheet
                 </button>
@@ -675,7 +675,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
           className="hidden md:flex w-80 lg:w-96 shrink-0 h-full bg-[#141414] border-l border-[#242424] flex-col overflow-hidden"
         >
           {/* Sidebar Header */}
-          <div className="p-3.5 border-b border-[#222222] flex items-center justify-between gap-2 shrink-0 bg-[#171717]">
+          <div className="p-3.5 border-b border-[#163026] flex items-center justify-between gap-2 shrink-0 bg-[#171717]">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold tracking-tight text-white">Match Sheet</span>
               <span className="text-[11px] font-mono-num px-2 py-0.5 rounded bg-[#242424] text-[#A1A1AA]">
@@ -688,7 +688,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 onClick={handleCopyPgn}
                 disabled={history.length === 0}
                 title="Copy PGN Notation"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#222222] hover:bg-[#2A2A2A] text-[11px] font-semibold text-[#CBD5E1] transition-colors disabled:opacity-30"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#163026] hover:bg-[#2A2A2A] text-[11px] font-semibold text-[#CBD5E1] transition-colors disabled:opacity-30"
               >
                 {copiedPgn ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
                 <span>PGN</span>
@@ -706,12 +706,12 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
           </div>
 
           {/* Dual Clocks inside Desktop Sidebar */}
-          <div className="p-3 border-b border-[#222222] bg-[#111111] grid grid-cols-2 gap-2 shrink-0">
+          <div className="p-3 border-b border-[#163026] bg-[#111111] grid grid-cols-2 gap-2 shrink-0">
             <div
               className={`p-2.5 rounded-xl border flex flex-col items-center justify-center ${
                 turn === 'w' && !isGameOver && !isClockPaused
-                  ? 'bg-[#1C1C1C] border-[#E8B400]'
-                  : 'bg-[#161616] border-[#222222]'
+                  ? 'bg-[#12261E] border-[#DFB247]'
+                  : 'bg-[#0D1C16] border-[#163026]'
               } ${faceToFaceClocks ? 'rotate-180' : ''}`}
             >
               <div className="text-[10px] uppercase font-bold text-[#8E93A0] flex items-center gap-1">
@@ -736,8 +736,8 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
             <div
               className={`p-2.5 rounded-xl border flex flex-col items-center justify-center ${
                 turn === 'b' && !isGameOver && !isClockPaused
-                  ? 'bg-[#1C1C1C] border-[#E8B400]'
-                  : 'bg-[#161616] border-[#222222]'
+                  ? 'bg-[#12261E] border-[#DFB247]'
+                  : 'bg-[#0D1C16] border-[#163026]'
               }`}
             >
               <div className="text-[10px] uppercase font-bold text-[#8E93A0] flex items-center gap-1">
@@ -761,7 +761,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
           </div>
 
           {/* Single MOVE CONTROLS Center */}
-          <div className="p-3 border-b border-[#222222] bg-[#141414] shrink-0 space-y-2">
+          <div className="p-3 border-b border-[#163026] bg-[#141414] shrink-0 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#737373]">
                 Move Controls
@@ -771,7 +771,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   type="button"
                   onClick={onHint}
                   disabled={isGameOver || turn !== humanColor || aiThinking}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#222222] hover:bg-[#2C2C2C] text-[11px] font-semibold text-[#E8B400] disabled:opacity-35"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#163026] hover:bg-[#1F3F32] text-[11px] font-semibold text-[#DFB247] disabled:opacity-35"
                 >
                   <Lightbulb size={12} />
                   <span>Hint (H)</span>
@@ -783,9 +783,9 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 type="button"
                 onClick={onUndo}
                 disabled={!canUndoOfflineMove(history.length, isGameOver) || aiThinking}
-                className="py-2.5 px-3 rounded-xl bg-[#222222] hover:bg-[#2C2C2C] border border-[#2E2E2E] text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-30 disabled:pointer-events-none"
+                className="py-2.5 px-3 rounded-xl bg-[#163026] hover:bg-[#1F3F32] border border-[#2E2E2E] text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-30 disabled:pointer-events-none"
               >
-                <RotateCcw size={14} className="text-[#E8B400]" />
+                <RotateCcw size={14} className="text-[#DFB247]" />
                 <span>Back Move</span>
               </button>
 
@@ -793,9 +793,9 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 type="button"
                 onClick={onRedo}
                 disabled={!canRedo || !onRedo || isGameOver || aiThinking}
-                className="py-2.5 px-3 rounded-xl bg-[#222222] hover:bg-[#2C2C2C] border border-[#2E2E2E] text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-30 disabled:pointer-events-none"
+                className="py-2.5 px-3 rounded-xl bg-[#163026] hover:bg-[#1F3F32] border border-[#2E2E2E] text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-30 disabled:pointer-events-none"
               >
-                <RotateCw size={14} className="text-[#E8B400]" />
+                <RotateCw size={14} className="text-[#DFB247]" />
                 <span>Forward</span>
               </button>
             </div>
@@ -833,14 +833,14 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
           </div>
 
           {/* Desktop Board & Device Utilities */}
-          <div className="p-3 border-t border-[#222222] bg-[#161616] shrink-0 space-y-2.5">
+          <div className="p-3 border-t border-[#163026] bg-[#0D1C16] shrink-0 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <label className="flex items-center gap-2 cursor-pointer text-[#C4C7CF] hover:text-white">
                 <input
                   type="checkbox"
                   checked={autoFlip}
                   onChange={(e) => onToggleAutoFlip(e.target.checked)}
-                  className="accent-[#E8B400] rounded"
+                  className="accent-[#DFB247] rounded"
                 />
                 <span>Auto-flip board on turn</span>
               </label>
@@ -852,8 +852,8 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                     onClick={() => setFaceToFaceClocks((f) => !f)}
                     className={`px-1.5 py-1 rounded text-[10px] font-bold border ${
                       faceToFaceClocks
-                        ? 'bg-[#E8B400]/20 border-[#E8B400] text-[#E8B400]'
-                        : 'bg-[#222222] border-[#333333] text-[#9CA3AF]'
+                        ? 'bg-[#DFB247]/20 border-[#DFB247] text-[#DFB247]'
+                        : 'bg-[#163026] border-[#333333] text-[#9CA3AF]'
                     }`}
                     title="Invert white clock for face-to-face play"
                   >
@@ -863,7 +863,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 <button
                   type="button"
                   onClick={onFlipBoard}
-                  className="p-1.5 rounded bg-[#222222] hover:bg-[#2C2C2C] text-[#CBD5E1]"
+                  className="p-1.5 rounded bg-[#163026] hover:bg-[#1F3F32] text-[#CBD5E1]"
                   title="Flip board 180° (F)"
                 >
                   <ArrowLeftRight size={13} />
@@ -872,7 +872,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
             </div>
 
             {/* In-Game Reel FX Selector */}
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#222222]">
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#163026]">
               <span className="text-[11px] font-bold text-[#9CA3AF]">Reel FX</span>
               <div className="flex items-center gap-1.5">
                 <div className="inline-flex rounded-lg border border-[#2E2E2E] bg-[#111111] p-0.5">
@@ -884,7 +884,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                       onClick={() => onUpdatePreferences({ reelMode: rm })}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase transition-colors ${
                         (prefs.reelMode ?? 'auto') === rm
-                          ? 'bg-[#E8B400] text-[#0F0F0F]'
+                          ? 'bg-[#DFB247] text-[#0A1712]'
                           : 'text-[#9CA3AF] hover:text-white'
                       }`}
                     >
@@ -901,7 +901,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                         reelSpeed: prefs.reelSpeed === 'cinematic' ? 'fast' : 'cinematic',
                       })
                     }
-                    className="px-2 py-1 rounded-md border border-[#333333] bg-[#222222] text-[10px] font-bold text-[#E8B400]"
+                    className="px-2 py-1 rounded-md border border-[#333333] bg-[#163026] text-[10px] font-bold text-[#DFB247]"
                     title="Toggle Reel animation speed"
                   >
                     {prefs.reelSpeed === 'cinematic' ? 'Cine' : 'Fast'}
@@ -910,15 +910,15 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#222222]">
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#163026]">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onUpdatePreferences({ soundEnabled: !prefs.soundEnabled })}
                   className={`p-2 rounded-lg border text-xs font-semibold ${
                     prefs.soundEnabled
-                      ? 'bg-[#222222] border-[#333333] text-white'
-                      : 'bg-[#1C1C1C] border-[#2A2A2A] text-[#737373]'
+                      ? 'bg-[#163026] border-[#333333] text-white'
+                      : 'bg-[#12261E] border-[#2A2A2A] text-[#737373]'
                   }`}
                   title={prefs.soundEnabled ? 'Mute sound' : 'Enable sound'}
                 >
@@ -930,7 +930,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   onChange={(e) =>
                     onUpdatePreferences({ boardTheme: e.target.value as BoardThemeId })
                   }
-                  className="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#333333] text-xs font-semibold text-white focus:outline-none focus:ring-1 focus:ring-[#E8B400]"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#163026] border border-[#333333] text-xs font-semibold text-white focus:outline-none focus:ring-1 focus:ring-[#DFB247]"
                 >
                   {availableBoardThemes.map((id) => (
                     <option key={id} value={id}>
@@ -946,7 +946,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                   onClick={onDrawAgreement}
                   disabled={isGameOver || history.length < 2}
                   title="Offer / Agree Draw"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#222222] hover:bg-[#2A2A2A] text-[11px] font-semibold text-[#CBD5E1] disabled:opacity-30"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#163026] hover:bg-[#2A2A2A] text-[11px] font-semibold text-[#CBD5E1] disabled:opacity-30"
                 >
                   Draw
                 </button>
@@ -973,7 +973,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               <button
                 type="button"
                 onClick={onExitFullScreen}
-                className="py-2 px-3 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-xs font-bold text-[#0F0F0F]"
+                className="py-2 px-3 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-xs font-bold text-[#0A1712]"
               >
                 Exit Fullscreen
               </button>
@@ -985,12 +985,12 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
       {/* Game Over Banner Overlay */}
       {isGameOver && gameResult && (
         <div className="fixed inset-0 z-[65] bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#161616] border border-[#2E2E2E] rounded-2xl p-6 text-center space-y-4">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#E8B400]/20 text-[#E8B400]">
+          <div className="w-full max-w-md bg-[#0D1C16] border border-[#2E2E2E] rounded-2xl p-6 text-center space-y-4">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#DFB247]/20 text-[#DFB247]">
               <Trophy size={24} />
             </div>
             <div>
-              <div className="text-xs uppercase tracking-wider font-bold text-[#E8B400]">
+              <div className="text-xs uppercase tracking-wider font-bold text-[#DFB247]">
                 Match Concluded
               </div>
               <h3 className="text-2xl font-black mt-1 font-display tracking-tight text-white">
@@ -1002,29 +1002,29 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
             </div>
 
             {postMatchSummary && (
-              <div className="rounded-xl bg-[#0F0F0F] border border-[#262626] p-3 text-left space-y-2">
+              <div className="rounded-xl bg-[#0A1712] border border-[#262626] p-3 text-left space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono-num">
-                  <span className="text-[#E8B400] font-bold">
+                  <span className="text-[#DFB247] font-bold">
                     W {postMatchSummary.whiteAccuracy}% Acc
                   </span>
-                  <span className="text-[#779952] font-bold">
+                  <span className="text-[#1F6F50] font-bold">
                     B {postMatchSummary.blackAccuracy}% Acc
                   </span>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-mono-num">
-                  <div className="px-1.5 py-1 rounded bg-[#161616]">
+                  <div className="px-1.5 py-1 rounded bg-[#0D1C16]">
                     <div className="text-emerald-400 font-bold">{postMatchSummary.bestCount}</div>
                     <div className="text-[#9CA3AF]">Best</div>
                   </div>
-                  <div className="px-1.5 py-1 rounded bg-[#161616]">
-                    <div className="text-[#779952] font-bold">{postMatchSummary.excellentCount}</div>
+                  <div className="px-1.5 py-1 rounded bg-[#0D1C16]">
+                    <div className="text-[#1F6F50] font-bold">{postMatchSummary.excellentCount}</div>
                     <div className="text-[#9CA3AF]">Excellent</div>
                   </div>
-                  <div className="px-1.5 py-1 rounded bg-[#161616]">
-                    <div className="text-[#E8B400] font-bold">{postMatchSummary.trickyCount}</div>
+                  <div className="px-1.5 py-1 rounded bg-[#0D1C16]">
+                    <div className="text-[#DFB247] font-bold">{postMatchSummary.trickyCount}</div>
                     <div className="text-[#9CA3AF]">Tricky</div>
                   </div>
-                  <div className="px-1.5 py-1 rounded bg-[#161616]">
+                  <div className="px-1.5 py-1 rounded bg-[#0D1C16]">
                     <div className="text-rose-400 font-bold">{postMatchSummary.blunderCount}</div>
                     <div className="text-[#9CA3AF]">Blunder</div>
                   </div>
@@ -1036,7 +1036,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               <button
                 type="button"
                 onClick={onRestartGame}
-                className="flex-1 min-w-[110px] min-h-[44px] py-2.5 px-3 rounded-xl bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold"
+                className="flex-1 min-w-[110px] min-h-[44px] py-2.5 px-3 rounded-xl bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold"
               >
                 Play Again
               </button>
@@ -1053,7 +1053,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
                 <button
                   type="button"
                   onClick={onShareOverview}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[#242424] hover:bg-[#2F2F2F] text-[#E8B400] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[#242424] hover:bg-[#2F2F2F] text-[#DFB247] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Share2 size={13} />
                   <span>Share</span>
@@ -1062,7 +1062,7 @@ export const FullScreenPassAndPlay: React.FC<FullScreenPassAndPlayProps> = ({
               <button
                 type="button"
                 onClick={onLeaveMatch ?? onExitFullScreen}
-                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-[#A1A1AA] hover:text-white text-xs font-semibold border border-[#2E2E2E]"
+                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[#12261E] hover:bg-[#262626] text-[#A1A1AA] hover:text-white text-xs font-semibold border border-[#2E2E2E]"
               >
                 Leave
               </button>

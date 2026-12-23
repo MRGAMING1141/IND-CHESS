@@ -5,6 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { hashEmailHex, maskEmail } from './src/chess/ticketsLogic.ts';
+import {
+  API_NO_STORE_HEADERS,
+  SECURITY_HEADERS,
+  createSlidingWindowLimiter,
+  extractClientIp,
+} from './src/chess/apiRateLimit.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,28 +52,72 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+const fingerprintLimiter = createSlidingWindowLimiter({ maxRequests: 60, windowMs: 60_000 });
+const appealStatusLimiter = createSlidingWindowLimiter({ maxRequests: 30, windowMs: 60_000 });
+const moderateAvatarLimiter = createSlidingWindowLimiter({ maxRequests: 15, windowMs: 60_000 });
+
 function hashClientIp(req: express.Request): string {
-  const fwd = req.headers['x-forwarded-for'];
-  const rawIp =
-    (typeof fwd === 'string' ? fwd.split(',')[0]?.trim() : Array.isArray(fwd) ? fwd[0]?.trim() : '') ||
-    req.socket.remoteAddress ||
-    'unknown';
+  const rawIp = extractClientIp(req.headers['x-forwarded-for'], req.socket.remoteAddress);
   return crypto.createHash('sha256').update(`${IP_HASH_SALT}:${rawIp}`).digest('hex').slice(0, 32);
+}
+
+function enforceRateLimit(
+  limiter: ReturnType<typeof createSlidingWindowLimiter>,
+  req: express.Request,
+  res: express.Response,
+): boolean {
+  const result = limiter.check(hashClientIp(req));
+  if (!result.allowed) {
+    res.setHeader('Retry-After', String(result.retryAfterSeconds));
+    res.status(429).json({
+      error: 'Too many requests. Please wait a moment and try again.',
+    });
+    return false;
+  }
+  return true;
 }
 
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
+      res.setHeader(header, value);
+    }
+    next();
+  });
+  app.use('/api', (_req, res, next) => {
+    for (const [header, value] of Object.entries(API_NO_STORE_HEADERS)) {
+      res.setHeader(header, value);
+    }
+    next();
+  });
   app.use(express.json({ limit: '320kb' }));
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (
+      err instanceof SyntaxError &&
+      typeof err === 'object' &&
+      err !== null &&
+      'status' in err &&
+      (err as { status?: unknown }).status === 400 &&
+      req.path.startsWith('/api/')
+    ) {
+      res.status(400).json({ error: 'Invalid JSON request body.' });
+      return;
+    }
+    next(err);
+  });
 
   // Salted network fingerprint for 10-minute anti-self-farming check (never stores raw IP)
   app.get('/api/client-fingerprint', (req, res) => {
+    if (!enforceRateLimit(fingerprintLimiter, req, res)) return;
     res.status(200).json({ ipHash: hashClientIp(req), serverTimeMs: Date.now() });
   });
 
   // Public redacted ban-appeal status lookup (never returns raw email, hash, userId, or device info)
   app.get('/api/appeal-status', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    if (!enforceRateLimit(appealStatusLimiter, req, res)) return;
     const ticketId = typeof req.query.ticketId === 'string' ? req.query.ticketId.trim() : '';
     const emailRaw =
       typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase().slice(0, 160) : '';
@@ -178,6 +228,7 @@ async function startServer() {
   // Server-side AI image safety moderation for profile avatars.
   // Fails open to moderationStatus="pending" on API timeout/error so signup is never blocked.
   app.post('/api/moderate-avatar', async (req, res) => {
+    if (!enforceRateLimit(moderateAvatarLimiter, req, res)) return;
     try {
       const imageDataUrl = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.trim() : '';
       if (!imageDataUrl || imageDataUrl.length > MAX_IMAGE_DATA_LENGTH) {
@@ -309,7 +360,13 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0');
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`IND Chess server listening on http://0.0.0.0:${PORT}`);
+  });
+  server.on('error', (err) => {
+    console.error('Failed to start IND Chess server:', err);
+    process.exitCode = 1;
+  });
 }
 
 void startServer();

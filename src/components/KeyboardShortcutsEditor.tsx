@@ -127,7 +127,7 @@ export function KeyboardShortcutsEditor({
       <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
         {!compact && (
           <div className="flex items-center gap-2.5 min-w-0">
-            <Keyboard size={18} className="text-[#E8B400] shrink-0" />
+            <Keyboard size={18} className="text-[#DFB247] shrink-0" />
             <div className="min-w-0">
               <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
                 Keyboard Shortcuts
@@ -148,8 +148,8 @@ export function KeyboardShortcutsEditor({
             }}
             className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
               enabled
-                ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400]'
-                : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
+                ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#B58900] dark:text-[#DFB247]'
+                : 'border-[#D8D8D4] dark:border-[#1F3F32] text-[#52555E] dark:text-[#9CA3AF]'
             }`}
           >
             {enabled ? 'Shortcuts On' : 'Shortcuts Off'}
@@ -169,7 +169,7 @@ export function KeyboardShortcutsEditor({
       {capturingId && (
         <div
           data-testid="shortcut-capture-banner"
-          className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[#E8B400] bg-[#E8B400]/10 text-xs font-medium text-[#141518] dark:text-[#F4F5F7]"
+          className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[#DFB247] bg-[#DFB247]/10 text-xs font-medium text-[#141518] dark:text-[#F4F5F7]"
         >
           <span>
             Press a key for <strong>{labelFor(capturingId)}</strong> (Esc to cancel, Backspace to clear).
@@ -199,7 +199,7 @@ export function KeyboardShortcutsEditor({
               type="button"
               data-testid="shortcut-conflict-swap"
               onClick={handleSwapConflict}
-              className="px-2.5 py-1 rounded-md bg-[#E8B400] text-[#0F0F0F] font-bold"
+              className="px-2.5 py-1 rounded-md bg-[#DFB247] text-[#0A1712] font-bold"
             >
               Swap
             </button>
@@ -238,7 +238,7 @@ export function KeyboardShortcutsEditor({
               key={item.id}
               className={`flex items-center justify-between gap-2 rounded-xl border ${
                 isCapturing
-                  ? 'border-[#E8B400] bg-[#E8B400]/10'
+                  ? 'border-[#DFB247] bg-[#DFB247]/10'
                   : 'border-[#E5E5E2] dark:border-[#242424] bg-[#FAFAF8] dark:bg-[#111111]'
               } ${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} transition-colors`}
             >
@@ -263,9 +263,9 @@ export function KeyboardShortcutsEditor({
                 aria-label={`Set shortcut for ${item.label}`}
                 className={`shrink-0 min-w-[68px] px-2.5 py-1 rounded-md font-mono-num text-[11px] font-bold border text-center transition-colors ${
                   isCapturing
-                    ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
+                    ? 'border-[#DFB247] bg-[#DFB247] text-[#0A1712]'
                     : binding
-                      ? 'border-[#D8D8D4] dark:border-[#323232] bg-white dark:bg-[#1B1B1B] text-[#141518] dark:text-[#F4F5F7] hover:border-[#E8B400]'
+                      ? 'border-[#D8D8D4] dark:border-[#323232] bg-white dark:bg-[#1B1B1B] text-[#141518] dark:text-[#F4F5F7] hover:border-[#DFB247]'
                       : 'border-dashed border-[#D8D8D4] dark:border-[#323232] text-[#717580] hover:border-[#9CA3AF]'
                 }`}
               >

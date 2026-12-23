@@ -304,7 +304,7 @@ export function ShopPage() {
                     <button
                       type="button"
                       onClick={() => handleSoundPreview(item.itemKey as SoundPackId)}
-                      className="shrink-0 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#132920] hover:bg-[#DFDFD9] dark:hover:bg-[#2C2C2C] text-xs font-bold text-[#141518] dark:text-white transition-colors"
+                      className="shrink-0 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#132920] hover:bg-[#DFDFD9] dark:hover:bg-[#1F3F32] text-xs font-bold text-[#141518] dark:text-white transition-colors"
                     >
                       <Play size={13} /> Sample
                     </button>
@@ -413,7 +413,7 @@ export function ShopPage() {
                   const vfx = vfxMap[key] ?? vfxMap.standard;
                   const t = BOARD_THEMES[prefs.boardTheme] ?? BOARD_THEMES.forest;
                   return (
-                    <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 relative flex items-center justify-between px-4 bg-[#121212]">
+                    <div className="h-32 rounded-xl overflow-hidden border border-black/15 dark:border-white/10 relative flex items-center justify-between px-4 bg-[#091511]">
                       <div className="relative grid grid-cols-2 w-24 h-24 rounded-lg overflow-hidden shrink-0">
                         <div style={{ backgroundColor: t.light }} className="flex items-center justify-center">
                           <ChessPieceSvg type="n" color="w" pieceStyle={prefs.pieceStyle} className="w-8 h-8" />
@@ -542,7 +542,7 @@ export function ShopPage() {
                       )}
                     </h2>
                     {equipped ? (
-                      <span className="text-[11px] font-bold text-[#779952] inline-flex items-center gap-1 shrink-0">
+                      <span className="text-[11px] font-bold text-[#1F6F50] inline-flex items-center gap-1 shrink-0">
                         <Check size={12} /> Equipped
                       </span>
                     ) : owned ? (
@@ -573,7 +573,7 @@ export function ShopPage() {
                 <button
                   type="button"
                   disabled
-                  className="w-full min-h-[42px] rounded-xl bg-[#779952]/15 text-[#779952] text-xs font-bold cursor-default"
+                  className="w-full min-h-[42px] rounded-xl bg-[#1F6F50]/15 text-[#1F6F50] text-xs font-bold cursor-default"
                 >
                   Active on board
                 </button>

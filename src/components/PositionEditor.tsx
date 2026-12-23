@@ -121,7 +121,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
           <label htmlFor="preset-select" className="shrink-0 text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] flex items-center gap-1">
-            <Wand2 size={13} className="text-[#E8B400]" />
+            <Wand2 size={13} className="text-[#DFB247]" />
             <span>Load Setup:</span>
           </label>
           <select
@@ -132,7 +132,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
               if (p) handleLoadPreset(p.fen, p.turn);
               e.target.value = '';
             }}
-            className="min-w-0 flex-1 w-full max-w-full px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-[#F8F8F6] dark:bg-[#181818] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:ring-1 focus:ring-[#E8B400]"
+            className="min-w-0 flex-1 w-full max-w-full px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] bg-[#F8F8F6] dark:bg-[#181818] text-xs font-semibold text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:ring-1 focus:ring-[#DFB247]"
           >
             <option value="" disabled>
               Select Hard Position / Study...
@@ -149,7 +149,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
           <button
             type="button"
             onClick={handleResetStarting}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-xs font-semibold hover:border-[#DFB247] transition-colors"
           >
             <RotateCcw size={12} />
             <span>Standard Setup</span>
@@ -157,7 +157,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
           <button
             type="button"
             onClick={handleClearBoard}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] text-xs font-semibold hover:border-rose-500 text-rose-600 dark:text-rose-400 transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-xs font-semibold hover:border-rose-500 text-rose-600 dark:text-rose-400 transition-colors"
           >
             <Trash2 size={12} />
             <span>Clear Board</span>
@@ -188,8 +188,8 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
                     onClick={() => setSelectedBrush({ type, color: 'w' })}
                     className={`aspect-square p-1 rounded-lg border flex items-center justify-center transition-all ${
                       isSelected
-                        ? 'border-[#E8B400] bg-[#E8B400]/20 shadow-[0_0_8px_rgba(232,180,0,0.3)]'
-                        : 'border-[#E5E5E2] dark:border-[#282828] bg-white dark:bg-[#1C1C1C] hover:border-[#E8B400]'
+                        ? 'border-[#DFB247] bg-[#DFB247]/20 shadow-[0_0_8px_rgba(232,180,0,0.3)]'
+                        : 'border-[#E5E5E2] dark:border-[#282828] bg-white dark:bg-[#12261E] hover:border-[#DFB247]'
                     }`}
                   >
                     <ChessPieceSvg type={type} color="w" className="w-full h-full" />
@@ -213,8 +213,8 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
                     onClick={() => setSelectedBrush({ type, color: 'b' })}
                     className={`aspect-square p-1 rounded-lg border flex items-center justify-center transition-all ${
                       isSelected
-                        ? 'border-[#E8B400] bg-[#E8B400]/20 shadow-[0_0_8px_rgba(232,180,0,0.3)]'
-                        : 'border-[#E5E5E2] dark:border-[#282828] bg-white dark:bg-[#1C1C1C] hover:border-[#E8B400]'
+                        ? 'border-[#DFB247] bg-[#DFB247]/20 shadow-[0_0_8px_rgba(232,180,0,0.3)]'
+                        : 'border-[#E5E5E2] dark:border-[#282828] bg-white dark:bg-[#12261E] hover:border-[#DFB247]'
                     }`}
                   >
                     <ChessPieceSvg type={type} color="b" className="w-full h-full" />
@@ -259,7 +259,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
                 onClick={() => setTurn('w')}
                 className={`py-1.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
                   turn === 'w'
-                    ? 'border-[#E8B400] bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] font-bold'
+                    ? 'border-[#DFB247] bg-[#DFB247]/20 text-[#B58900] dark:text-[#DFB247] font-bold'
                     : 'border-[#E5E5E2] dark:border-[#282828] text-[#8E93A0]'
                 }`}
               >
@@ -271,7 +271,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
                 onClick={() => setTurn('b')}
                 className={`py-1.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
                   turn === 'b'
-                    ? 'border-[#E8B400] bg-[#E8B400]/20 text-[#B58900] dark:text-[#E8B400] font-bold'
+                    ? 'border-[#DFB247] bg-[#DFB247]/20 text-[#B58900] dark:text-[#DFB247] font-bold'
                     : 'border-[#E5E5E2] dark:border-[#282828] text-[#8E93A0]'
                 }`}
               >
@@ -340,7 +340,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
           <button
             type="button"
             onClick={handleCopyFen}
-            className="inline-flex items-center gap-1 text-[11px] text-[#B58900] dark:text-[#E8B400] hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] text-[#B58900] dark:text-[#DFB247] hover:underline"
           >
             {copiedFen ? <Check size={12} /> : <Copy size={12} />}
             <span>{copiedFen ? 'Copied!' : 'Copy FEN'}</span>
@@ -352,7 +352,7 @@ export const PositionEditor: React.FC<PositionEditorProps> = ({
           value={fenInput}
           onChange={(e) => handleFenInputChange(e.target.value)}
           placeholder="Paste or edit FEN (e.g. 1K1R4/4P3/8/...)"
-          className="w-full px-3 py-1.5 font-mono text-xs rounded-lg border border-[#E5E5E2] dark:border-[#2C2C2C] bg-white dark:bg-[#1B1B1B] text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:ring-1 focus:ring-[#E8B400]"
+          className="w-full px-3 py-1.5 font-mono text-xs rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#1B1B1B] text-[#141518] dark:text-[#F4F5F7] focus:outline-none focus:ring-1 focus:ring-[#DFB247]"
         />
       </div>
     </div>

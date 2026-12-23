@@ -231,7 +231,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Player Selector */}
-        <section className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 sm:p-5 space-y-4">
+        <section className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">Select Player</h2>
             <span className="font-mono-num text-xs text-[#52555E] dark:text-[#9CA3AF]">
@@ -247,7 +247,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search player for economy update"
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-xs"
             />
           </div>
 
@@ -266,8 +266,8 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                     onClick={() => setSelectedUid(u.uid)}
                     className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
                       isSelected
-                        ? 'border-[#E8B400] bg-[#E8B400]/10 text-[#141518] dark:text-[#F4F5F7]'
-                        : 'border-[#ECECE8] dark:border-[#242424] hover:bg-[#F5F5F3] dark:hover:bg-[#1B1B1B] text-[#52555E] dark:text-[#9CA3AF]'
+                        ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#141518] dark:text-[#F4F5F7]'
+                        : 'border-[#ECECE8] dark:border-[#1F3F32] hover:bg-[#F5F5F3] dark:hover:bg-[#132920] text-[#52555E] dark:text-[#9CA3AF]'
                     }`}
                   >
                     <div className="min-w-0">
@@ -279,10 +279,10 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                       </div>
                     </div>
                     <div className="text-right font-mono-num text-[11px] shrink-0">
-                      <div className="text-[#B58900] dark:text-[#E8B400] font-bold">
+                      <div className="text-[#B58900] dark:text-[#DFB247] font-bold">
                         {(u.coins ?? 0).toLocaleString()} C
                       </div>
-                      <div className="text-[#B58900] dark:text-[#E8B400] font-semibold">
+                      <div className="text-[#B58900] dark:text-[#DFB247] font-semibold">
                         {(u.gems ?? 0).toLocaleString()} G
                       </div>
                     </div>
@@ -294,14 +294,14 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
         </section>
 
         {/* Adjustment Controls */}
-        <section className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 sm:p-5 space-y-5">
+        <section className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4 sm:p-5 space-y-5">
           {!selectedUser ? (
             <p className="text-sm text-[#52555E] dark:text-[#9CA3AF]">
               Select a player from the directory to manage Coins and Gems.
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#ECECE8] dark:border-[#242424]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#ECECE8] dark:border-[#1F3F32]">
                 <div>
                   <div className="text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF]">Target Account</div>
                   <div className="text-lg font-bold text-[#141518] dark:text-[#F4F5F7]">
@@ -312,11 +312,11 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 font-mono-num">
-                  <div className="px-3 py-1.5 rounded-lg border border-[#E8B400]/40 bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400] text-xs font-bold inline-flex items-center gap-1.5">
+                  <div className="px-3 py-1.5 rounded-lg border border-[#DFB247]/40 bg-[#DFB247]/10 text-[#B58900] dark:text-[#DFB247] text-xs font-bold inline-flex items-center gap-1.5">
                     <Coins size={14} />
                     {(selectedUser.coins ?? 0).toLocaleString()} Coins
                   </div>
-                  <div className="px-3 py-1.5 rounded-lg border border-[#E8B400]/40 bg-[#E8B400]/10 text-[#B58900] dark:text-[#E8B400] text-xs font-bold inline-flex items-center gap-1.5">
+                  <div className="px-3 py-1.5 rounded-lg border border-[#DFB247]/40 bg-[#DFB247]/10 text-[#B58900] dark:text-[#DFB247] text-xs font-bold inline-flex items-center gap-1.5">
                     <Gem size={14} />
                     {(selectedUser.gems ?? 0).toLocaleString()} Gems
                   </div>
@@ -338,7 +338,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                       step={1}
                       value={amountInput}
                       onChange={(e) => setAmountInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-sm font-mono-num"
                     />
                   </div>
                   <div>
@@ -353,7 +353,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                       step={1}
                       value={gemsAmountInput}
                       onChange={(e) => setGemsAmountInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-sm font-mono-num"
                     />
                   </div>
                 </div>
@@ -371,7 +371,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                       step={1}
                       value={amountInput}
                       onChange={(e) => setAmountInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-sm font-mono-num"
                     />
                   </div>
                   <div>
@@ -382,7 +382,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                       id="econ-reason-cat"
                       value={reasonCategory}
                       onChange={(e) => setReasonCategory(e.target.value as EconomyReason)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-sm"
                     >
                       {ECONOMY_REASONS.map((r) => (
                         <option key={r} value={r}>
@@ -403,7 +403,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                     id="econ-reason-cat-both"
                     value={reasonCategory}
                     onChange={(e) => setReasonCategory(e.target.value as EconomyReason)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-sm"
                   >
                     {ECONOMY_REASONS.map((r) => (
                       <option key={r} value={r}>
@@ -425,7 +425,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                   value={reasonDetails}
                   onChange={(e) => setReasonDetails(e.target.value)}
                   placeholder="e.g., Weekend Arena Tournament Winner"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-sm"
                 />
               </div>
 
@@ -442,7 +442,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                     type="button"
                     disabled={submitting || selectedUser.uid === firebaseUser?.uid}
                     onClick={() => openActionConfirmation('coins', 'add')}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold disabled:opacity-40"
                   >
                     <PlusCircle size={14} /> Give Coins
                   </button>
@@ -450,7 +450,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                     type="button"
                     disabled={submitting || selectedUser.uid === firebaseUser?.uid}
                     onClick={() => openActionConfirmation('gems', 'add')}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold disabled:opacity-40"
                   >
                     <PlusCircle size={14} /> Give Gems
                   </button>
@@ -496,8 +496,8 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
       </div>
 
       {/* Economy Audit Ledger */}
-      <section className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#ECECE8] dark:border-[#242424] flex items-center justify-between gap-3">
+      <section className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#ECECE8] dark:border-[#1F3F32] flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-[#141518] dark:text-[#F4F5F7]">
             Economy Transactions Ledger (Immutable)
           </h2>
@@ -505,7 +505,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
             type="button"
             onClick={() => void loadLogs(false)}
             disabled={loadingLogs}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
           >
             <RefreshCw size={13} className={loadingLogs ? 'animate-spin' : ''} />
             Refresh
@@ -519,7 +519,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F8F6] dark:bg-[#121212] text-[#52555E] dark:text-[#9CA3AF] border-b border-[#ECECE8] dark:border-[#242424]">
+              <thead className="bg-[#F8F8F6] dark:bg-[#091511] text-[#52555E] dark:text-[#9CA3AF] border-b border-[#ECECE8] dark:border-[#1F3F32]">
                 <tr>
                   <th className="py-2.5 px-4 font-semibold">Player</th>
                   <th className="py-2.5 px-4 font-semibold">Change</th>
@@ -529,7 +529,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                   <th className="py-2.5 px-4 font-semibold">Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#ECECE8] dark:divide-[#242424]">
+              <tbody className="divide-y divide-[#ECECE8] dark:divide-[#1F3F32]">
                 {logs.map((l) => (
                   <tr key={l.id}>
                     <td className="py-2.5 px-4 font-semibold">
@@ -539,7 +539,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                       <span
                         className={
                           l.action === 'add'
-                            ? 'text-[#B58900] dark:text-[#E8B400]'
+                            ? 'text-[#B58900] dark:text-[#DFB247]'
                             : 'text-rose-600 dark:text-rose-400'
                         }
                       >
@@ -565,12 +565,12 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
         )}
 
         {logsHasMore && (
-          <div className="p-3 border-t border-[#ECECE8] dark:border-[#242424] text-center">
+          <div className="p-3 border-t border-[#ECECE8] dark:border-[#1F3F32] text-center">
             <button
               type="button"
               disabled={loadingLogs}
               onClick={() => void loadLogs(true)}
-              className="px-4 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+              className="px-4 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
             >
               {loadingLogs ? 'Loading...' : 'Load more'}
             </button>
@@ -581,14 +581,14 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
       {/* Confirmation Modal */}
       {confirmOpen && selectedUser && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] ind-modal-backdrop flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm economy update"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] p-6 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border ind-modal-panel p-6 space-y-5">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 text-[#B58900] dark:text-[#E8B400] font-bold text-sm">
+              <div className="flex items-center gap-2 text-[#9E7412] dark:text-[#E9C974] font-bold text-sm">
                 <CheckCircle2 size={18} />
                 Confirm Balance Update
               </div>
@@ -596,13 +596,13 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                 type="button"
                 onClick={() => setConfirmOpen(false)}
                 aria-label="Cancel confirmation"
-                className="text-[#8E93A0]"
+                className="p-1 rounded-lg text-[#687A72] dark:text-[#9CB0A6] hover:text-[#141518] dark:hover:text-[#FAF5E8] hover:bg-black/5 dark:hover:bg-[#173329]"
               >
                 <X size={16} />
               </button>
             </div>
-            <p className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">{confirmText}</p>
-            <div className="text-xs font-mono-num text-[#52555E] dark:text-[#9CA3AF] bg-[#F8F8F6] dark:bg-[#0F0F0F] p-3 rounded-lg border border-[#ECECE8] dark:border-[#242424]">
+            <p className="text-sm font-semibold text-[#141518] dark:text-[#FAF5E8]">{confirmText}</p>
+            <div className="text-xs font-mono-num text-[#52555E] dark:text-[#A9B8B0] ind-modal-well p-3.5 rounded-xl border">
               {currencyMode === 'both' ? (
                 <>
                   Coins: {currentCoinsTarget} → {action === 'add' ? currentCoinsTarget + parsedAmount : Math.max(0, currentCoinsTarget - parsedAmount)}
@@ -616,12 +616,12 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                 </>
               )}
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-1 border-t ind-modal-divider">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => setConfirmOpen(false)}
-                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#244A3B] text-xs font-semibold hover:border-[#DFB247]/50 transition-colors"
               >
                 Cancel
               </button>
@@ -629,7 +629,7 @@ export function AdminEconomy({ users, onUsersRefresh }: AdminEconomyProps) {
                 type="button"
                 disabled={submitting || !validation.valid}
                 onClick={() => void handleConfirmAdjustment()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-40"
               >
                 {submitting && <Loader2 size={13} className="animate-spin" />}
                 Confirm

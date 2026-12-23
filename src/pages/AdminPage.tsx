@@ -165,7 +165,7 @@ export function AdminPage() {
 
   if (!isAdmin || !firebaseUser) {
     return (
-      <div className="max-w-xl mx-auto rounded-2xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-8 text-center space-y-3">
+      <div className="max-w-xl mx-auto rounded-2xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-8 text-center space-y-3">
         <ShieldAlert size={30} className="mx-auto text-rose-600 dark:text-rose-400" />
         <h1 className="font-display text-2xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
           Admin Access Required
@@ -402,7 +402,7 @@ export function AdminPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B58900] dark:text-[#E8B400] mb-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B58900] dark:text-[#DFB247] mb-1">
             <ShieldCheck size={14} /> Verified administrator
           </div>
           <h1 className="font-display text-3xl font-semibold text-[#141518] dark:text-[#F4F5F7]">
@@ -413,7 +413,7 @@ export function AdminPage() {
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold hover:border-[#E8B400] self-start"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold hover:border-[#DFB247] self-start"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           Refresh data
@@ -422,26 +422,26 @@ export function AdminPage() {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4">
           <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Registered accounts</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{users.length}</div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4">
           <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Open reports</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{openReports}</div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4">
           <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Announcements</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{announcements.length}</div>
         </div>
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4">
           <div className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Audit entries</div>
           <div className="font-mono-num text-2xl font-semibold mt-1">{logs.length}</div>
         </div>
       </div>
 
       {/* Tab Bar */}
-      <div className="flex flex-wrap gap-2 border-b border-[#E5E5E2] dark:border-[#242424] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#E5E5E2] dark:border-[#1F3F32] pb-3">
         {[
           { id: 'users' as AdminTab, label: 'Players', icon: Users },
           { id: 'moderation' as AdminTab, label: 'Moderation', icon: ShieldAlert },
@@ -461,8 +461,8 @@ export function AdminPage() {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
                 active
-                  ? 'bg-[#E8B400] text-[#0F0F0F]'
-                  : 'border border-[#D8D8D4] dark:border-[#2C2C2C] text-[#141518] dark:text-[#F4F5F7]'
+                  ? 'bg-[#DFB247] text-[#0A1712]'
+                  : 'border border-[#D8D8D4] dark:border-[#1F3F32] text-[#141518] dark:text-[#F4F5F7]'
               }`}
             >
               <Icon size={14} /> {item.label}
@@ -483,8 +483,8 @@ export function AdminPage() {
                   onClick={() => setModFilter(f)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize border ${
                     modFilter === f
-                      ? 'border-[#E8B400] bg-[#E8B400] text-[#0F0F0F]'
-                      : 'border-[#D8D8D4] dark:border-[#2C2C2C]'
+                      ? 'border-[#DFB247] bg-[#DFB247] text-[#0A1712]'
+                      : 'border-[#D8D8D4] dark:border-[#1F3F32]'
                   }`}
                 >
                   {f}
@@ -496,7 +496,7 @@ export function AdminPage() {
             )}
           </div>
 
-          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] divide-y divide-[#ECECE8] dark:divide-[#1F3F32]">
             {modUsers.length === 0 ? (
               <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">
                 No players match this moderation filter.
@@ -539,7 +539,7 @@ export function AdminPage() {
                         type="button"
                         disabled={isSelf || u.status !== 'banned'}
                         onClick={() => openModerationAction(u, 'unban')}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-35"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#DFB247] text-[#0A1712] text-xs font-bold disabled:opacity-35"
                       >
                         Unban
                       </button>
@@ -547,7 +547,7 @@ export function AdminPage() {
                         type="button"
                         disabled={isSelf || u.status !== 'suspended'}
                         onClick={() => openModerationAction(u, 'unsuspend')}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-35"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#DFB247] text-[#0A1712] text-xs font-bold disabled:opacity-35"
                       >
                         Unsuspend
                       </button>
@@ -555,7 +555,7 @@ export function AdminPage() {
                         type="button"
                         disabled={isSelf || u.status !== 'suspended'}
                         onClick={() => openModerationAction(u, 'extend_suspend')}
-                        className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold disabled:opacity-35"
+                        className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold disabled:opacity-35"
                       >
                         Extend Suspend
                       </button>
@@ -578,7 +578,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void openHistoryModal(u)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
                       >
                         <History size={12} /> View History
                       </button>
@@ -599,7 +599,7 @@ export function AdminPage() {
       {tab === 'events' && (
         <form
           onSubmit={handleSaveEvents}
-          className="max-w-2xl rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 sm:p-6 space-y-4"
+          className="max-w-2xl rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-5 sm:p-6 space-y-4"
         >
           <div>
             <h2 className="text-base font-bold text-[#141518] dark:text-[#F4F5F7]">
@@ -621,12 +621,12 @@ export function AdminPage() {
               value={eventTitle}
               onChange={(e) => setEventTitle(e.target.value)}
               placeholder="Weekend 2x Arena Festival"
-              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] flex items-center justify-between gap-2 cursor-pointer">
+            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] flex items-center justify-between gap-2 cursor-pointer">
               <div>
                 <div className="text-sm font-bold">2x Coins</div>
                 <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Boards &amp; pieces</div>
@@ -635,11 +635,11 @@ export function AdminPage() {
                 type="checkbox"
                 checked={doubleCoins}
                 onChange={(e) => setDoubleCoins(e.target.checked)}
-                className="accent-[#E8B400] w-4 h-4"
+                className="accent-[#DFB247] w-4 h-4"
               />
             </label>
 
-            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] flex items-center justify-between gap-2 cursor-pointer">
+            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] flex items-center justify-between gap-2 cursor-pointer">
               <div>
                 <div className="text-sm font-bold">2x EXP</div>
                 <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Faster level up</div>
@@ -648,11 +648,11 @@ export function AdminPage() {
                 type="checkbox"
                 checked={doubleExp}
                 onChange={(e) => setDoubleExp(e.target.checked)}
-                className="accent-[#E8B400] w-4 h-4"
+                className="accent-[#DFB247] w-4 h-4"
               />
             </label>
 
-            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] flex items-center justify-between gap-2 cursor-pointer">
+            <label className="p-3.5 rounded-xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] flex items-center justify-between gap-2 cursor-pointer">
               <div>
                 <div className="text-sm font-bold">2x Gems</div>
                 <div className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">Sounds &amp; reels</div>
@@ -661,7 +661,7 @@ export function AdminPage() {
                 type="checkbox"
                 checked={doubleGems}
                 onChange={(e) => setDoubleGems(e.target.checked)}
-                className="accent-[#E8B400] w-4 h-4"
+                className="accent-[#DFB247] w-4 h-4"
               />
             </label>
           </div>
@@ -670,7 +670,7 @@ export function AdminPage() {
             <button
               type="submit"
               disabled={savingEvents}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold shadow-[0_2px_0_#A67F00] disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold shadow-[0_2px_0_#9E7412] disabled:opacity-50"
             >
               {savingEvents && <Loader2 size={14} className="animate-spin" />}
               Save Event Settings
@@ -679,7 +679,7 @@ export function AdminPage() {
               type="button"
               disabled={savingEvents}
               onClick={() => void handleEndAllEvents()}
-              className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+              className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
             >
               End All Events
             </button>
@@ -689,7 +689,7 @@ export function AdminPage() {
 
       {/* Users Moderation + Profile + Verified Tick + Friend/Challenge */}
       {tab === 'users' && (
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] divide-y divide-[#ECECE8] dark:divide-[#1F3F32]">
           {users.length === 0 ? (
             <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">No user profiles found yet.</p>
           ) : (
@@ -727,7 +727,7 @@ export function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedPlayer(u)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
                     >
                       <UserRound size={12} /> Profile
                     </button>
@@ -736,7 +736,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void handleAddFriend(u)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DFB247] text-[#B58900] dark:text-[#DFB247] text-xs font-semibold"
                       >
                         <UserPlus size={12} /> Add friend
                       </button>
@@ -746,7 +746,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void handleChallenge(u, { timeControl: '5+0', rated: true })}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DFB247] text-[#0A1712] text-xs font-bold"
                       >
                         <Swords size={12} /> Challenge
                       </button>
@@ -760,7 +760,7 @@ export function AdminPage() {
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
                         u.verified
                           ? 'border-[#1D9BF0] text-[#1D9BF0]'
-                          : 'border-[#D8D8D4] dark:border-[#2C303C]'
+                          : 'border-[#D8D8D4] dark:border-[#1F3F32]'
                       }`}
                     >
                       <BadgeCheck size={13} />
@@ -775,8 +775,8 @@ export function AdminPage() {
                       title="Grant/revoke Gold Content Creator tick (+40k Coins & +3k Gems/month)"
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 ${
                         u.creatorTick
-                          ? 'border-[#E8B400] bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400]'
-                          : 'border-[#D8D8D4] dark:border-[#2C303C]'
+                          ? 'border-[#DFB247] bg-[#DFB247]/15 text-[#B58900] dark:text-[#DFB247]'
+                          : 'border-[#D8D8D4] dark:border-[#1F3F32]'
                       }`}
                     >
                       <Sparkles size={13} />
@@ -787,7 +787,7 @@ export function AdminPage() {
                       type="button"
                       disabled={isSelf || u.status === 'banned'}
                       onClick={() => openModerationAction(u, 'suspend')}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold disabled:opacity-40"
+                      className="px-2.5 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold disabled:opacity-40"
                     >
                       Suspend
                     </button>
@@ -805,7 +805,7 @@ export function AdminPage() {
                       onClick={() =>
                         openModerationAction(u, u.status === 'banned' ? 'unban' : 'unsuspend')
                       }
-                      className="px-2.5 py-1.5 rounded-lg border border-[#E8B400] text-[#B58900] dark:text-[#E8B400] text-xs font-semibold disabled:opacity-40"
+                      className="px-2.5 py-1.5 rounded-lg border border-[#DFB247] text-[#B58900] dark:text-[#DFB247] text-xs font-semibold disabled:opacity-40"
                     >
                       {u.status === 'banned' ? 'Unban' : 'Unsuspend'}
                     </button>
@@ -819,7 +819,7 @@ export function AdminPage() {
 
       {/* Reports Queue */}
       {tab === 'reports' && (
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] divide-y divide-[#ECECE8] dark:divide-[#1F3F32]">
           {reports.length === 0 ? (
             <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">
               No abuse or fair-play reports submitted.
@@ -844,7 +844,7 @@ export function AdminPage() {
                     type="button"
                     disabled={busyId === r.id || r.status === 'resolved'}
                     onClick={() => void handleResolveReport(r.id, 'resolved')}
-                    className="px-3 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                    className="px-3 py-1.5 rounded-lg bg-[#DFB247] text-[#0A1712] text-xs font-bold disabled:opacity-40"
                   >
                     Resolve
                   </button>
@@ -852,7 +852,7 @@ export function AdminPage() {
                     type="button"
                     disabled={busyId === r.id || r.status === 'dismissed'}
                     onClick={() => void handleResolveReport(r.id, 'dismissed')}
-                    className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold disabled:opacity-40"
+                    className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold disabled:opacity-40"
                   >
                     Dismiss
                   </button>
@@ -868,7 +868,7 @@ export function AdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handlePublishAnnouncement}
-            className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-3"
+            className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-5 space-y-3"
           >
             <h2 className="text-base font-semibold">Publish announcement</h2>
             <div>
@@ -880,7 +880,7 @@ export function AdminPage() {
                 value={annTitle}
                 onChange={(e) => setAnnTitle(e.target.value)}
                 placeholder="Weekend Blitz Arena"
-                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] text-sm"
               />
             </div>
             <div>
@@ -888,7 +888,7 @@ export function AdminPage() {
               <select
                 value={annCategory}
                 onChange={(e) => setAnnCategory(e.target.value as AnnouncementDoc['category'])}
-                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] text-sm"
               >
                 <option value="Release">Release</option>
                 <option value="Tournament">Tournament</option>
@@ -905,20 +905,20 @@ export function AdminPage() {
                 value={annBody}
                 onChange={(e) => setAnnBody(e.target.value)}
                 placeholder="Write a clear update for players..."
-                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#121212] text-sm resize-none"
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#091511] text-sm resize-none"
               />
             </div>
             <button
               type="submit"
               disabled={publishing}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold disabled:opacity-50"
             >
               {publishing && <Loader2 size={14} className="animate-spin" />}
               Publish now
             </button>
           </form>
 
-          <div className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+          <div className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] divide-y divide-[#ECECE8] dark:divide-[#1F3F32]">
             {announcements.length === 0 ? (
               <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">No announcements published yet.</p>
             ) : (
@@ -937,13 +937,13 @@ export function AdminPage() {
 
       {/* Immutable Audit Logs */}
       {tab === 'logs' && (
-        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424]">
+        <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] divide-y divide-[#ECECE8] dark:divide-[#1F3F32]">
           {logs.length === 0 ? (
             <p className="p-6 text-sm text-[#52555E] dark:text-[#9CA3AF]">No admin actions logged yet.</p>
           ) : (
             logs.map((l) => (
               <div key={l.id} className="p-4 space-y-0.5">
-                <div className="font-mono-num text-xs font-semibold text-[#B58900] dark:text-[#E8B400]">
+                <div className="font-mono-num text-xs font-semibold text-[#B58900] dark:text-[#DFB247]">
                   {l.action} · Target {l.targetId}
                 </div>
                 <div className="text-sm text-[#141518] dark:text-[#F4F5F7]">{l.summary}</div>
@@ -989,26 +989,31 @@ export function AdminPage() {
       {/* Moderation Reason & Duration Modal */}
       {modModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] ind-modal-backdrop flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm moderation action"
         >
           <form
             onSubmit={handleConfirmModeration}
-            className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] p-6 space-y-4"
+            className="w-full max-w-md rounded-2xl border ind-modal-panel p-6 space-y-5"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold capitalize">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-bold capitalize text-[#141518] dark:text-[#FAF5E8]">
                 {modModal.action.replace('_', ' ')} — @{modModal.user.username}
               </h3>
-              <button type="button" onClick={() => setModModal(null)} aria-label="Close modal">
+              <button
+                type="button"
+                onClick={() => setModModal(null)}
+                aria-label="Close modal"
+                className="p-1 rounded-lg text-[#687A72] dark:text-[#9CB0A6] hover:text-[#141518] dark:hover:text-[#FAF5E8] hover:bg-black/5 dark:hover:bg-[#173329]"
+              >
                 <X size={16} />
               </button>
             </div>
             {(modModal.action === 'suspend' || modModal.action === 'extend_suspend') && (
               <div>
-                <label htmlFor="mod-days" className="block text-xs font-semibold mb-1">
+                <label htmlFor="mod-days" className="block text-xs font-semibold mb-1.5 text-[#39463F] dark:text-[#C5D2CB]">
                   {modModal.action === 'extend_suspend'
                     ? 'Additional Days (max 30 days total from today)'
                     : 'Duration (1-30 days)'}
@@ -1020,12 +1025,12 @@ export function AdminPage() {
                   max={30}
                   value={modDays}
                   onChange={(e) => setModDays(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm font-mono-num"
+                  className="w-full px-3 py-2 rounded-lg border ind-modal-well text-sm font-mono-num text-[#141518] dark:text-[#FAF5E8]"
                 />
               </div>
             )}
             <div>
-              <label htmlFor="mod-reason" className="block text-xs font-semibold mb-1">
+              <label htmlFor="mod-reason" className="block text-xs font-semibold mb-1.5 text-[#39463F] dark:text-[#C5D2CB]">
                 Audit Reason (Required)
               </label>
               <textarea
@@ -1036,21 +1041,21 @@ export function AdminPage() {
                 maxLength={240}
                 value={modReason}
                 onChange={(e) => setModReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-sm resize-none"
+                className="w-full px-3 py-2 rounded-lg border ind-modal-well text-sm text-[#141518] dark:text-[#FAF5E8] resize-none"
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2 border-t ind-modal-divider">
               <button
                 type="button"
                 onClick={() => setModModal(null)}
-                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#244A3B] text-xs font-semibold hover:border-[#DFB247]/50 transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={modSubmitting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-40"
               >
                 {modSubmitting && <Loader2 size={13} className="animate-spin" />}
                 Confirm
@@ -1063,39 +1068,40 @@ export function AdminPage() {
       {/* Moderation History Modal */}
       {historyModalUser && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] ind-modal-backdrop flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Moderation history"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[#E5E5E2] dark:border-[#2A2A2A] bg-white dark:bg-[#161616] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">
+          <div className="w-full max-w-lg rounded-2xl border ind-modal-panel p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-bold text-[#141518] dark:text-[#FAF5E8]">
                 Moderation History — @{historyModalUser.username}
               </h3>
               <button
                 type="button"
                 onClick={() => setHistoryModalUser(null)}
                 aria-label="Close history modal"
+                className="p-1 rounded-lg text-[#687A72] dark:text-[#9CB0A6] hover:text-[#141518] dark:hover:text-[#FAF5E8] hover:bg-black/5 dark:hover:bg-[#173329]"
               >
                 <X size={16} />
               </button>
             </div>
             {loadingHistory ? (
-              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">Loading history...</p>
+              <p className="text-xs text-[#52555E] dark:text-[#A9B8B0]">Loading history...</p>
             ) : historyLogs.length === 0 ? (
-              <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              <p className="text-xs text-[#52555E] dark:text-[#A9B8B0]">
                 No immutable moderation log entries for this user yet.
               </p>
             ) : (
-              <div className="max-h-72 overflow-y-auto divide-y divide-[#ECECE8] dark:divide-[#242424] border border-[#ECECE8] dark:border-[#242424] rounded-lg">
+              <div className="max-h-72 overflow-y-auto divide-y divide-[#D8CFC0] dark:divide-[#DFB247]/15 border ind-modal-well rounded-xl">
                 {historyLogs.map((l) => (
-                  <div key={l.id} className="p-3 text-xs space-y-0.5">
-                    <div className="font-mono-num font-bold text-[#B58900] dark:text-[#E8B400] uppercase">
+                  <div key={l.id} className="p-3.5 text-xs space-y-1">
+                    <div className="font-mono-num font-bold text-[#9E7412] dark:text-[#E9C974] uppercase">
                       {l.action} ({l.previousStatus} → {l.newStatus})
                     </div>
-                    <div>{l.reason}</div>
-                    <div className="text-[11px] text-[#8E93A0]">
+                    <div className="text-[#141518] dark:text-[#E7EFEA]">{l.reason}</div>
+                    <div className="text-[11px] text-[#687A72] dark:text-[#8BA096]">
                       By {l.adminName || l.adminId}
                     </div>
                   </div>

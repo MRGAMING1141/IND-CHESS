@@ -24,8 +24,8 @@ const STAT_ROWS: Array<{
 }> = [
   { key: 'brilliant', label: 'Brilliant !!', accent: 'text-[#22D3EE]' },
   { key: 'best', label: 'Best ★', accent: 'text-emerald-400' },
-  { key: 'excellent', label: 'Excellent', accent: 'text-[#779952]' },
-  { key: 'tricky', label: 'Tricky !?', accent: 'text-[#E8B400]' },
+  { key: 'excellent', label: 'Excellent', accent: 'text-[#1F6F50]' },
+  { key: 'tricky', label: 'Tricky !?', accent: 'text-[#DFB247]' },
   { key: 'good', label: 'Good', accent: 'text-[#CBD5E1]' },
   { key: 'inaccuracy', label: 'Inaccuracy ?!', accent: 'text-amber-400' },
   { key: 'mistake', label: 'Mistake ?', accent: 'text-orange-400' },
@@ -53,15 +53,15 @@ function drawShareCardPngBlob(input: {
         return;
       }
 
-      // Flat #0F0F0F background + gold border (aligned with IND Chess palette)
-      ctx.fillStyle = '#0F0F0F';
+      // Flat #0A1712 background + gold border (aligned with IND Chess palette)
+      ctx.fillStyle = '#0A1712';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#E8B400';
+      ctx.strokeStyle = '#DFB247';
       ctx.lineWidth = 4;
       ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
 
       // Header
-      ctx.fillStyle = '#E8B400';
+      ctx.fillStyle = '#DFB247';
       ctx.font = 'bold 18px system-ui, sans-serif';
       ctx.fillText('IND CHESS · MATCH OVERVIEW', 44, 62);
 
@@ -73,15 +73,15 @@ function drawShareCardPngBlob(input: {
       ctx.fillText(meta, 44, 90);
 
       // Players & Accuracy Boxes
-      ctx.fillStyle = '#171717';
+      ctx.fillStyle = '#0F241C';
       ctx.fillRect(44, 114, 382, 86);
       ctx.fillRect(454, 114, 382, 86);
-      ctx.strokeStyle = '#2B2B2B';
+      ctx.strokeStyle = 'rgba(226, 190, 98, 0.28)';
       ctx.lineWidth = 2;
       ctx.strokeRect(44, 114, 382, 86);
       ctx.strokeRect(454, 114, 382, 86);
 
-      ctx.fillStyle = '#F4F5F7';
+      ctx.fillStyle = '#FAF5E8';
       ctx.font = 'bold 20px system-ui, sans-serif';
       const wLabel = input.whiteCreatorVerified
         ? `White: ${input.whiteName.slice(0, 15)} ✓`
@@ -92,7 +92,7 @@ function drawShareCardPngBlob(input: {
       ctx.fillText(wLabel, 62, 148);
       ctx.fillText(bLabel, 472, 148);
 
-      ctx.fillStyle = '#E8B400';
+      ctx.fillStyle = '#E9C974';
       ctx.font = 'bold 28px monospace';
       ctx.fillText(`${input.summary.whiteAccuracy}% Acc`, 62, 184);
       ctx.fillText(`${input.summary.blackAccuracy}% Acc`, 472, 184);
@@ -108,9 +108,9 @@ function drawShareCardPngBlob(input: {
         const row = Math.floor(idx / 4);
         const x = 44 + col * 200;
         const y = 224 + row * 112;
-        ctx.fillStyle = '#161616';
+        ctx.fillStyle = '#0D2019';
         ctx.fillRect(x, y, 186, 94);
-        ctx.strokeStyle = '#262626';
+        ctx.strokeStyle = 'rgba(226, 190, 98, 0.22)';
         ctx.strokeRect(x, y, 186, 94);
 
         ctx.fillStyle = '#CBD5E1';
@@ -126,7 +126,7 @@ function drawShareCardPngBlob(input: {
         ctx.fillText('W / B', x + 14, y + 84);
       });
 
-      ctx.fillStyle = '#779952';
+      ctx.fillStyle = '#1F6F50';
       ctx.font = 'bold 14px system-ui, sans-serif';
       ctx.fillText('Analyze & play your next match on IND Chess', 44, 480);
 
@@ -255,10 +255,10 @@ export function MatchOverviewCard({
   return (
     <div
       data-testid="share-overview-card"
-      className="rounded-xl border border-[#2C2C2C] bg-[#0F0F0F] text-[#F4F5F7] p-4 space-y-3"
+      className="rounded-xl border border-[#1F3F32] bg-[#0A1712] text-[#F4F5F7] p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#E8B400]">
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#DFB247]">
           <Sparkles size={13} />
           <span>Match Overview</span>
         </div>
@@ -276,7 +276,7 @@ export function MatchOverviewCard({
             <span className="truncate">{displayWhite}</span>
             {whiteCreatorVerified && <CreatorBadge size={13} className="shrink-0" />}
           </div>
-          <div className="font-mono-num text-lg font-extrabold text-[#E8B400] flex items-baseline gap-1.5">
+          <div className="font-mono-num text-lg font-extrabold text-[#DFB247] flex items-baseline gap-1.5">
             <span>{summary.whiteAccuracy}%</span>
             <span className="text-[10px] font-normal text-[#9CA3AF]">Accuracy</span>
           </div>
@@ -286,7 +286,7 @@ export function MatchOverviewCard({
             <span className="truncate">{displayBlack}</span>
             {blackCreatorVerified && <CreatorBadge size={13} />}
           </div>
-          <div className="font-mono-num text-lg font-extrabold text-[#779952] flex items-baseline gap-1.5">
+          <div className="font-mono-num text-lg font-extrabold text-[#1F6F50] flex items-baseline gap-1.5">
             <span>{summary.blackAccuracy}%</span>
             <span className="text-[10px] font-normal text-[#9CA3AF]">Accuracy</span>
           </div>
@@ -301,7 +301,7 @@ export function MatchOverviewCard({
           return (
             <div
               key={row.key}
-              className="px-2.5 py-1.5 rounded-lg bg-[#161616] border border-[#222222] flex items-center justify-between gap-2 text-[11px]"
+              className="px-2.5 py-1.5 rounded-lg bg-[#0D1C16] border border-[#163026] flex items-center justify-between gap-2 text-[11px]"
             >
               <span className={`font-semibold whitespace-nowrap ${row.accent}`}>{row.label}</span>
               <span className="font-mono-num font-bold text-white shrink-0">
@@ -316,8 +316,8 @@ export function MatchOverviewCard({
       {(summary.bestMoment || summary.biggestBlunder) && (
         <div className="grid grid-cols-1 gap-1.5 text-[11px]">
           {summary.bestMoment && (
-            <div className="px-2.5 py-1.5 rounded-lg bg-[#161616] border border-[#262626]">
-              <span className="text-[#E8B400] font-bold">Top Move: </span>
+            <div className="px-2.5 py-1.5 rounded-lg bg-[#0D1C16] border border-[#262626]">
+              <span className="text-[#DFB247] font-bold">Top Move: </span>
               <span className="font-mono-num text-white">
                 {summary.bestMoment.moveNumber}.
                 {summary.bestMoment.color === 'b' ? '..' : ''} {summary.bestMoment.san}
@@ -325,7 +325,7 @@ export function MatchOverviewCard({
             </div>
           )}
           {summary.biggestBlunder && (
-            <div className="px-2.5 py-1.5 rounded-lg bg-[#161616] border border-[#262626]">
+            <div className="px-2.5 py-1.5 rounded-lg bg-[#0D1C16] border border-[#262626]">
               <span className="text-rose-400 font-bold">Critical Miss: </span>
               <span className="font-mono-num text-white">
                 {summary.biggestBlunder.moveNumber}.
@@ -344,7 +344,7 @@ export function MatchOverviewCard({
           data-testid="share-overview-btn"
           disabled={sharing}
           onClick={() => void handleNativeShare()}
-          className="sm:flex-1 sm:min-w-[96px] min-h-[42px] px-3 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+          className="sm:flex-1 sm:min-w-[96px] min-h-[42px] px-3 py-2 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
         >
           <Share2 size={14} className="shrink-0" />
           <span>Share</span>
@@ -354,7 +354,7 @@ export function MatchOverviewCard({
           type="button"
           data-testid="copy-overview-btn"
           onClick={() => void handleCopyText()}
-          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#12261E] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           {copied ? <Check size={14} className="text-emerald-400 shrink-0" /> : <Copy size={14} className="shrink-0" />}
           <span>{copied ? 'Copied!' : 'Copy'}</span>
@@ -365,7 +365,7 @@ export function MatchOverviewCard({
           data-testid="download-overview-png-btn"
           disabled={sharing}
           onClick={() => void handleDownloadPng()}
-          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#12261E] hover:bg-[#262626] border border-[#2E2E2E] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
         >
           <Download size={14} className="shrink-0" />
           <span>PNG</span>
@@ -375,7 +375,7 @@ export function MatchOverviewCard({
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#779952] hover:bg-[#6A8A48] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-h-[42px] px-3 py-2 rounded-lg bg-[#1F6F50] hover:bg-[#6A8A48] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           <span>WhatsApp</span>
         </a>

@@ -13,11 +13,11 @@
     --ind-brass-bright: #e6b842;
     --ind-emerald: #17573f;
     --ind-emerald-soft: #287f5c;
-    --ind-glass-bg: linear-gradient(148deg, rgba(255, 253, 247, 0.84) 0%, rgba(244, 237, 223, 0.62) 100%);
-    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.80) 0%, rgba(246, 239, 226, 0.68) 100%);
-    --ind-glass-border: rgba(146, 110, 38, 0.22);
-    --ind-glass-border-strong: rgba(168, 123, 22, 0.42);
-    --ind-glass-highlight: rgba(255, 255, 255, 0.92);
+    --ind-glass-bg: linear-gradient(148deg, rgba(255, 253, 247, 0.90) 0%, rgba(244, 237, 223, 0.78) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(255, 252, 246, 0.96) 0%, rgba(246, 239, 226, 0.94) 100%);
+    --ind-glass-border: rgba(146, 110, 38, 0.24);
+    --ind-glass-border-strong: rgba(168, 123, 22, 0.44);
+    --ind-glass-highlight: rgba(255, 255, 255, 0.94);
     --ind-glass-shadow:
       0 20px 50px -24px rgba(18, 42, 32, 0.24),
       0 4px 14px -4px rgba(18, 42, 32, 0.08);
@@ -34,18 +34,18 @@
     --ind-brass-bright: #e9c974;
     --ind-emerald: #1f6f50;
     --ind-emerald-soft: #43a87e;
-    --ind-glass-bg: linear-gradient(155deg, rgba(16, 31, 26, 0.80) 0%, rgba(10, 20, 16, 0.72) 100%);
-    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(12, 24, 20, 0.86) 0%, rgba(9, 18, 15, 0.80) 100%);
-    --ind-glass-border: rgba(214, 178, 92, 0.16);
-    --ind-glass-border-strong: rgba(226, 190, 98, 0.36);
-    --ind-glass-highlight: rgba(255, 245, 212, 0.08);
+    --ind-glass-bg: linear-gradient(155deg, rgba(16, 34, 28, 0.88) 0%, rgba(10, 21, 17, 0.82) 100%);
+    --ind-glass-chrome-bg: linear-gradient(180deg, rgba(11, 23, 19, 0.95) 0%, rgba(8, 17, 14, 0.92) 100%);
+    --ind-glass-border: rgba(214, 178, 92, 0.20);
+    --ind-glass-border-strong: rgba(226, 190, 98, 0.40);
+    --ind-glass-highlight: rgba(255, 245, 212, 0.10);
     --ind-glass-shadow:
-      0 18px 44px -22px rgba(0, 0, 0, 0.72),
-      0 2px 10px -2px rgba(0, 0, 0, 0.38);
+      0 20px 46px -20px rgba(0, 0, 0, 0.78),
+      0 2px 10px -2px rgba(0, 0, 0, 0.42);
     --ind-canvas-bg:
-      radial-gradient(960px 560px at 12% 0%, rgba(30, 102, 74, 0.18), transparent 62%),
-      radial-gradient(760px 480px at 90% 4%, rgba(196, 150, 52, 0.10), transparent 58%),
-      linear-gradient(160deg, #09120f 0%, #0d1a15 52%, #080f0c 100%);
+      radial-gradient(960px 560px at 12% 0%, rgba(30, 102, 74, 0.16), transparent 62%),
+      radial-gradient(760px 480px at 90% 4%, rgba(196, 150, 52, 0.09), transparent 58%),
+      linear-gradient(160deg, #08110e 0%, #0c1813 52%, #070d0b 100%);
   }
 
   html {
@@ -226,6 +226,59 @@ html:not(.dark) .ind-mote {
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-color: var(--ind-glass-border);
   box-shadow: inset 0 1px 0 var(--ind-glass-highlight), var(--ind-glass-shadow);
+}
+
+/* Elevated modal surfaces — deeper emerald contrast & brass hairline highlights */
+.ind-modal-backdrop {
+  background: rgba(14, 24, 19, 0.56);
+  backdrop-filter: blur(8px) saturate(125%);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
+}
+
+.dark .ind-modal-backdrop {
+  background: rgba(3, 10, 8, 0.78);
+}
+
+.ind-modal-panel {
+  position: relative;
+  background: linear-gradient(155deg, rgba(255, 253, 247, 0.98) 0%, rgba(244, 237, 222, 0.96) 100%);
+  border-color: rgba(168, 123, 22, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 28px 64px -20px rgba(14, 34, 25, 0.34),
+    0 8px 24px -8px rgba(14, 34, 25, 0.14);
+}
+
+.dark .ind-modal-panel {
+  background:
+    radial-gradient(120% 80% at 15% 0%, rgba(37, 118, 86, 0.18), transparent 58%),
+    radial-gradient(90% 60% at 92% 0%, rgba(214, 169, 68, 0.11), transparent 56%),
+    linear-gradient(160deg, #10241d 0%, #0b1914 55%, #091310 100%);
+  border-color: rgba(226, 190, 98, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 214, 130, 0.16),
+    inset 0 0 0 1px rgba(40, 127, 92, 0.16),
+    0 32px 72px -18px rgba(0, 0, 0, 0.84),
+    0 10px 26px -10px rgba(0, 0, 0, 0.56);
+}
+
+.ind-modal-well {
+  background: rgba(244, 237, 222, 0.72);
+  border-color: rgba(168, 123, 22, 0.24);
+}
+
+.dark .ind-modal-well {
+  background: rgba(7, 18, 14, 0.76);
+  border-color: rgba(226, 190, 98, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 212, 0.04);
+}
+
+.ind-modal-divider {
+  border-color: rgba(168, 123, 22, 0.18);
+}
+
+.dark .ind-modal-divider {
+  border-color: rgba(226, 190, 98, 0.16);
 }
 
 /* Cohesive frosted emerald/ivory glass across every page card without !important inversion hacks */

@@ -569,21 +569,21 @@ export function SettingsPage() {
       {/* Account Deletion Confirmation Modal */}
       {confirmDeleteOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] ind-modal-backdrop flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-account-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#E5E5E2] dark:border-[#D8B24C]/15 bg-white dark:bg-[#0D1C16]/88 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border ind-modal-panel p-6 space-y-5">
             <div className="flex items-center gap-2.5 text-rose-600 dark:text-rose-400">
               <AlertTriangle size={20} />
-              <h3 id="delete-account-title" className="text-lg font-semibold">
+              <h3 id="delete-account-title" className="font-display text-lg font-bold">
                 Delete IND Chess account
               </h3>
             </div>
-            <p className="text-sm text-[#52555E] dark:text-[#9CA3AF]">
+            <p className="text-sm text-[#52555E] dark:text-[#A9B8B0] leading-relaxed">
               This permanently removes your profile, private settings, reserved username, and Firebase authentication account. Type{' '}
-              <span className="font-mono-num font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              <span className="font-mono-num font-semibold text-[#141518] dark:text-[#FAF5E8]">
                 DELETE
               </span>{' '}
               to confirm.
@@ -593,16 +593,16 @@ export function SettingsPage() {
               value={deletePhrase}
               onChange={(e) => setDeletePhrase(e.target.value)}
               placeholder="Type DELETE"
-              className="w-full px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-[#F8F8F6] dark:bg-[#101010] text-sm font-mono-num"
+              className="w-full px-3 py-2.5 rounded-lg border ind-modal-well text-sm font-mono-num text-[#141518] dark:text-[#FAF5E8] placeholder:text-[#73837B] dark:placeholder:text-[#6E8479]"
             />
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t ind-modal-divider">
               <button
                 type="button"
                 onClick={() => {
                   setConfirmDeleteOpen(false);
                   setDeletePhrase('');
                 }}
-                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold"
+                className="px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#244A3B] text-xs font-semibold hover:border-[#DFB247]/50 transition-colors"
               >
                 Cancel
               </button>

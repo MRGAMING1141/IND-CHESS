@@ -19,6 +19,12 @@ import { loadCachedPuzzles } from '../lib/localStore';
 import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
 import { recordPuzzleAttemptToCloud } from '../lib/socialService';
+import {
+  filterPuzzlesByCriteria,
+  getMissedAttemptCounts,
+  getMissedPuzzleIds,
+  type PuzzleStatusFilter,
+} from '../chess/puzzleReview';
 import type { ChessPuzzle } from '../chess/types';
 import puzzlesBanner from '../assets/images/puzzles_banner_1797851710084.jpg';
 
@@ -68,6 +74,7 @@ export function PuzzlesPage() {
     dailyPuzzleRequested ? 'Daily' : 'All',
   );
   const [difficultyFilter, setDifficultyFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<PuzzleStatusFilter>('all');
   const [activePuzzle, setActivePuzzle] = useState<ChessPuzzle>(() => {
     if (dailyPuzzleRequested || !dailyPuzzleStatus.completedToday) {
       return dailyPuzzle;
@@ -123,17 +130,36 @@ export function PuzzlesPage() {
     return counts;
   }, [sortedPuzzles]);
 
+  const missedIds = useMemo(
+    () => getMissedPuzzleIds(puzzleProgress.attempts, puzzleProgress.solvedIds),
+    [puzzleProgress.attempts, puzzleProgress.solvedIds],
+  );
+  const missedCounts = useMemo(
+    () => getMissedAttemptCounts(puzzleProgress.attempts),
+    [puzzleProgress.attempts],
+  );
+
   const filteredPuzzles = useMemo(
     () =>
-      sortedPuzzles.filter((p) => {
-        if (categoryFilter === 'Daily') {
-          return p.id === dailyPuzzle.id;
-        }
-        if (categoryFilter !== 'All' && p.category !== categoryFilter) return false;
-        if (difficultyFilter !== 'All' && p.difficulty !== difficultyFilter) return false;
-        return true;
+      filterPuzzlesByCriteria(sortedPuzzles, {
+        category: categoryFilter,
+        difficulty: difficultyFilter,
+        status: statusFilter,
+        dailyPuzzleId: dailyPuzzle.id,
+        solvedIds: puzzleProgress.solvedIds,
+        missedIds,
+        dailyCompletedToday: dailyPuzzleStatus.completedToday,
       }),
-    [sortedPuzzles, categoryFilter, difficultyFilter, dailyPuzzle.id],
+    [
+      sortedPuzzles,
+      categoryFilter,
+      difficultyFilter,
+      statusFilter,
+      dailyPuzzle.id,
+      puzzleProgress.solvedIds,
+      missedIds,
+      dailyPuzzleStatus.completedToday,
+    ],
   );
 
   function clearReelFeedbackTimers() {
@@ -549,48 +575,79 @@ export function PuzzlesPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Interactive Puzzle Board */}
-        <div className="lg:col-span-7 max-w-[480px] xl:max-w-[500px] w-full mx-auto lg:mx-0 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 text-xs text-[#52555E] dark:text-[#9CA3AF] px-0.5">
-            <span className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate flex items-center gap-1.5">
-              {status === 'solved'
-                ? activePuzzle.title
-                : isViewingDaily
-                  ? `Today's Daily · ${todayDateLabel}`
-                  : 'Find the Best Move'}
-              {isViewingDaily && status === 'solved' && (
-                <span className="text-[11px] font-medium text-[#9E7412] dark:text-[#DFB247] shrink-0">
-                  · Daily
-                </span>
-              )}
-            </span>
-            <span className="font-mono-num shrink-0">
-              {status === 'solved'
-                ? `${activePuzzle.difficulty} · ${activePuzzle.category} · ${activePuzzle.rating}`
-                : `${activePuzzle.difficulty} · ${activePuzzle.rating}`}
-            </span>
+        <div className="lg:col-span-7 max-w-[580px] xl:max-w-[620px] w-full mx-auto lg:mx-0 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52555E] dark:text-[#9CA3AF] px-0.5">
+            <div className="min-w-0">
+              <span className="font-semibold text-[#141518] dark:text-[#F4F5F7] truncate flex items-center gap-1.5">
+                {status === 'solved'
+                  ? activePuzzle.title
+                  : isViewingDaily
+                    ? `Today's Daily · ${todayDateLabel}`
+                    : 'Find the Best Move'}
+                {isViewingDaily && status === 'solved' && (
+                  <span className="text-[11px] font-medium text-[#9E7412] dark:text-[#DFB247] shrink-0">
+                    · Daily
+                  </span>
+                )}
+              </span>
+              <span className="font-mono-num text-[11px] shrink-0">
+                {status === 'solved'
+                  ? `${activePuzzle.difficulty} · ${activePuzzle.category} · ${activePuzzle.rating}`
+                  : `${activePuzzle.difficulty} · ${activePuzzle.rating}`}
+              </span>
+            </div>
+            {status !== 'solved' && (
+              <button
+                type="button"
+                data-testid="puzzle-hint-btn"
+                onClick={handleShowHint}
+                disabled={Boolean(activeHintText)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#C9971F]/65 dark:border-[#DFB247]/65 bg-[#DFB247]/22 hover:bg-[#DFB247]/32 text-[#7A5608] dark:text-[#F6D67B] text-xs font-bold shadow-xs transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                <Lightbulb size={14} />
+                {activeHintText ? 'Hint shown' : `Hint (${HINT_COST_GEMS}g)`}
+              </button>
+            )}
           </div>
 
-          <ChessBoard
-            fen={chess.fen()}
-            orientation={activePuzzle.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-            boardTheme={prefs.boardTheme}
-            pieceStyle={prefs.pieceStyle}
-            animationStyle={prefs.pieceAnimation}
-            animationPack={prefs.animationPack}
-            reelContext="puzzles"
-            reelMode={prefs.reelMode}
-            reelSpeed={prefs.reelSpeed}
-            reelMoveBadge={reelMoveBadge}
-            reelTextPop={reelTextPop}
-            expectedMoveUci={status !== 'solved' && hintMove ? activePuzzle.solution[stepIndex] : null}
-            showHintArrows={prefs.showHintArrows && Boolean(hintMove)}
-            showCoordinates={prefs.showCoordinates}
-            interactive={status !== 'solved' && !awaitingReply}
-            allowedColor={chess.turn()}
-            lastMove={lastMove}
-            hintMove={hintMove}
-            onMove={handleMove}
-          />
+          {status !== 'solved' && activeHintText && (
+            <div
+              data-testid="puzzle-inline-hint"
+              className="rounded-lg border border-[#DFB247]/45 bg-[#DFB247]/12 px-3.5 py-2 flex items-start gap-2 text-xs"
+            >
+              <Lightbulb size={15} className="text-[#9E7412] dark:text-[#DFB247] shrink-0 mt-0.5" />
+              <div className="min-w-0 text-[#141518] dark:text-[#F4F5F7]">
+                <span className="font-bold text-[#9E7412] dark:text-[#DFB247] mr-1.5">
+                  Hint (Piece on {activeHintText.fromSquare}):
+                </span>
+                <span>{activeHintText.text}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="-mx-2 sm:mx-0">
+            <ChessBoard
+              fen={chess.fen()}
+              orientation={activePuzzle.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
+              boardTheme={prefs.boardTheme}
+              pieceStyle={prefs.pieceStyle}
+              animationStyle={prefs.pieceAnimation}
+              animationPack={prefs.animationPack}
+              reelContext="puzzles"
+              reelMode={prefs.reelMode}
+              reelSpeed={prefs.reelSpeed}
+              reelMoveBadge={reelMoveBadge}
+              reelTextPop={reelTextPop}
+              expectedMoveUci={status !== 'solved' && hintMove ? activePuzzle.solution[stepIndex] : null}
+              showHintArrows={prefs.showHintArrows && Boolean(hintMove)}
+              showCoordinates={prefs.showCoordinates}
+              interactive={status !== 'solved' && !awaitingReply}
+              allowedColor={chess.turn()}
+              lastMove={lastMove}
+              hintMove={hintMove}
+              onMove={handleMove}
+            />
+          </div>
 
           {/* Clean Feedback & Action Bar */}
           <div
@@ -629,18 +686,6 @@ export function PuzzlesPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {status !== 'solved' && (
-                  <button
-                    type="button"
-                    data-testid="puzzle-hint-btn"
-                    onClick={handleShowHint}
-                    disabled={Boolean(activeHintText)}
-                    className="ind-btn-glass inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap disabled:opacity-50 cursor-pointer"
-                  >
-                    <Lightbulb size={14} />
-                    {activeHintText ? 'Hint shown' : `Hint (${HINT_COST_GEMS}g)`}
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => loadPuzzle(activePuzzle)}
@@ -659,21 +704,6 @@ export function PuzzlesPage() {
                 </button>
               </div>
             </div>
-
-            {status !== 'solved' && activeHintText && (
-              <div
-                data-testid="puzzle-inline-hint"
-                className="mt-3 rounded-lg border border-[#DFB247]/45 bg-[#DFB247]/10 px-3.5 py-2.5 flex items-start gap-2 text-xs"
-              >
-                <Lightbulb size={15} className="text-[#9E7412] dark:text-[#DFB247] shrink-0 mt-0.5" />
-                <div className="min-w-0 text-[#141518] dark:text-[#F4F5F7]">
-                  <span className="font-bold text-[#9E7412] dark:text-[#DFB247] mr-1.5">
-                    Hint (Piece on {activeHintText.fromSquare}):
-                  </span>
-                  <span>{activeHintText.text}</span>
-                </div>
-              </div>
-            )}
 
             {/* Solved Rewards Breakdown */}
             {status === 'solved' && lastEarnedReward && (
@@ -773,7 +803,7 @@ export function PuzzlesPage() {
                   value={difficultyFilter}
                   disabled={categoryFilter === 'Daily'}
                   onChange={(e) => setDifficultyFilter(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] text-xs disabled:opacity-50"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] text-xs disabled:opacity-50"
                 >
                   {difficulties.map((d) => (
                     <option key={d} value={d}>
@@ -797,7 +827,7 @@ export function PuzzlesPage() {
                       loadPuzzle(dailyPuzzle);
                     }
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] text-xs"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] text-xs"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>
@@ -808,57 +838,134 @@ export function PuzzlesPage() {
               </div>
             </div>
 
-            <div className="max-h-96 overflow-y-auto divide-y divide-[#E5E5E2] dark:divide-[#1E2128] border-t border-[#E5E5E2] dark:border-[#1E2128]">
-              {filteredPuzzles.map((p, idx) => {
-                const isDaily = p.id === dailyPuzzle.id;
-                const isSolved =
-                  puzzleProgress.solvedIds.includes(p.id) ||
-                  (isDaily && dailyPuzzleStatus.completedToday);
-                const isCurrent = p.id === activePuzzle.id;
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Puzzle status filter">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'unsolved', label: 'Unsolved' },
+                  { id: 'solved', label: 'Solved' },
+                  { id: 'missed', label: `Missed (${missedIds.length})` },
+                ] as const
+              ).map((opt) => {
+                const active = statusFilter === opt.id;
                 return (
                   <button
-                    key={p.id}
+                    key={opt.id}
                     type="button"
-                    onClick={() => loadPuzzle(p)}
-                    className={`w-full py-2.5 px-3 text-left flex items-center justify-between gap-2 rounded-lg ind-row-glide cursor-pointer ${
-                      isCurrent
-                        ? 'bg-[#E4B43B]/[0.14] text-[#141518] dark:text-[#FAF5E8] ring-1 ring-[#E4B43B]/45'
-                        : 'hover:bg-[#E4B43B]/[0.07]'
+                    data-testid={`puzzle-status-${opt.id}`}
+                    onClick={() => {
+                      chessSound.playUiClick();
+                      setStatusFilter(opt.id);
+                      if (opt.id === 'missed' && categoryFilter === 'Daily') {
+                        setCategoryFilter('All');
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                      active
+                        ? opt.id === 'missed'
+                          ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/45'
+                          : 'ind-tab-active font-bold'
+                        : 'ind-btn-glass'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate flex items-center gap-1.5">
-                        <span className="font-mono-num text-[#8E93A0]">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className="truncate">
-                          {isDaily && !isSolved ? "Today's Daily Challenge" : p.title}
-                        </span>
-                        {isDaily && (
-                          <span className="shrink-0 text-[11px] font-medium text-[#9E7412] dark:text-[#DFB247]">
-                            · Daily
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0] font-mono-num">
-                        {isDaily && !isSolved
-                          ? `${p.difficulty} · ${p.rating}`
-                          : `${p.difficulty} · ${p.category} · ${p.rating}`}
-                      </div>
-                    </div>
-                    {isSolved && <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />}
+                    {opt.label}
                   </button>
                 );
               })}
+
+              {missedIds.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="review-missed-btn"
+                  onClick={() => {
+                    const firstMissed = sortedPuzzles.find((p) => missedIds.includes(p.id));
+                    if (firstMissed) {
+                      chessSound.playUiClick();
+                      setCategoryFilter('All');
+                      setDifficultyFilter('All');
+                      setStatusFilter('missed');
+                      loadPuzzle(firstMissed);
+                    }
+                  }}
+                  className="ml-auto text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  Review missed
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-96 overflow-y-auto divide-y divide-[#E5E5E2] dark:divide-[#163026] border-t border-[#E5E5E2] dark:border-[#163026]">
+              {filteredPuzzles.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[#52555E] dark:text-[#9CA3AF]">
+                  {statusFilter === 'missed'
+                    ? 'No missed puzzles waiting for review. Clean solving!'
+                    : 'No puzzles match the current filters.'}
+                </p>
+              ) : (
+                filteredPuzzles.map((p, idx) => {
+                  const isDaily = p.id === dailyPuzzle.id;
+                  const isSolved =
+                    puzzleProgress.solvedIds.includes(p.id) ||
+                    (isDaily && dailyPuzzleStatus.completedToday);
+                  const isMissed = missedIds.includes(p.id);
+                  const missCount = missedCounts[p.id] ?? 0;
+                  const isCurrent = p.id === activePuzzle.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => loadPuzzle(p)}
+                      className={`w-full py-2.5 px-3 text-left flex items-center justify-between gap-2 rounded-lg ind-row-glide cursor-pointer ${
+                        isCurrent
+                          ? 'bg-[#E4B43B]/[0.14] text-[#141518] dark:text-[#FAF5E8] ring-1 ring-[#E4B43B]/45'
+                          : 'hover:bg-[#E4B43B]/[0.07]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate flex items-center gap-1.5">
+                          <span className="font-mono-num text-[#8E93A0]">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="truncate">
+                            {isDaily && !isSolved ? "Today's Daily Challenge" : p.title}
+                          </span>
+                          {isDaily && (
+                            <span className="shrink-0 text-[11px] font-medium text-[#9E7412] dark:text-[#DFB247]">
+                              · Daily
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#52555E] dark:text-[#8E93A0] font-mono-num flex items-center gap-1.5">
+                          <span>
+                            {isDaily && !isSolved
+                              ? `${p.difficulty} · ${p.rating}`
+                              : `${p.difficulty} · ${p.category} · ${p.rating}`}
+                          </span>
+                          {isMissed && (
+                            <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                              · {missCount > 1 ? `${missCount}x missed` : 'Missed'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {isSolved ? (
+                        <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
+                      ) : isMissed ? (
+                        <XCircle size={15} className="text-rose-500/85 shrink-0" />
+                      ) : null}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
 
           {puzzleProgress.attempts.length > 0 && (
-            <div className="space-y-2 border-t border-[#E5E5E2] dark:border-[#1E2128] pt-4">
+            <div className="space-y-2 border-t border-[#E5E5E2] dark:border-[#163026] pt-4">
               <h2 className="text-xs font-bold text-[#52555E] dark:text-[#8E93A0]">
                 Recent Attempts
               </h2>
-              <ul className="divide-y divide-[#E5E5E2] dark:divide-[#1E2128] text-xs">
+              <ul className="divide-y divide-[#E5E5E2] dark:divide-[#163026] text-xs">
                 {puzzleProgress.attempts.slice(0, 5).map((a, idx) => (
                   <li key={`${a.puzzleId}-${idx}`} className="py-2 flex items-center justify-between gap-2">
                     <span className="truncate">{a.title}</span>

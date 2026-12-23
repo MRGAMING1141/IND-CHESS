@@ -463,7 +463,7 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setPage('Play')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] bg-white dark:bg-[#17191F] text-xs font-semibold hover:border-[#DFB247]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] text-xs font-semibold hover:border-[#DFB247]"
           >
             <ArrowLeft size={14} />
             Play
@@ -629,7 +629,7 @@ export function AnalysisPage() {
           )}
 
           {/* Replay Navigation Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] px-2.5 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] px-2.5 py-2">
             <div className="flex items-center gap-0.5">
               <button
                 type="button"
@@ -688,7 +688,7 @@ export function AnalysisPage() {
               >
                 <ChevronLast size={17} />
               </button>
-              <div className="w-px h-5 bg-[#E5E5E2] dark:bg-[#2C303C] mx-1" aria-hidden="true" />
+              <div className="w-px h-5 bg-[#E5E5E2] dark:bg-[#1F3F32] mx-1" aria-hidden="true" />
               <button
                 type="button"
                 data-testid="analysis-flip-btn"
@@ -721,7 +721,7 @@ export function AnalysisPage() {
         <aside className="lg:col-span-5 space-y-4">
           {/* Coach Verdict & Key Moments Navigator */}
           {report && (
-            <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-3">
+            <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] p-4 space-y-3">
               {coachVerdict && currentAnalysis ? (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
@@ -754,12 +754,12 @@ export function AnalysisPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2 pt-1 border-t border-[#ECECE8] dark:border-[#242731]">
+              <div className="flex flex-wrap gap-2 pt-1 border-t border-[#ECECE8] dark:border-[#1B382C]">
                 <button
                   type="button"
                   data-testid="analysis-prev-mistake-btn"
                   onClick={() => handleJumpKeyMoment('prev', 'errors')}
-                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
+                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-xs font-semibold hover:border-[#DFB247]"
                 >
                   <ChevronLeft size={13} />
                   Prev mistake
@@ -768,7 +768,7 @@ export function AnalysisPage() {
                   type="button"
                   data-testid="analysis-next-mistake-btn"
                   onClick={() => handleJumpKeyMoment('next', 'errors')}
-                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
+                  className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-xs font-semibold hover:border-[#DFB247]"
                 >
                   Next mistake
                   <ChevronRight size={13} />
@@ -787,7 +787,7 @@ export function AnalysisPage() {
           )}
 
           {/* Classic Two-Column Move Sheet */}
-          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-2.5">
+          <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Move Sheet</h2>
               <span className="text-[11px] font-mono-num text-[#6B7280]">
@@ -901,7 +901,7 @@ export function AnalysisPage() {
           {/* PGN Importer */}
           <form
             onSubmit={handleImportPgn}
-            className="rounded-xl border border-[#E5E5E2] dark:border-[#242731] bg-white dark:bg-[#17191F] p-4 space-y-2.5"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] p-4 space-y-2.5"
           >
             <label htmlFor="pgn-import" className="block text-sm font-semibold">
               Import PGN
@@ -917,7 +917,7 @@ export function AnalysisPage() {
             {pgnError && <p className="text-xs text-red-600 dark:text-red-400">{pgnError}</p>}
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C303C] text-xs font-semibold hover:border-[#DFB247]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold hover:border-[#DFB247]"
             >
               <Upload size={14} />
               Load &amp; validate PGN

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw, RefreshCw } from 'lucide-react';
+import { isDynamicImportError } from '../chess/lazyRetry';
 
 export interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -23,10 +24,7 @@ function extractErrorMessage(error: unknown): { message: string; isChunkError: b
         ? error
         : 'An unexpected error occurred.';
 
-  const isChunkError =
-    /Failed to fetch dynamically imported module|ChunkLoadError|Loading chunk|Importing a module script failed/i.test(
-      rawMessage,
-    );
+  const isChunkError = isDynamicImportError(rawMessage);
 
   if (isChunkError) {
     return {

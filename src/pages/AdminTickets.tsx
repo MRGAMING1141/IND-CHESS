@@ -177,7 +177,7 @@ export function AdminTickets() {
   return (
     <div className="space-y-4">
       {/* Filters Bar */}
-      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-4 flex flex-wrap items-center gap-3">
+      <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-4 flex flex-wrap items-center gap-3">
         <div>
           <label htmlFor="adm-tkt-type" className="block text-[11px] font-semibold text-[#52555E] dark:text-[#9CA3AF] mb-1">
             Type
@@ -186,7 +186,7 @@ export function AdminTickets() {
             id="adm-tkt-type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as TicketType | 'ALL')}
-            className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs font-semibold"
+            className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-xs font-semibold"
           >
             <option value="ALL">All Types</option>
             <option value="BANNED_APPEAL">BANNED_APPEAL</option>
@@ -204,7 +204,7 @@ export function AdminTickets() {
             id="adm-tkt-status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as TicketStatus | 'ALL')}
-            className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs font-semibold"
+            className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-xs font-semibold"
           >
             <option value="ALL">All Statuses</option>
             <option value="open">Open</option>
@@ -222,7 +222,7 @@ export function AdminTickets() {
             id="adm-tkt-prio"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as TicketPriority | 'ALL')}
-            className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs font-semibold"
+            className="px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-xs font-semibold"
           >
             <option value="ALL">All Priority</option>
             <option value="high">High</option>
@@ -234,7 +234,7 @@ export function AdminTickets() {
           type="button"
           onClick={() => void loadPage(false)}
           disabled={loading}
-          className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+          className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
           Refresh
@@ -244,7 +244,7 @@ export function AdminTickets() {
       {/* Master-Detail View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Ticket Queue List */}
-        <div className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] divide-y divide-[#ECECE8] dark:divide-[#242424] overflow-hidden">
+        <div className="lg:col-span-5 rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] divide-y divide-[#ECECE8] dark:divide-[#1F3F32] overflow-hidden">
           {tickets.length === 0 ? (
             <p className="p-6 text-xs text-[#52555E] dark:text-[#9CA3AF]">
               No tickets match the selected filters.
@@ -262,12 +262,12 @@ export function AdminTickets() {
                   }}
                   className={`w-full text-left p-4 space-y-1.5 transition-colors ${
                     selected
-                      ? 'bg-[#E8B400]/10 border-l-2 border-[#E8B400]'
-                      : 'hover:bg-[#F8F8F6] dark:hover:bg-[#1C1C1C]'
+                      ? 'bg-[#DFB247]/10 border-l-2 border-[#DFB247]'
+                      : 'hover:bg-[#F8F8F6] dark:hover:bg-[#12261E]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num">
-                    <span className="font-bold text-[#B58900] dark:text-[#E8B400]">{t.type}</span>
+                    <span className="font-bold text-[#B58900] dark:text-[#DFB247]">{t.type}</span>
                     <div className="flex items-center gap-1.5">
                       {t.priority === 'high' && (
                         <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold uppercase">
@@ -296,7 +296,7 @@ export function AdminTickets() {
                 type="button"
                 disabled={loading}
                 onClick={() => void loadPage(true)}
-                className="px-4 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold"
+                className="px-4 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold"
               >
                 {loading ? 'Loading...' : 'Load next 20'}
               </button>
@@ -305,17 +305,17 @@ export function AdminTickets() {
         </div>
 
         {/* Single Ticket Inspection & Replies */}
-        <div className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#242424] bg-white dark:bg-[#161616] p-5 space-y-5">
+        <div className="lg:col-span-7 rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-white dark:bg-[#0D1C16] p-5 space-y-5">
           {!activeTicket ? (
             <div className="py-12 text-center text-xs text-[#52555E] dark:text-[#9CA3AF]">
               Select a ticket from the queue to inspect details, reply, or change status.
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#ECECE8] dark:border-[#242424]">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#ECECE8] dark:border-[#1F3F32]">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num">
-                    <span className="font-bold text-[#B58900] dark:text-[#E8B400]">{activeTicket.type}</span>
+                    <span className="font-bold text-[#B58900] dark:text-[#DFB247]">{activeTicket.type}</span>
                     <span>·</span>
                     <span className="uppercase font-semibold">{activeTicket.status}</span>
                     <span>·</span>
@@ -331,7 +331,7 @@ export function AdminTickets() {
                 </div>
               </div>
 
-              <div className="text-sm text-[#141518] dark:text-[#E5E7EB] whitespace-pre-wrap leading-relaxed bg-[#F8F8F6] dark:bg-[#0F0F0F] p-4 rounded-lg border border-[#ECECE8] dark:border-[#242424]">
+              <div className="text-sm text-[#141518] dark:text-[#E5E7EB] whitespace-pre-wrap leading-relaxed bg-[#F8F8F6] dark:bg-[#0A1712] p-4 rounded-lg border border-[#ECECE8] dark:border-[#1F3F32]">
                 {activeTicket.description}
               </div>
 
@@ -342,7 +342,7 @@ export function AdminTickets() {
                 activeTicket.metadata?.paymentMethod ||
                 activeTicket.metadata?.transactionId ||
                 activeTicket.metadata?.screenshotUrl) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-[#F8F8F6] dark:bg-[#0F0F0F] p-3.5 rounded-lg border border-[#ECECE8] dark:border-[#242424]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-[#F8F8F6] dark:bg-[#0A1712] p-3.5 rounded-lg border border-[#ECECE8] dark:border-[#1F3F32]">
                   {activeTicket.gameId && (
                     <div>
                       <span className="text-[#8E93A0]">Game ID:</span>{' '}
@@ -382,8 +382,8 @@ export function AdminTickets() {
 
               {/* Link unauthenticated banned_* appeal to real UID */}
               {activeTicket.userId?.startsWith('banned_') && (
-                <div className="p-3 rounded-lg border border-[#E8B400]/40 bg-[#E8B400]/10 space-y-2">
-                  <div className="text-xs font-bold text-[#B58900] dark:text-[#E8B400] flex items-center gap-1.5">
+                <div className="p-3 rounded-lg border border-[#DFB247]/40 bg-[#DFB247]/10 space-y-2">
+                  <div className="text-xs font-bold text-[#B58900] dark:text-[#DFB247] flex items-center gap-1.5">
                     <Link2 size={14} /> Link Guest Appeal to Player UID
                   </div>
                   <div className="flex gap-2">
@@ -392,13 +392,13 @@ export function AdminTickets() {
                       value={linkSearchUsername}
                       onChange={(e) => setLinkSearchUsername(e.target.value)}
                       placeholder="Enter exact @username"
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-white dark:bg-[#0F0F0F] text-xs"
+                      className="flex-1 px-3 py-1.5 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-white dark:bg-[#0A1712] text-xs"
                     />
                     <button
                       type="button"
                       disabled={linkingBusy}
                       onClick={() => void handleLinkUsername()}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E8B400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#DFB247] text-[#0A1712] text-xs font-bold disabled:opacity-40"
                     >
                       <Search size={12} /> Link UID
                     </button>
@@ -412,7 +412,7 @@ export function AdminTickets() {
                   type="button"
                   disabled={busyAction || activeTicket.status === 'in_review'}
                   onClick={() => void handleStatusUpdate('in_review')}
-                  className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2C2C2C] text-xs font-semibold disabled:opacity-40"
+                  className="px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#1F3F32] text-xs font-semibold disabled:opacity-40"
                 >
                   Mark In Review
                 </button>
@@ -420,7 +420,7 @@ export function AdminTickets() {
                   type="button"
                   disabled={busyAction || activeTicket.status === 'resolved'}
                   onClick={() => void handleStatusUpdate('resolved')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold disabled:opacity-40"
                 >
                   <CheckCircle2 size={13} /> Mark Resolved
                 </button>
@@ -445,9 +445,9 @@ export function AdminTickets() {
               </div>
 
               {/* Single-Ticket Live Replies Thread */}
-              <div className="space-y-3 pt-2 border-t border-[#ECECE8] dark:border-[#242424]">
+              <div className="space-y-3 pt-2 border-t border-[#ECECE8] dark:border-[#1F3F32]">
                 <div className="text-xs font-bold flex items-center gap-1.5">
-                  <MessageSquare size={14} className="text-[#E8B400]" /> Conversation ({liveReplies.length})
+                  <MessageSquare size={14} className="text-[#DFB247]" /> Conversation ({liveReplies.length})
                 </div>
 
                 {liveReplies.length === 0 ? (
@@ -461,15 +461,15 @@ export function AdminTickets() {
                         key={r.id}
                         className={`p-3 rounded-lg text-xs border ${
                           r.senderRole === 'admin'
-                            ? 'bg-[#E8B400]/10 border-[#E8B400]/40'
-                            : 'bg-[#F8F8F6] dark:bg-[#0F0F0F] border-[#ECECE8] dark:border-[#242424]'
+                            ? 'bg-[#DFB247]/10 border-[#DFB247]/40'
+                            : 'bg-[#F8F8F6] dark:bg-[#0A1712] border-[#ECECE8] dark:border-[#1F3F32]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 font-semibold mb-1">
                           <span>
                             {r.senderName}{' '}
                             {r.senderRole === 'admin' && (
-                              <span className="text-[#B58900] dark:text-[#E8B400] uppercase text-[10px]">
+                              <span className="text-[#B58900] dark:text-[#DFB247] uppercase text-[10px]">
                                 [ADMIN]
                               </span>
                             )}
@@ -491,12 +491,12 @@ export function AdminTickets() {
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Write official admin reply..."
                     maxLength={1500}
-                    className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0F0F0F] text-xs"
+                    className="flex-1 px-3 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#2A2A2A] bg-[#F8F8F6] dark:bg-[#0A1712] text-xs"
                   />
                   <button
                     type="submit"
                     disabled={busyAction || replyText.trim().length < 2}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8B400] hover:bg-[#D4A400] text-[#0F0F0F] text-xs font-bold disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFB247] hover:bg-[#C99B32] text-[#0A1712] text-xs font-bold disabled:opacity-40"
                   >
                     {busyAction ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                     Reply

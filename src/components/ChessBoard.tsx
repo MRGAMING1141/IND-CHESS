@@ -904,6 +904,22 @@ export const ChessBoard = React.memo(function ChessBoard({
     };
   }, [activeDragPiece, finalizeDragMove]);
 
+  // Native non-passive touchmove listener: blocks page scroll ONLY while dragging
+  // a movable piece so swiping up/down from empty or opponent squares scrolls cleanly.
+  useEffect(() => {
+    const grid = boardGridRef.current;
+    if (!grid) return;
+    const onNativeTouchMove = (e: TouchEvent) => {
+      if (pointerDragRef.current && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+    grid.addEventListener('touchmove', onNativeTouchMove, { passive: false });
+    return () => {
+      grid.removeEventListener('touchmove', onNativeTouchMove);
+    };
+  }, []);
+
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!interactive || isBoardGameOver) return;
@@ -1025,7 +1041,7 @@ export const ChessBoard = React.memo(function ChessBoard({
         data-orientation={orientation}
         data-board-transition={boardTransition?.kind}
         className="relative w-full h-full aspect-square rounded-lg overflow-hidden ring-1 ring-black/15 dark:ring-white/10 select-none"
-        style={{ touchAction: 'none', WebkitTapHighlightColor: 'transparent' }}
+        style={{ touchAction: 'pan-y', WebkitTapHighlightColor: 'transparent' }}
       >
         <div
           ref={boardGridRef}
@@ -1063,11 +1079,6 @@ export const ChessBoard = React.memo(function ChessBoard({
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishPointerDrag(e, false)}
           onPointerCancel={(e) => finishPointerDrag(e, true)}
-          onTouchMove={(e) => {
-            if (pointerDragRef.current) {
-              e.preventDefault();
-            }
-          }}
         >
           {boardGeometry.map(({ square, rank, file, isLight }) => {
             const piece = currentSnapshot.get(square) ?? null;
@@ -1214,15 +1225,15 @@ export const ChessBoard = React.memo(function ChessBoard({
         {/* Pawn Promotion Picker Modal */}
         {pendingPromotion && (
           <div
-            className="absolute inset-0 z-30 bg-black/60 flex items-center justify-center p-4"
+            className="absolute inset-0 z-30 ind-modal-backdrop flex items-center justify-center p-4"
             role="dialog"
             aria-label="Choose promotion piece"
           >
-            <div className="rounded-xl border border-[#E5E5E2] dark:border-[#262626] bg-white dark:bg-[#161616] p-4 shadow-2xl">
-              <p className="text-xs font-medium text-[#52555E] dark:text-[#9CA3AF] mb-3 text-center">
+            <div className="rounded-2xl border ind-modal-panel p-5">
+              <p className="text-xs font-semibold text-[#52555E] dark:text-[#A9B8B0] mb-3.5 text-center">
                 Promote pawn to
               </p>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 gap-2.5">
                 {(['q', 'r', 'b', 'n'] as PieceSymbol[]).map((sym) => (
                   <button
                     key={sym}
@@ -1233,7 +1244,7 @@ export const ChessBoard = React.memo(function ChessBoard({
                       setPendingPromotion(null);
                       onMove(p.from, p.to, sym);
                     }}
-                    className="w-14 h-14 rounded-lg border border-[#E5E5E2] dark:border-[#2A2A2A] bg-[#F5F5F3] dark:bg-[#1F1F1F] hover:border-[#E8B400] flex items-center justify-center transition-colors"
+                    className="w-14 h-14 rounded-xl border ind-modal-well hover:border-[#DFB247] dark:hover:border-[#E9C974] hover:bg-[#DFB247]/10 flex items-center justify-center transition-colors"
                   >
                     <ChessPieceSvg
                       type={sym}
@@ -1248,7 +1259,7 @@ export const ChessBoard = React.memo(function ChessBoard({
               <button
                 type="button"
                 onClick={() => setPendingPromotion(null)}
-                className="mt-3 w-full py-1.5 text-xs text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white"
+                className="mt-3.5 w-full py-1.5 text-xs font-medium text-[#52555E] dark:text-[#A9B8B0] hover:text-[#141518] dark:hover:text-[#FAF5E8] transition-colors"
               >
                 Cancel
               </button>
@@ -1309,10 +1320,10 @@ export const ChessBoard = React.memo(function ChessBoard({
             data-testid="board-result-banner"
             role="dialog"
             aria-label={gameOverBanner.title}
-            className="absolute inset-0 z-30 bg-black/60 flex items-center justify-center p-4"
+            className="absolute inset-0 z-30 ind-modal-backdrop flex items-center justify-center p-4"
           >
             <div
-              className={`relative w-full max-w-xs rounded-2xl border bg-white dark:bg-[#161616] p-5 text-center shadow-2xl animate-banner-pop space-y-3 ${
+              className={`relative w-full max-w-xs rounded-2xl border ind-modal-panel p-5 sm:p-6 text-center animate-banner-pop space-y-3.5 ${
                 animationPack === 'cinema_reel'
                   ? 'border-[#E8B400] ring-2 ring-[#E8B400]/30'
                   : animationPack === 'emerald_surge'
@@ -1331,31 +1342,31 @@ export const ChessBoard = React.memo(function ChessBoard({
                                 ? 'border-[#DC2626] ring-2 ring-[#F59E0B]/40'
                                 : animationPack === 'obsidian_legend'
                                   ? 'border-[#E5B200] ring-2 ring-[#E5B200]/35'
-                                  : 'border-[#E5E5E2] dark:border-[#2C2C2C]'
+                                  : ''
               }`}
             >
-              <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8B400]/15 text-[#B58900] dark:text-[#E8B400] text-[11px] font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#DFB247]/15 border border-[#DFB247]/28 text-[#9E7412] dark:text-[#E9C974] text-[11px] font-bold uppercase tracking-wider">
                 {gameOverBanner.badge}
               </div>
               <div>
-                <h3 className="font-display text-xl font-extrabold text-[#141518] dark:text-[#F4F5F7]">
+                <h3 className="font-display text-xl font-extrabold text-[#141518] dark:text-[#FAF5E8]">
                   {gameOverBanner.title}
                 </h3>
-                <p className="text-xs text-[#52555E] dark:text-[#9CA3AF] mt-1">
+                <p className="text-xs text-[#52555E] dark:text-[#A9B8B0] mt-1">
                   {gameOverBanner.subtitle}
                 </p>
               </div>
               {postMatchSummary && (
-                <div className="rounded-xl bg-[#F4F5F0] dark:bg-[#101010] border border-[#E5E5E2] dark:border-[#262626] p-2.5 text-[11px] space-y-1.5">
+                <div className="rounded-xl ind-modal-well border p-3 text-[11px] space-y-1.5">
                   <div className="flex items-center justify-between font-mono-num font-bold">
-                    <span className="text-[#B58900] dark:text-[#E8B400]">
+                    <span className="text-[#9E7412] dark:text-[#E9C974]">
                       W: {postMatchSummary.whiteAccuracy}%
                     </span>
-                    <span className="text-[#779952]">
+                    <span className="text-emerald-600 dark:text-emerald-400">
                       B: {postMatchSummary.blackAccuracy}%
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-1 font-mono-num text-[10px] text-[#52555E] dark:text-[#9CA3AF]">
+                  <div className="grid grid-cols-4 gap-1 font-mono-num text-[10px] text-[#52555E] dark:text-[#A9B8B0]">
                     <span>Best {postMatchSummary.bestCount}</span>
                     <span>Exc {postMatchSummary.excellentCount}</span>
                     <span>Tricky {postMatchSummary.trickyCount}</span>
@@ -1381,7 +1392,7 @@ export const ChessBoard = React.memo(function ChessBoard({
                     type="button"
                     data-testid="banner-analyze-btn"
                     onClick={onAnalyzeGame}
-                    className="px-3.5 py-2 rounded-lg bg-[#EAEAE6] dark:bg-[#242424] hover:bg-[#DFDFD9] dark:hover:bg-[#303030] text-xs font-semibold"
+                    className="px-3.5 py-2 rounded-lg ind-modal-well border hover:border-[#DFB247]/45 text-xs font-semibold transition-colors"
                   >
                     Analyze
                   </button>
@@ -1391,7 +1402,7 @@ export const ChessBoard = React.memo(function ChessBoard({
                     type="button"
                     data-testid="banner-share-btn"
                     onClick={onShareOverview}
-                    className="px-3.5 py-2 rounded-lg bg-[#779952] hover:bg-[#6A8A48] text-white text-xs font-semibold"
+                    className="px-3.5 py-2 rounded-lg bg-[#1F6F50] hover:bg-[#17573F] text-[#FAF5E8] text-xs font-semibold transition-colors"
                   >
                     Share
                   </button>
@@ -1409,7 +1420,7 @@ export const ChessBoard = React.memo(function ChessBoard({
                 <button
                   type="button"
                   onClick={() => setDismissedBannerKey(bannerKey)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E5E5E2] dark:border-[#2E2E2E] text-xs font-semibold text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-white"
+                  className="px-3.5 py-2 rounded-lg border border-[#D8D8D4] dark:border-[#244A3B] text-xs font-semibold text-[#52555E] dark:text-[#A9B8B0] hover:text-[#141518] dark:hover:text-[#FAF5E8] hover:border-[#DFB247]/40 transition-colors"
                 >
                   View board
                 </button>

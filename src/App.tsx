@@ -26,22 +26,38 @@ import {
 import { useApp } from './context/AppContext';
 import { OnboardingModal } from './components/OnboardingModal';
 import { parseQrDeepLink } from './chess/qrLinks';
+import { importWithRetry } from './chess/lazyRetry';
 import type { PlayLaunchConfig } from './pages/PlayPage';
 
-const loadHomePage = () => import('./pages/HomePage').then((module) => ({ default: module.HomePage }));
-const loadPlayPage = () => import('./pages/PlayPage').then((module) => ({ default: module.PlayPage }));
-const loadShopPage = () => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage }));
-const loadLearnPage = () => import('./pages/LearnPage').then((module) => ({ default: module.LearnPage }));
-const loadPuzzlesPage = () => import('./pages/PuzzlesPage').then((module) => ({ default: module.PuzzlesPage }));
-const loadMissionsPage = () => import('./pages/MissionsPage').then((module) => ({ default: module.MissionsPage }));
-const loadAnalysisPage = () => import('./pages/AnalysisPage').then((module) => ({ default: module.AnalysisPage }));
-const loadLeaderboardPage = () => import('./pages/LeaderboardPage').then((module) => ({ default: module.LeaderboardPage }));
-const loadFriendsPage = () => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage }));
-const loadHistoryPage = () => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage }));
-const loadProfilePage = () => import('./pages/ProfilePage').then((module) => ({ default: module.ProfilePage }));
-const loadSettingsPage = () => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage }));
-const loadAdminPage = () => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage }));
-const loadTicketsPage = () => import('./pages/Tickets').then((module) => ({ default: module.TicketsPage }));
+function withRouteRetry<T>(key: PageId, loader: () => Promise<T>): () => Promise<T> {
+  return () =>
+    importWithRetry(loader, {
+      key,
+      retries: 1,
+      retryDelayMs: 250,
+      storage: typeof window !== 'undefined' ? window.sessionStorage : null,
+      onReload: () => {
+        if (typeof window !== 'undefined') {
+          window.location.reload();
+        }
+      },
+    });
+}
+
+const loadHomePage = withRouteRetry('Home', () => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
+const loadPlayPage = withRouteRetry('Play', () => import('./pages/PlayPage').then((module) => ({ default: module.PlayPage })));
+const loadShopPage = withRouteRetry('Shop', () => import('./pages/ShopPage').then((module) => ({ default: module.ShopPage })));
+const loadLearnPage = withRouteRetry('Learn', () => import('./pages/LearnPage').then((module) => ({ default: module.LearnPage })));
+const loadPuzzlesPage = withRouteRetry('Puzzles', () => import('./pages/PuzzlesPage').then((module) => ({ default: module.PuzzlesPage })));
+const loadMissionsPage = withRouteRetry('Missions', () => import('./pages/MissionsPage').then((module) => ({ default: module.MissionsPage })));
+const loadAnalysisPage = withRouteRetry('Analysis', () => import('./pages/AnalysisPage').then((module) => ({ default: module.AnalysisPage })));
+const loadLeaderboardPage = withRouteRetry('Leaderboard', () => import('./pages/LeaderboardPage').then((module) => ({ default: module.LeaderboardPage })));
+const loadFriendsPage = withRouteRetry('Friends', () => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage })));
+const loadHistoryPage = withRouteRetry('History', () => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })));
+const loadProfilePage = withRouteRetry('Profile', () => import('./pages/ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const loadSettingsPage = withRouteRetry('Settings', () => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
+const loadAdminPage = withRouteRetry('Admin', () => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })));
+const loadTicketsPage = withRouteRetry('Tickets', () => import('./pages/Tickets').then((module) => ({ default: module.TicketsPage })));
 
 const PAGE_LOADERS: Record<PageId, () => Promise<unknown>> = {
   Home: loadHomePage,
@@ -72,20 +88,40 @@ function prefetchPage(target: PageId) {
   }
 }
 
-const HomePage = lazy(loadHomePage);
-const PlayPage = lazy(loadPlayPage);
-const ShopPage = lazy(loadShopPage);
-const LearnPage = lazy(loadLearnPage);
-const PuzzlesPage = lazy(loadPuzzlesPage);
-const MissionsPage = lazy(loadMissionsPage);
-const AnalysisPage = lazy(loadAnalysisPage);
-const LeaderboardPage = lazy(loadLeaderboardPage);
-const FriendsPage = lazy(loadFriendsPage);
-const HistoryPage = lazy(loadHistoryPage);
-const ProfilePage = lazy(loadProfilePage);
-const SettingsPage = lazy(loadSettingsPage);
-const AdminPage = lazy(loadAdminPage);
-const TicketsPage = lazy(loadTicketsPage);
+let HomePage = lazy(loadHomePage);
+let PlayPage = lazy(loadPlayPage);
+let ShopPage = lazy(loadShopPage);
+let LearnPage = lazy(loadLearnPage);
+let PuzzlesPage = lazy(loadPuzzlesPage);
+let MissionsPage = lazy(loadMissionsPage);
+let AnalysisPage = lazy(loadAnalysisPage);
+let LeaderboardPage = lazy(loadLeaderboardPage);
+let FriendsPage = lazy(loadFriendsPage);
+let HistoryPage = lazy(loadHistoryPage);
+let ProfilePage = lazy(loadProfilePage);
+let SettingsPage = lazy(loadSettingsPage);
+let AdminPage = lazy(loadAdminPage);
+let TicketsPage = lazy(loadTicketsPage);
+
+function resetLazyRoute(target: PageId) {
+  prefetchedPages.delete(target);
+  switch (target) {
+    case 'Home': HomePage = lazy(loadHomePage); break;
+    case 'Play': PlayPage = lazy(loadPlayPage); break;
+    case 'Shop': ShopPage = lazy(loadShopPage); break;
+    case 'Learn': LearnPage = lazy(loadLearnPage); break;
+    case 'Puzzles': PuzzlesPage = lazy(loadPuzzlesPage); break;
+    case 'Missions': MissionsPage = lazy(loadMissionsPage); break;
+    case 'Analysis': AnalysisPage = lazy(loadAnalysisPage); break;
+    case 'Leaderboard': LeaderboardPage = lazy(loadLeaderboardPage); break;
+    case 'Friends': FriendsPage = lazy(loadFriendsPage); break;
+    case 'History': HistoryPage = lazy(loadHistoryPage); break;
+    case 'Profile': ProfilePage = lazy(loadProfilePage); break;
+    case 'Settings': SettingsPage = lazy(loadSettingsPage); break;
+    case 'Admin': AdminPage = lazy(loadAdminPage); break;
+    case 'Tickets': TicketsPage = lazy(loadTicketsPage); break;
+  }
+}
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopBar } from './components/TopBar';
@@ -168,6 +204,7 @@ export default function App() {
   );
 
   const [launchConfig, setLaunchConfig] = useState<PlayLaunchConfig | null>(null);
+  const [routeRetryNonce, setRouteRetryNonce] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [busyNotifId, setBusyNotifId] = useState<string | null>(null);
@@ -403,10 +440,10 @@ export default function App() {
             onClick={() => setNotifOpen(false)}
           >
             <div
-              className="ind-glass-card fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-xl border p-3.5 z-50"
+              className="ind-modal-panel fixed top-16 right-4 lg:right-10 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border p-4 z-50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#ECECE8] dark:border-[#D8B24C]/14">
+              <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b ind-modal-divider">
                 <span className="text-xs font-semibold">Notifications</span>
                 <div className="flex items-center gap-2">
                   {notifications.some((n) => !n.read) && (
@@ -620,7 +657,15 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <ErrorBoundary variant="route" resetKey={page} label={page}>
+            <ErrorBoundary
+              variant="route"
+              resetKey={`${page}:${routeRetryNonce}`}
+              label={page}
+              onRetry={() => {
+                resetLazyRoute(page);
+                setRouteRetryNonce((n) => n + 1);
+              }}
+            >
               <Suspense
                 fallback={
                   <div
@@ -633,7 +678,7 @@ export default function App() {
                   </div>
                 }
               >
-                <div key={page} className="ind-page-enter">
+                <div key={`${page}:${routeRetryNonce}`} className="ind-page-enter">
                   {page === 'Home' && <HomePage onQuickStart={handleQuickStart} />}
                   {page === 'Play' && (
                     <PlayPage
