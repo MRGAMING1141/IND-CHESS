@@ -97,6 +97,9 @@ import {
   recordRematchSeriesOutcome,
   type RematchSeriesEntry,
 } from '../chess/rematchSeries';
+import { recordBotMasteryOutcome } from '../chess/playerStats';
+import { BOT_MASTERY_KEY, loadBotMasteryMap } from '../components/PlayerStatsPanel';
+import { MatchShareCardButton } from '../components/MatchShareCardButton';
 import { AlertTriangle } from 'lucide-react';
 import { formatClock, isUnlimitedTimeControl, parseTimeControl } from '../chess/validation';
 import { clearActiveOnlineGameSession } from '../lib/localStore';
@@ -159,7 +162,14 @@ interface PlayPageProps {
 }
 
 const AI_LEVELS: AiDifficulty[] = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert', 'Max'];
-const QUICK_CHAT_CHIPS = ['Good luck!', 'Nice move!', 'Great tactic!', 'GG'];
+const QUICK_CHAT_CHIPS = [
+  'Good luck!',
+  'Nice move!',
+  'Oops!',
+  'Thinking…',
+  'Well played!',
+  'Rematch?',
+];
 
 interface LocalChatEntry {
   id: string;
@@ -280,6 +290,16 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
   const [isFullScreenPassAndPlay, setIsFullScreenPassAndPlay] = useState(false);
   const [offlineClockPaused, setOfflineClockPaused] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+
+  useEffect(() => {
+    if (!zenMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZenMode(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zenMode]);
   const [capturingShortcutKey, setCapturingShortcutKey] = useState(false);
   const [confirmResignOpen, setConfirmResignOpen] = useState(false);
   const shortcutHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -1281,10 +1301,20 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
       recordQuestEvent('match_played');
     }
 
-    // Update adaptive bot win/loss streak after substantive standard AI games
+    // Update adaptive bot win/loss streak & bot ladder mastery after substantive standard AI games
     if (mode === 'ai' && !customGame && isSubstantiveMatch) {
       const outcome = isDraw ? 'draw' : userWon ? 'win' : 'loss';
       recordBotResult(outcome, activeBotElo);
+      try {
+        const nextMastery = recordBotMasteryOutcome(
+          loadBotMasteryMap(),
+          activeBotPersonality.id,
+          outcome,
+        );
+        localStorage.setItem(BOT_MASTERY_KEY, JSON.stringify(nextMastery));
+      } catch {
+        // Ignore storage quota errors
+      }
     }
 
     if (profile && !customGame && isSubstantiveMatch) {
@@ -1313,6 +1343,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
     profile,
     activeBotName,
     activeBotElo,
+    activeBotPersonality.id,
     aiWhiteLevel,
     aiBlackLevel,
     timeControl,
@@ -3761,15 +3792,44 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
               </button>
             </>
           )}
+          <button
+            type="button"
+            data-testid="play-zen-toggle-btn"
+            onClick={() => setZenMode((z) => !z)}
+            title={zenMode ? 'Exit Zen focus mode (Esc)' : 'Zen focus mode'}
+            aria-pressed={zenMode}
+            className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+              zenMode
+                ? 'border-[#DFB247] bg-[#DFB247]/18 text-[#9E7412] dark:text-[#DFB247]'
+                : 'border-[#8C6C2A]/22 dark:border-[#D8B24C]/20 bg-white/80 dark:bg-[#0D1E17] text-[#52555E] dark:text-[#CBD5E1] hover:border-[#DFB247]'
+            }`}
+          >
+            <Eye size={13} />
+            <span className="hidden sm:inline">{zenMode ? 'Exit Zen' : 'Zen'}</span>
+          </button>
         </div>
       </div>
 
+      {/* Screen-Reader Live Move Announcements */}
+      {prefs.announceMoves && (
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="sr-move-announcer"
+          className="sr-only"
+        >
+          {moveHistory.length > 0
+            ? `${moveHistory.length % 2 === 1 ? 'White' : 'Black'} played ${moveHistory[moveHistory.length - 1]}${boardIsCheck ? ', check' : ''}`
+            : 'Match started. White to move.'}
+        </div>
+      )}
+
       {/* Balanced Tournament Board + Full-Height Match Sheet */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start lg:items-stretch">
+      <div className={zenMode ? 'flex flex-col items-center' : 'grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start lg:items-stretch'}>
         {/* Board Column */}
-        <div className="lg:col-span-7 flex flex-col gap-2 max-w-[680px] w-full mx-auto lg:mx-0">
+        <div className={zenMode ? 'flex flex-col gap-2.5 max-w-[740px] w-full mx-auto' : 'lg:col-span-7 flex flex-col gap-2 max-w-[680px] w-full mx-auto lg:mx-0'}>
           {/* Live Opening Detection Badge */}
-          {liveOpeningMatch && (
+          {!zenMode && liveOpeningMatch && (
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div
                 data-testid="live-opening-badge"
@@ -3948,6 +4008,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                 animationPack={prefs.animationPack}
                 showCoordinates={prefs.showCoordinates}
                 showHintArrows={prefs.showHintArrows}
+                highContrast={prefs.highContrastBoard}
                 interactive={boardInteractive}
                 allowedColor={allowedColor}
                 lastMove={lastMove}
@@ -4037,7 +4098,7 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
         </div>
 
         {/* Full-Height Match Control & Notation Sheet */}
-        <aside className="lg:col-span-5 flex flex-col gap-4 min-h-0">
+        <aside className={zenMode ? 'hidden' : 'lg:col-span-5 flex flex-col gap-4 min-h-0'}>
           {/* Network Offline Warning */}
           {onlineGame && !isNetworkOnline && (
             <div
@@ -4360,14 +4421,30 @@ export function PlayPage({ launchConfig, onClearLaunch }: PlayPageProps) {
                   </>
                 )}
                 {postMatchReport && (
-                  <button
-                    type="button"
-                    onClick={() => void handleShareOverview()}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Share2 size={13} />
-                    <span>Share</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleShareOverview()}
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ECE6D8] dark:bg-[#132920] hover:bg-[#E2DAC9] dark:hover:bg-[#1B3A2E] text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Share2 size={13} />
+                      <span>Share</span>
+                    </button>
+                    <MatchShareCardButton
+                      label="Victory Card"
+                      whiteName={postMatchPlayers.whiteName}
+                      blackName={postMatchPlayers.blackName}
+                      result={gameResult.result}
+                      resultReason={gameResult.reason}
+                      timeControl={onlineGame ? onlineGame.timeControl : timeControl}
+                      whiteAccuracy={postMatchReport.whiteAccuracy}
+                      blackAccuracy={postMatchReport.blackAccuracy}
+                      whiteBlunders={postMatchReport.countsWhite.blunder}
+                      blackBlunders={postMatchReport.countsBlack.blunder}
+                      moveCount={displayChess.history().length}
+                      onNotify={notify}
+                    />
+                  </>
                 )}
                 <button
                   type="button"

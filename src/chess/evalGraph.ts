@@ -53,7 +53,13 @@ export function normalizeEvalCp(cp: number): number {
  */
 export function formatEvalLabel(cp: number): string {
   if (!Number.isFinite(cp) || Math.abs(cp) < 5) return '0.0';
-  if (Math.abs(cp) >= 9000) return cp > 0 ? '+M' : '-M';
+  const absCp = Math.abs(cp);
+  if (absCp >= 99500) {
+    const plies = Math.max(0, 100000 - absCp);
+    const moves = Math.max(1, Math.ceil(plies / 2));
+    return cp > 0 ? `+M${moves}` : `-M${moves}`;
+  }
+  if (absCp >= 9000) return cp > 0 ? '+M' : '-M';
   const pawns = cp / 100;
   return pawns > 0 ? `+${pawns.toFixed(1)}` : pawns.toFixed(1);
 }
@@ -226,6 +232,12 @@ export function describeCoachMove(move: AnalyzedMove): {
   const played = `${move.san}`;
   const best = move.bestMoveSan;
   const lossPawns = (move.cpLoss / 100).toFixed(1);
+  const sideBefore = move.color === 'w' ? move.evalBeforeCp : -move.evalBeforeCp;
+  const sideAfter = move.color === 'w' ? move.evalAfterCp : -move.evalAfterCp;
+  const allowedMate = sideBefore > -99500 && sideAfter <= -99500;
+  const missedMate = sideBefore >= 99500 && sideAfter < 99500;
+
+  const hasAlt = Boolean(best && best !== played);
 
   switch (move.classification) {
     case 'brilliant':
@@ -243,40 +255,65 @@ export function describeCoachMove(move: AnalyzedMove): {
     case 'excellent':
       return {
         headline: `${played} is Excellent`,
-        detail: `Almost identical to the engine's top pick ${best}. Solid play.`,
+        detail: hasAlt
+          ? `Almost identical to the engine's top pick ${best}. Solid play.`
+          : `Very accurate continuation that keeps ${side}'s position strong.`,
         tone: 'positive',
       };
     case 'tricky':
       return {
         headline: `${played} is a Tricky try`,
-        detail: `Creates practical complications, though ${best} stays slightly cleaner objectively.`,
+        detail: hasAlt
+          ? `Creates practical complications, though ${best} stays slightly cleaner objectively.`
+          : `Creates sharp practical complications worth testing over the board.`,
         tone: 'neutral',
       };
     case 'good':
       return {
         headline: `${played} is Good`,
-        detail:
-          best && best !== played
-            ? `Playable move. ${best} was a bit sharper (-${lossPawns} pawns).`
-            : `Steady continuation that maintains the balance.`,
+        detail: hasAlt
+          ? `Playable move. ${best} was a bit sharper (-${lossPawns} pawns).`
+          : `Steady continuation that maintains the balance.`,
         tone: 'neutral',
       };
     case 'inaccuracy':
       return {
         headline: `${played} is an Inaccuracy`,
-        detail: `Slipped ${lossPawns} pawns of advantage. Better was ${best}.`,
+        detail: missedMate
+          ? hasAlt
+            ? `Missed a faster forcing sequence. Better was ${best}.`
+            : `Missed a faster forcing sequence.`
+          : hasAlt
+            ? `Slipped ${lossPawns} pawns of advantage. Better was ${best}.`
+            : `Slipped ${lossPawns} pawns of advantage.`,
         tone: 'warn',
       };
     case 'mistake':
       return {
         headline: `${played} is a Mistake`,
-        detail: `Dropped ${lossPawns} pawns. Look for ${best} to keep control.`,
+        detail: missedMate
+          ? hasAlt
+            ? `Missed a forced checkmate. ${best} finished the game cleanly.`
+            : `Missed a forced checkmate.`
+          : hasAlt
+            ? `Dropped ${lossPawns} pawns. Look for ${best} to keep control.`
+            : `Dropped ${lossPawns} pawns. A quieter defensive option was safer.`,
         tone: 'warn',
       };
     case 'blunder':
       return {
         headline: `${played} is a Blunder`,
-        detail: `Gave away ${lossPawns} pawns and swung the game. ${best} was the saving move.`,
+        detail: allowedMate
+          ? hasAlt
+            ? `Allowed a forced checkmate. ${best} was the saving move.`
+            : `Allowed a forced checkmate.`
+          : missedMate
+            ? hasAlt
+              ? `Let a forced win slip away. ${best} was decisive.`
+              : `Let a forced win slip away.`
+            : hasAlt
+              ? `Gave away ${lossPawns} pawns and swung the game. ${best} was the saving move.`
+              : `Gave away ${lossPawns} pawns and swung the game.`,
         tone: 'danger',
       };
   }

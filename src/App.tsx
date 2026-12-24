@@ -202,6 +202,17 @@ export default function App() {
   const isRestrictedAccount = Boolean(
     !isAdmin && profile && (profile.status === 'banned' || profile.status === 'suspended'),
   );
+  const [dismissedInviteIds, setDismissedInviteIds] = useState<string[]>([]);
+  const liveChallengeToast = profile
+    ? notifications.find(
+        (n) =>
+          (n.type === 'rematch' || n.type === 'match_invite') &&
+          !n.read &&
+          Boolean(n.linkGameId) &&
+          !dismissedInviteIds.includes(n.id) &&
+          page !== 'Play',
+      ) ?? null
+    : null;
 
   const [launchConfig, setLaunchConfig] = useState<PlayLaunchConfig | null>(null);
   const [routeRetryNonce, setRouteRetryNonce] = useState(0);
@@ -874,6 +885,83 @@ export default function App() {
           onComplete={(createdProfile) => setProfileDirect(createdProfile)}
           onCancelSignOut={() => void handleLogout()}
         />
+      )}
+
+      {/* Live Friend-Challenge / Quick-Rematch Toast Banner (visible across pages) */}
+      {liveChallengeToast && profile && (
+        <div
+          role="alert"
+          data-testid="global-rematch-toast"
+          className="fixed bottom-20 lg:bottom-auto lg:top-20 left-4 right-4 sm:left-auto sm:right-4 sm:w-80 z-[68] rounded-2xl border border-[#DFB247]/55 bg-[#FBF8F1]/96 dark:bg-[#0B1B15]/96 backdrop-blur-xl shadow-2xl p-3.5 flex flex-col gap-2.5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[#9E7412] dark:text-[#F2CF6C]">
+                {liveChallengeToast.type === 'rematch' ? 'Quick Rematch Ready' : 'Live Match Invite'}
+              </div>
+              <div className="text-xs text-[#141518] dark:text-[#FAF5E8] truncate mt-0.5">
+                {liveChallengeToast.body || liveChallengeToast.title}
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss challenge notification"
+              onClick={() =>
+                setDismissedInviteIds((prev) => [...prev, liveChallengeToast.id])
+              }
+              className="p-1 text-[#52555E] dark:text-[#A9B8B0] hover:text-[#141518] dark:hover:text-[#FAF5E8] cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busyNotifId === liveChallengeToast.id}
+              onClick={async () => {
+                setBusyNotifId(liveChallengeToast.id);
+                try {
+                  await markNotificationRead(liveChallengeToast.id);
+                  void refreshNotifications();
+                  const room = await fetchGameById(liveChallengeToast.linkGameId);
+                  if (!room) {
+                    notify('This match invite has expired.', 'info');
+                    return;
+                  }
+                  const alreadyInRoom = room.participantUids.includes(profile.uid);
+                  if (room.status !== 'waiting' && !(alreadyInRoom && room.status === 'active')) {
+                    notify('This match invite is no longer active.', 'info');
+                    return;
+                  }
+                  if (!alreadyInRoom) {
+                    await joinWaitingGame(liveChallengeToast.linkGameId, profile);
+                  }
+                  setActiveOnlineGameId(liveChallengeToast.linkGameId);
+                  setPage('Play');
+                } catch (err) {
+                  notify(
+                    err instanceof Error ? err.message : 'Unable to join match.',
+                    'error',
+                  );
+                } finally {
+                  setBusyNotifId(null);
+                }
+              }}
+              className="flex-1 ind-cta-brass py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 cursor-pointer"
+            >
+              {busyNotifId === liveChallengeToast.id ? 'Joining…' : 'Accept & Play'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedInviteIds((prev) => [...prev, liveChallengeToast.id]);
+              }}
+              className="ind-btn-glass px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Later
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Toast Notification Banner */}

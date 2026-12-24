@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { CheckCircle2, ChevronRight, RotateCcw, BookOpen, GraduationCap } from 'lucide-react';
+import { CheckCircle2, ChevronRight, RotateCcw, BookOpen, GraduationCap, Crown, Crosshair, Bookmark, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChessBoard } from '../components/ChessBoard';
 import { OpeningTrainerPanel } from '../components/OpeningTrainerPanel';
+import { EndgameTrainerPanel } from '../components/EndgameTrainerPanel';
+import { CoordinateTrainerPanel } from '../components/CoordinateTrainerPanel';
+import { MistakeNotebookPanel } from '../components/MistakeNotebookPanel';
+import { BlindfoldTrainerPanel } from '../components/BlindfoldTrainerPanel';
 import { loadCachedLessons } from '../lib/localStore';
 import { getReelSpeedTiming } from '../chess/reelLogic';
 import { chessSound } from '../chess/sound';
@@ -19,7 +23,7 @@ export function LearnPage() {
     [lessons, completedLessons],
   );
 
-  const [learnTab, setLearnTab] = useState<'lessons' | 'openings'>('lessons');
+  const [learnTab, setLearnTab] = useState<'lessons' | 'openings' | 'endgames' | 'coordinates' | 'notebook' | 'blindfold'>('lessons');
   const [selectedLesson, setSelectedLesson] = useState<ChessLesson>(() => nextRecommended);
   const [chess, setChess] = useState(() => new Chess(selectedLesson.fen));
   const [feedback, setFeedback] = useState<{ tone: 'idle' | 'success' | 'retry'; text: string }>({
@@ -147,12 +151,12 @@ export function LearnPage() {
         </div>
       </section>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         <button
           type="button"
           data-testid="learn-tab-lessons"
           onClick={() => setLearnTab('lessons')}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
             learnTab === 'lessons'
               ? 'bg-[#DFB247] text-[#111610] shadow-xs'
               : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
@@ -165,7 +169,7 @@ export function LearnPage() {
           type="button"
           data-testid="learn-tab-openings"
           onClick={() => setLearnTab('openings')}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
             learnTab === 'openings'
               ? 'bg-[#DFB247] text-[#111610] shadow-xs'
               : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
@@ -174,10 +178,70 @@ export function LearnPage() {
           <BookOpen size={14} />
           Opening Trainer
         </button>
+        <button
+          type="button"
+          data-testid="learn-tab-endgames"
+          onClick={() => setLearnTab('endgames')}
+          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            learnTab === 'endgames'
+              ? 'bg-[#DFB247] text-[#111610] shadow-xs'
+              : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
+          }`}
+        >
+          <Crown size={14} />
+          Endgame Drills
+        </button>
+        <button
+          type="button"
+          data-testid="learn-tab-coordinates"
+          onClick={() => setLearnTab('coordinates')}
+          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            learnTab === 'coordinates'
+              ? 'bg-[#DFB247] text-[#111610] shadow-xs'
+              : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
+          }`}
+        >
+          <Crosshair size={14} />
+          Coordinate Vision
+        </button>
+        <button
+          type="button"
+          data-testid="learn-tab-notebook"
+          onClick={() => setLearnTab('notebook')}
+          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            learnTab === 'notebook'
+              ? 'bg-[#DFB247] text-[#111610] shadow-xs'
+              : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
+          }`}
+        >
+          <Bookmark size={14} />
+          Mistake Notebook
+        </button>
+        <button
+          type="button"
+          data-testid="learn-tab-blindfold"
+          onClick={() => setLearnTab('blindfold')}
+          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            learnTab === 'blindfold'
+              ? 'bg-[#DFB247] text-[#111610] shadow-xs'
+              : 'ind-btn-glass text-[#52555E] dark:text-[#A9B8B0]'
+          }`}
+        >
+          <EyeOff size={14} />
+          Blindfold Drill
+        </button>
       </div>
 
       {learnTab === 'openings' ? (
         <OpeningTrainerPanel />
+      ) : learnTab === 'endgames' ? (
+        <EndgameTrainerPanel />
+      ) : learnTab === 'coordinates' ? (
+        <CoordinateTrainerPanel />
+      ) : learnTab === 'notebook' ? (
+        <MistakeNotebookPanel />
+      ) : learnTab === 'blindfold' ? (
+        <BlindfoldTrainerPanel />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Interactive Board & Guidance (Primary Focal Area) */}
@@ -198,6 +262,7 @@ export function LearnPage() {
               expectedMoveUci={feedback.tone !== 'success' ? selectedLesson.acceptedMoves[0] : null}
               showHintArrows={prefs.showHintArrows}
               showCoordinates={prefs.showCoordinates}
+              highContrast={prefs.highContrastBoard}
               interactive={feedback.tone !== 'success'}
               allowedColor={chess.turn()}
               lastMove={lastMove}

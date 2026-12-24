@@ -146,6 +146,77 @@ const OPENING_BOOK: Record<string, string[]> = {
 };
 
 const MATE_SCORE = 100000;
+const MATE_BOUND = MATE_SCORE - 500;
+
+function scoreToTt(score: number, ply: number): number {
+  if (score >= MATE_BOUND) return score + ply;
+  if (score <= -MATE_BOUND) return score - ply;
+  return score;
+}
+
+function scoreFromTt(score: number, ply: number): number {
+  if (score >= MATE_BOUND) return score - ply;
+  if (score <= -MATE_BOUND) return score + ply;
+  return score;
+}
+
+/**
+ * Converts a centipawn evaluation (from a single player's perspective) to an
+ * expected winning probability in [0, 100], matching standard Lichess/Chess.com scaling.
+ */
+export function cpToWinPercent(cp: number): number {
+  if (!Number.isFinite(cp)) return 50;
+  const clamped = Math.max(-10000, Math.min(10000, cp));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
+}
+
+/**
+ * Computes a 0..100 move accuracy score from expected win-percentage loss.
+ * A 0% loss scores 100; balanced-position blunders drop steeply, while minor
+ * slips in already-won positions stay appropriately mild.
+ */
+export function computeMoveAccuracyFromWinLoss(winPctLoss: number): number {
+  if (!Number.isFinite(winPctLoss) || winPctLoss <= 0.1) return 100;
+  const raw = 103.1668 * Math.exp(-0.04354 * winPctLoss) - 3.1669;
+  return Math.max(0, Math.min(100, raw));
+}
+
+/**
+ * Classifies a move using both expected win-percentage loss and raw centipawn
+ * loss so winning-side cushions (+8 -> +6.5) aren't falsely flagged as blunders
+ * while mate swings and game-flipping mistakes are always caught accurately.
+ */
+export function classifyMoveByWinLoss(
+  winPctLoss: number,
+  cpLoss: number,
+  isBest: boolean,
+  context?: MoveClassifyContext & {
+    missedForcedMate?: boolean;
+    allowedForcedMate?: boolean;
+  },
+): MoveClassification {
+  if (isBest) {
+    if (context?.isSacrifice) return 'brilliant';
+    return 'best';
+  }
+  if (context?.allowedForcedMate) return 'blunder';
+  if (context?.missedForcedMate && winPctLoss >= 8) return 'mistake';
+
+  const isTactical = Boolean(context?.isCheck || context?.isCapture || context?.isPromotion);
+  if (winPctLoss <= 1.2 || cpLoss <= 15) {
+    if (context?.isSacrifice) return 'brilliant';
+    return 'best';
+  }
+  if (winPctLoss <= 2.8 || cpLoss <= 30) {
+    return isTactical ? 'tricky' : 'excellent';
+  }
+  if (winPctLoss <= 5.5) {
+    return isTactical && winPctLoss <= 4.5 ? 'tricky' : 'good';
+  }
+  if (winPctLoss <= 10.5) return 'inaccuracy';
+  if (winPctLoss <= 20.5) return 'mistake';
+  return 'blunder';
+}
 
 const DEFAULT_EVAL_BIAS: BotEvalBias = {
   centerWeight: 1.0,
@@ -450,7 +521,7 @@ function quiescence(
   qDepth: number,
 ): number {
   ctx.nodes++;
-  if ((ctx.nodes & 255) === 0 && Date.now() >= ctx.deadlineMs) {
+  if ((ctx.nodes & 31) === 0 && Date.now() >= ctx.deadlineMs) {
     ctx.aborted = true;
     return 0;
   }
@@ -464,11 +535,19 @@ function quiescence(
     if (standPat > alpha) alpha = standPat;
     if (qDepth <= 0) return alpha;
 
-    const captures = game.moves({ verbose: true }).filter((m) => m.captured || m.promotion);
+    const allMoves = game.moves({ verbose: true });
+    const captures = allMoves.filter((m) => m.captured || m.promotion);
     if (captures.length === 0) return alpha;
     captures.sort((a, b) => scoreMove(b, undefined, [], ctx) - scoreMove(a, undefined, [], ctx));
 
+    const DELTA_MARGIN = 220;
     for (const move of captures) {
+      // Delta pruning: skip captures that cannot possibly raise alpha even with a positional swing
+      if (!move.promotion && move.captured) {
+        if (standPat + PIECE_VALUES[move.captured] + DELTA_MARGIN < alpha) {
+          continue;
+        }
+      }
       game.move(move);
       const score = -quiescence(game, -beta, -alpha, ply + 1, ctx, qDepth - 1);
       game.undo();
@@ -484,7 +563,7 @@ function quiescence(
   if (evasions.length === 0) {
     return -(MATE_SCORE - ply);
   }
-  if (qDepth <= -2) {
+  if (qDepth <= -1) {
     return sideSign * evaluateStaticWhiteCp(game, ctx.bias);
   }
 
@@ -509,25 +588,28 @@ function negamax(
   ctx: SearchContext,
 ): number {
   ctx.nodes++;
-  if ((ctx.nodes & 255) === 0 && Date.now() >= ctx.deadlineMs) {
+  if ((ctx.nodes & 31) === 0 && Date.now() >= ctx.deadlineMs) {
     ctx.aborted = true;
     return 0;
   }
 
-  if (game.isThreefoldRepetition() || game.isInsufficientMaterial() || game.isDrawByFiftyMoves?.()) {
+  // Only check expensive history-based draw rules near the root (never on every inner node).
+  if (ply <= 1 && (game.isThreefoldRepetition() || game.isInsufficientMaterial())) {
     return 0;
   }
 
   const origAlpha = alpha;
-  const key = game.fen().split(' ').slice(0, 4).join(' ');
+  const fenParts = game.fen().split(' ');
+  const key = `${fenParts[0]} ${fenParts[1]} ${fenParts[2]} ${fenParts[3]}`;
   const cached = ctx.tt.get(key);
   if (cached && cached.depth >= depth) {
-    if (cached.flag === 0) return cached.score;
-    if (cached.flag === 1 && cached.score >= beta) return cached.score;
-    if (cached.flag === 2 && cached.score <= alpha) return cached.score;
-    if (cached.flag === 1 && cached.score > alpha) alpha = cached.score;
-    else if (cached.flag === 2 && cached.score < beta) beta = cached.score;
-    if (alpha >= beta) return cached.score;
+    const ttScore = scoreFromTt(cached.score, ply);
+    if (cached.flag === 0) return ttScore;
+    if (cached.flag === 1 && ttScore >= beta) return ttScore;
+    if (cached.flag === 2 && ttScore <= alpha) return ttScore;
+    if (cached.flag === 1 && ttScore > alpha) alpha = ttScore;
+    else if (cached.flag === 2 && ttScore < beta) beta = ttScore;
+    if (alpha >= beta) return ttScore;
   }
 
   const inCheck = game.inCheck();
@@ -536,10 +618,10 @@ function negamax(
       const sideSign = game.turn() === 'w' ? 1 : -1;
       return sideSign * evaluateStaticWhiteCp(game, ctx.bias);
     }
-    return quiescence(game, alpha, beta, ply, ctx, 6);
+    return quiescence(game, alpha, beta, ply, ctx, 3);
   }
 
-  const effectiveDepth = inCheck && ply < 10 ? Math.max(1, depth) : depth;
+  const effectiveDepth = inCheck && ply < 8 ? Math.max(1, depth) : depth;
   const moves = orderMoves(game.moves({ verbose: true }), cached?.bestUci, ply, ctx);
   if (moves.length === 0) {
     return inCheck ? -(MATE_SCORE - ply) : 0;
@@ -550,7 +632,11 @@ function negamax(
 
   for (const move of moves) {
     game.move(move);
-    const score = -negamax(game, effectiveDepth - 1, -beta, -alpha, ply + 1, ctx);
+    // Bounded check extension near root so forcing tactical lines (e.g. Qh5+ g6 Qxe5+) aren't truncated
+    const givesCheck = move.san.includes('+');
+    const childDepth =
+      givesCheck && effectiveDepth >= 1 && ply <= 3 ? effectiveDepth : effectiveDepth - 1;
+    const score = -negamax(game, childDepth, -beta, -alpha, ply + 1, ctx);
     game.undo();
 
     if (ctx.aborted) return 0;
@@ -575,9 +661,14 @@ function negamax(
     }
   }
 
-  if (!ctx.aborted && ctx.tt.size < 40000) {
+  if (!ctx.aborted && ctx.tt.size < 65000) {
     const flag: TTFlag = bestScore <= origAlpha ? 2 : bestScore >= beta ? 1 : 0;
-    ctx.tt.set(key, { depth: effectiveDepth, score: bestScore, flag, bestUci });
+    ctx.tt.set(key, {
+      depth: effectiveDepth,
+      score: scoreToTt(bestScore, ply),
+      flag,
+      bestUci,
+    });
   }
   return bestScore;
 }
@@ -856,26 +947,29 @@ function fastEvaluateSinglePosition(
   maxDepth: number,
   timeLimitMs: number,
   tt: Map<string, TTEntry>,
-): { bestMoveUci: string; bestMoveSan: string; evalCpWhite: number } | null {
+  sharedHistory: Map<string, number>,
+): { bestMoveUci: string; bestMoveSan: string; evalCpWhite: number; depthReached: number } | null {
   const legalMoves = game.moves({ verbose: true });
   if (legalMoves.length === 0) {
     return {
       bestMoveUci: '',
       bestMoveSan: '',
       evalCpWhite: evaluatePositionWhiteCp(game),
+      depthReached: maxDepth,
     };
   }
 
   const sideSign = game.turn() === 'w' ? 1 : -1;
   const ctx: SearchContext = {
     nodes: 0,
-    deadlineMs: Date.now() + Math.max(6, timeLimitMs),
+    deadlineMs: Date.now() + Math.max(10, timeLimitMs),
     aborted: false,
+    // Fast depth-1 mode skips quiescence to stay crisp; depth >= 2 always runs quiescence.
     skipQuiescence: maxDepth <= 1,
     bias: DEFAULT_EVAL_BIAS,
     tt,
     killers: [],
-    history: new Map(),
+    history: sharedHistory,
   };
 
   const key = game.fen().split(' ').slice(0, 4).join(' ');
@@ -883,20 +977,22 @@ function fastEvaluateSinglePosition(
 
   let bestMove = legalMoves[0];
   let bestScoreSide = -Infinity;
+  let depthReached = 1;
 
   for (let d = 1; d <= maxDepth; d++) {
     const ordered = orderMoves(
       [...legalMoves],
-      bestMove ? moveUci(bestMove) : ttHit?.bestUci,
+      d > 1 ? moveUci(bestMove) : ttHit?.bestUci,
       0,
       ctx,
     );
     let iterBestMove = ordered[0];
     let iterBestScore = -Infinity;
+    let alpha = -Infinity;
 
     for (const move of ordered) {
       game.move(move);
-      const score = -negamax(game, d - 1, -Infinity, Infinity, 1, ctx);
+      const score = -negamax(game, d - 1, -Infinity, -alpha, 1, ctx);
       game.undo();
 
       if (ctx.aborted && d > 1) break;
@@ -904,24 +1000,37 @@ function fastEvaluateSinglePosition(
         iterBestScore = score;
         iterBestMove = move;
       }
-      if (score >= MATE_SCORE - 2) break;
+      if (score > alpha) {
+        alpha = score;
+      }
+      if (score >= MATE_BOUND) break;
     }
 
     if (ctx.aborted && d > 1) break;
     bestMove = iterBestMove;
     bestScoreSide = iterBestScore;
-    if (Math.abs(bestScoreSide) >= MATE_SCORE - 20) break;
+    depthReached = d;
+    if (Math.abs(bestScoreSide) >= MATE_BOUND) break;
     if (Date.now() >= ctx.deadlineMs) break;
   }
 
+  if (sharedHistory.size > 400) {
+    for (const [hKey, val] of sharedHistory) {
+      const nextVal = val >> 1;
+      if (nextVal <= 1) sharedHistory.delete(hKey);
+      else sharedHistory.set(hKey, nextVal);
+    }
+  }
+
   return {
-    bestMoveUci: bestMove.from + bestMove.to + (bestMove.promotion ?? ''),
+    bestMoveUci: moveUci(bestMove),
     bestMoveSan: bestMove.san,
     evalCpWhite: Math.round(sideSign * bestScoreSide),
+    depthReached,
   };
 }
 
-export function analyzeGamePgn(pgn: string, depth: number = 2): {
+export function analyzeGamePgn(pgn: string, depth: number = 3): {
   moves: AnalyzedMove[];
   whiteAccuracy: number;
   blackAccuracy: number;
@@ -952,7 +1061,6 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
   try {
     source.loadPgn(pgn, { strict: false });
   } catch {
-    // If PGN format has syntax errors, return empty result gracefully
     return {
       moves: [],
       whiteAccuracy: 100,
@@ -981,11 +1089,22 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     };
   }
 
-  // Adaptive budget: keep total analysis crisp (< ~700ms) while scaling depth cleanly
-  const totalBudgetMs = 680;
-  const perPlyMs = Math.max(8, Math.min(26, Math.floor(totalBudgetMs / (verbose.length + 1))));
-  const effectiveDepth = verbose.length > 56 ? 1 : Math.min(2, Math.max(1, depth));
+  const clampedDepth = Math.max(1, Math.min(4, Math.round(depth)));
+  const totalBudgetMs =
+    clampedDepth >= 4 ? 7200 : clampedDepth === 3 ? 4200 : clampedDepth === 2 ? 2000 : 800;
+  const maxPerPlyMs =
+    clampedDepth >= 4 ? 420 : clampedDepth === 3 ? 280 : clampedDepth === 2 ? 120 : 30;
+  const minPerPlyMs = clampedDepth >= 4 ? 50 : clampedDepth === 3 ? 40 : clampedDepth === 2 ? 20 : 10;
+  const perPlyMs = Math.max(
+    minPerPlyMs,
+    Math.min(maxPerPlyMs, Math.floor(totalBudgetMs / (verbose.length + 1))),
+  );
+  // Keep uniform search depth across the game; cap ultra-long games only gently so budget holds.
+  const effectiveDepth =
+    verbose.length > 70 && clampedDepth > 2 ? 2 : clampedDepth;
+  const hardDeadlineMs = startedMs + totalBudgetMs + 1400;
   const sharedTt = new Map<string, TTEntry>();
+  const sharedHistory = new Map<string, number>();
 
   const initialFen = source.header().FEN || (verbose[0] ? verbose[0].before : new Chess().fen());
   let replay: Chess;
@@ -999,48 +1118,68 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     bestMoveUci: string;
     bestMoveSan: string;
     evalCpWhite: number;
+    isBookMovePlayed: boolean;
   }> = [];
 
-  // Single-pass evaluation: evaluate P[0..N] once each instead of 2x per ply!
   for (let i = 0; i <= verbose.length; i++) {
     const fen = replay.fen();
-    const isBookPly = i < 6 && Boolean(OPENING_BOOK[fen.split(' ').slice(0, 4).join(' ')]);
-    const isLastOrTerminal = i === verbose.length || replay.isGameOver();
+    const bookKey = fen.split(' ').slice(0, 4).join(' ');
+    const bookMoves = i < 8 ? OPENING_BOOK[bookKey] : undefined;
+    const isTerminal = replay.isGameOver();
+    const nextMv = i < verbose.length ? verbose[i] : null;
+    const playedUci = nextMv ? nextMv.from + nextMv.to + (nextMv.promotion ?? '') : '';
+    const isBookMovePlayed = Boolean(bookMoves && playedUci && bookMoves.includes(playedUci));
+    const remainingMs = hardDeadlineMs - Date.now();
+    const pliesLeft = Math.max(1, verbose.length - i + 1);
+    const adaptivePlyMs =
+      remainingMs <= 120
+        ? 12
+        : Math.max(12, Math.min(perPlyMs, Math.floor(remainingMs / pliesLeft)));
+    const adaptiveDepth =
+      remainingMs <= 350 ? Math.min(2, effectiveDepth) : effectiveDepth;
 
-    if (isBookPly && i < verbose.length) {
-      const bookMoves = OPENING_BOOK[fen.split(' ').slice(0, 4).join(' ')];
-      const nextMv = verbose[i];
-      const playedUci = nextMv.from + nextMv.to + (nextMv.promotion ?? '');
-      const matchingBookUci = bookMoves.includes(playedUci) ? playedUci : bookMoves[0];
-      const matchingBookMove = replay
-        .moves({ verbose: true })
-        .find((m) => m.from + m.to + (m.promotion ?? '') === matchingBookUci);
-      positionSnapshots.push({
-        fen,
-        bestMoveUci: matchingBookUci,
-        bestMoveSan: matchingBookMove?.san ?? nextMv.san,
-        evalCpWhite: evaluatePositionWhiteCp(replay),
-      });
-    } else if (isLastOrTerminal) {
+    if (isTerminal) {
       positionSnapshots.push({
         fen,
         bestMoveUci: '',
         bestMoveSan: '',
         evalCpWhite: evaluatePositionWhiteCp(replay),
+        isBookMovePlayed: false,
+      });
+    } else if (isBookMovePlayed && nextMv) {
+      // Theory moves are genuinely sound; record a fast consistent eval so the graph stays smooth.
+      const bookEval = fastEvaluateSinglePosition(
+        replay,
+        Math.min(2, effectiveDepth),
+        Math.min(45, adaptivePlyMs),
+        sharedTt,
+        sharedHistory,
+      );
+      positionSnapshots.push({
+        fen,
+        bestMoveUci: playedUci,
+        bestMoveSan: nextMv.san,
+        evalCpWhite: bookEval?.evalCpWhite ?? evaluatePositionWhiteCp(replay),
+        isBookMovePlayed: true,
       });
     } else {
-      const posDepth = effectiveDepth > 1 && i < 8 ? 1 : effectiveDepth;
-      const evalRes = fastEvaluateSinglePosition(replay, posDepth, perPlyMs, sharedTt);
+      const evalRes = fastEvaluateSinglePosition(
+        replay,
+        adaptiveDepth,
+        adaptivePlyMs,
+        sharedTt,
+        sharedHistory,
+      );
       positionSnapshots.push({
         fen,
         bestMoveUci: evalRes?.bestMoveUci ?? '',
         bestMoveSan: evalRes?.bestMoveSan ?? '',
         evalCpWhite: evalRes?.evalCpWhite ?? evaluatePositionWhiteCp(replay),
+        isBookMovePlayed: false,
       });
     }
 
-    if (i < verbose.length) {
-      const nextMv = verbose[i];
+    if (nextMv) {
       try {
         replay.move({
           from: nextMv.from,
@@ -1049,23 +1188,24 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
         });
       } catch {
         try {
-          if (nextMv?.after) {
+          if (nextMv.after) {
             replay.load(nextMv.after);
           }
         } catch {
-          // Fallback to maintain analysis continuity on custom variant boards
+          // Maintain analysis continuity on custom variant boards
         }
       }
     }
   }
 
   const analyzed: AnalyzedMove[] = [];
-  let whiteLossTotal = 0;
+  let whiteAccSum = 0;
   let whiteCount = 0;
-  let blackLossTotal = 0;
+  let blackAccSum = 0;
   let blackCount = 0;
   let bestMoment: AnalyzedMove | null = null;
   let biggestBlunder: AnalyzedMove | null = null;
+  let biggestBlunderWinLoss = -1;
 
   for (let i = 0; i < verbose.length; i++) {
     const mv = verbose[i];
@@ -1073,43 +1213,73 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     const after = positionSnapshots[i + 1];
 
     const playedUci = mv.from + mv.to + (mv.promotion ?? '');
-    const bestMoveUci = before.bestMoveUci || playedUci;
-    const bestMoveSan = before.bestMoveSan || mv.san;
-    const isBest = playedUci === bestMoveUci;
+    let bestMoveUci = before.bestMoveUci || playedUci;
+    let bestMoveSan = before.bestMoveSan || mv.san;
+    let isBest = before.isBookMovePlayed || playedUci === bestMoveUci;
 
-    const rawDelta =
-      mv.color === 'w'
-        ? before.evalCpWhite - after.evalCpWhite
-        : after.evalCpWhite - before.evalCpWhite;
-    const cpLoss = isBest ? 0 : Math.max(0, Math.min(1000, Math.round(rawDelta)));
+    const sideEvalBefore = mv.color === 'w' ? before.evalCpWhite : -before.evalCpWhite;
+    const sideEvalAfter = mv.color === 'w' ? after.evalCpWhite : -after.evalCpWhite;
+    const rawDelta = sideEvalBefore - sideEvalAfter;
+
+    // If the played move actually evaluated equal or better than the engine's prior best
+    // (due to horizon effect), don't falsely penalize the player or recommend a weaker move.
+    if (!isBest && !before.isBookMovePlayed && rawDelta <= 0) {
+      isBest = true;
+      bestMoveUci = playedUci;
+      bestMoveSan = mv.san;
+    }
+
+    // Conversely, if a non-book move matched the engine's shallower bestMoveUci but the deeper
+    // post-move search revealed a major tactical loss (>= 140cp), trust the deeper evaluation!
+    if (isBest && !before.isBookMovePlayed && rawDelta >= 140) {
+      isBest = false;
+    }
+
+    const missedForcedMate = sideEvalBefore >= MATE_BOUND && sideEvalAfter < MATE_BOUND;
+    const allowedForcedMate = sideEvalBefore > -MATE_BOUND && sideEvalAfter <= -MATE_BOUND;
+
+    const clampedBefore = Math.max(-10000, Math.min(10000, sideEvalBefore));
+    const clampedAfter = Math.max(-10000, Math.min(10000, sideEvalAfter));
+    const cpLoss = isBest
+      ? 0
+      : Math.max(0, Math.min(10000, Math.round(Math.max(0, clampedBefore - clampedAfter))));
+
+    const winBefore = cpToWinPercent(clampedBefore);
+    const winAfter = cpToWinPercent(clampedAfter);
+    const winPctLoss = isBest ? 0 : Math.max(0, winBefore - winAfter);
+    const moveAcc = computeMoveAccuracyFromWinLoss(winPctLoss);
 
     const pieceVal = PIECE_VALUES[mv.piece] ?? 100;
     const capturedVal = mv.captured ? PIECE_VALUES[mv.captured] ?? 100 : 0;
     const isSacrifice = Boolean(
       isBest &&
+        !before.isBookMovePlayed &&
         i >= 8 &&
         pieceVal >= 320 &&
         (!mv.captured || capturedVal < pieceVal) &&
-        (mv.san.includes('+') || mv.san.includes('#')),
+        (mv.san.includes('+') || mv.san.includes('#')) &&
+        sideEvalAfter >= 80,
     );
 
-    const classification = classifyMoveLoss(cpLoss, isBest, {
+    const classification = classifyMoveByWinLoss(winPctLoss, cpLoss, isBest, {
       isCheck: mv.san.includes('+'),
       isCheckmate: mv.san.includes('#'),
       isCapture: Boolean(mv.captured),
       isPromotion: Boolean(mv.promotion),
       isSacrifice,
       ply: i + 1,
+      missedForcedMate,
+      allowedForcedMate,
     });
 
     countsTotal[classification] += 1;
     if (mv.color === 'w') {
       countsWhite[classification] += 1;
-      whiteLossTotal += Math.min(350, cpLoss);
+      whiteAccSum += moveAcc;
       whiteCount++;
     } else {
       countsBlack[classification] += 1;
-      blackLossTotal += Math.min(350, cpLoss);
+      blackAccSum += moveAcc;
       blackCount++;
     }
 
@@ -1125,14 +1295,17 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
       evalAfterCp: after.evalCpWhite,
       bestMoveUci,
       bestMoveSan,
-      cpLoss,
+      cpLoss: Math.min(1000, cpLoss),
       classification,
     };
     analyzed.push(entry);
 
     if (
       classification === 'brilliant' ||
-      (classification === 'best' && (!bestMoment || entry.san.includes('#') || (mv.captured && !bestMoment.san.includes('#')))) ||
+      (classification === 'best' &&
+        (!bestMoment ||
+          entry.san.includes('#') ||
+          (mv.captured && !bestMoment.san.includes('#') && !before.isBookMovePlayed))) ||
       (classification === 'tricky' && !bestMoment)
     ) {
       if (!bestMoment || classification === 'brilliant' || entry.san.includes('#')) {
@@ -1141,22 +1314,24 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     }
     if (
       (classification === 'blunder' || classification === 'mistake') &&
-      (!biggestBlunder || entry.cpLoss > biggestBlunder.cpLoss)
+      (!biggestBlunder ||
+        winPctLoss > biggestBlunderWinLoss ||
+        (Math.abs(winPctLoss - biggestBlunderWinLoss) < 0.5 && entry.cpLoss > biggestBlunder.cpLoss))
     ) {
       biggestBlunder = entry;
+      biggestBlunderWinLoss = winPctLoss;
     }
   }
 
-  const toAccuracy = (totalLoss: number, count: number) => {
+  const roundAccuracy = (accSum: number, count: number) => {
     if (count === 0) return 100;
-    const avgLoss = totalLoss / count;
-    return Math.max(10, Math.min(100, Math.round(100 * Math.exp(-avgLoss / 220))));
+    return Math.max(0, Math.min(100, Math.round(accSum / count)));
   };
 
   return {
     moves: analyzed,
-    whiteAccuracy: toAccuracy(whiteLossTotal, whiteCount),
-    blackAccuracy: toAccuracy(blackLossTotal, blackCount),
+    whiteAccuracy: roundAccuracy(whiteAccSum, whiteCount),
+    blackAccuracy: roundAccuracy(blackAccSum, blackCount),
     countsWhite,
     countsBlack,
     countsTotal,
@@ -1164,4 +1339,116 @@ export function analyzeGamePgn(pgn: string, depth: number = 2): {
     biggestBlunder,
     analysisMs: Date.now() - startedMs,
   };
+}
+
+export interface MultiPvLine {
+  rank: number;
+  bestMoveUci: string;
+  bestMoveSan: string;
+  evalCpWhite: number;
+  mateIn: number | null;
+  pvSan: string[];
+  depthReached: number;
+}
+
+/**
+ * Computes the top `count` (1..5) candidate moves and short principal variations
+ * for a position, powering Multi-PV Candidate Lines and live variation evaluation.
+ */
+export function findTopLines(
+  fen: string,
+  count: number = 3,
+  maxDepth: number = 3,
+  timeLimitMs: number = 900,
+): MultiPvLine[] {
+  let game: Chess;
+  try {
+    game = new Chess(fen);
+  } catch {
+    return [];
+  }
+  const legalMoves = game.moves({ verbose: true });
+  if (legalMoves.length === 0) return [];
+
+  const targetCount = Math.max(1, Math.min(5, Math.min(count, legalMoves.length)));
+  const clampedDepth = Math.max(1, Math.min(4, Math.round(maxDepth)));
+  const sideSign = game.turn() === 'w' ? 1 : -1;
+  const deadlineMs = Date.now() + Math.max(120, timeLimitMs);
+
+  const ctx: SearchContext = {
+    nodes: 0,
+    deadlineMs,
+    aborted: false,
+    skipQuiescence: clampedDepth <= 1,
+    bias: DEFAULT_EVAL_BIAS,
+    tt: new Map(),
+    killers: [],
+    history: new Map(),
+  };
+
+  let scored: Array<{ move: Move; scoreSide: number; depth: number }> = legalMoves.map((move) => ({
+    move,
+    scoreSide: 0,
+    depth: 1,
+  }));
+
+  for (let d = 1; d <= clampedDepth; d++) {
+    const ordered = [...scored].sort((a, b) => b.scoreSide - a.scoreSide);
+    const candidates = d === 1 ? ordered : ordered.slice(0, Math.min(ordered.length, Math.max(targetCount + 5, 8)));
+    const nextScored: Array<{ move: Move; scoreSide: number; depth: number }> = [];
+    for (const item of candidates) {
+      game.move(item.move);
+      const score = -negamax(game, d - 1, -Infinity, Infinity, 1, ctx);
+      game.undo();
+      if (ctx.aborted && d > 1) break;
+      nextScored.push({ move: item.move, scoreSide: score, depth: d });
+    }
+    if (ctx.aborted && d > 1) break;
+    scored = nextScored.sort((a, b) => b.scoreSide - a.scoreSide);
+    if (Date.now() >= deadlineMs) break;
+  }
+
+  const top = scored.slice(0, targetCount);
+
+  return top.map((item, idx) => {
+    const evalCpWhite = Math.round(sideSign * item.scoreSide);
+    let mateIn: number | null = null;
+    if (Math.abs(item.scoreSide) >= MATE_BOUND) {
+      const plies = Math.max(0, MATE_SCORE - Math.abs(item.scoreSide));
+      mateIn = Math.max(1, Math.ceil(plies / 2)) * (evalCpWhite > 0 ? 1 : -1);
+    }
+
+    // Extract a short 4-ply principal variation using TT best moves
+    const pvSan: string[] = [item.move.san];
+    const pvBoard = new Chess(fen);
+    try {
+      pvBoard.move(item.move);
+      for (let step = 0; step < 3; step++) {
+        if (pvBoard.isGameOver()) break;
+        const fp = pvBoard.fen().split(' ');
+        const ttKey = `${fp[0]} ${fp[1]} ${fp[2]} ${fp[3]}`;
+        const hit = ctx.tt.get(ttKey);
+        if (!hit?.bestUci) break;
+        const mv = pvBoard.move({
+          from: hit.bestUci.slice(0, 2),
+          to: hit.bestUci.slice(2, 4),
+          promotion: hit.bestUci[4] || undefined,
+        });
+        if (!mv) break;
+        pvSan.push(mv.san);
+      }
+    } catch {
+      // Keep verified root move if PV walk hits an edge case
+    }
+
+    return {
+      rank: idx + 1,
+      bestMoveUci: moveUci(item.move),
+      bestMoveSan: item.move.san,
+      evalCpWhite,
+      mateIn,
+      pvSan,
+      depthReached: item.depth,
+    };
+  });
 }

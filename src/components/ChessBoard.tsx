@@ -104,6 +104,7 @@ interface ChessBoardProps {
   showHintArrows?: boolean;
   allowPremove?: boolean;
   premove?: { from: string; to: string } | null;
+  highContrast?: boolean;
   onPremove?: (from: Square, to: Square, promotion?: PieceSymbol) => void;
   onClearPremove?: () => void;
   onPlayAgain?: () => void;
@@ -330,6 +331,7 @@ export const ChessBoard = React.memo(function ChessBoard({
   showHintArrows: _showHintArrows = false,
   allowPremove = false,
   premove = null,
+  highContrast = false,
   onPremove,
   onClearPremove,
   onPlayAgain,
@@ -342,6 +344,10 @@ export const ChessBoard = React.memo(function ChessBoard({
   const [markedSquares, setMarkedSquares] = useState<
     Record<string, 'rose' | 'amber' | 'emerald'>
   >({});
+  const [drawnArrows, setDrawnArrows] = useState<
+    Array<{ from: Square; to: Square; color: 'emerald' | 'amber' | 'rose' }>
+  >([]);
+  const rightDragFromRef = useRef<Square | null>(null);
   const [activeDragPiece, setActiveDragPiece] = useState<{
     square: Square;
     type: PieceSymbol;
@@ -779,6 +785,7 @@ export const ChessBoard = React.memo(function ChessBoard({
   const handleSquareClick = useCallback(
     (square: Square) => {
       setMarkedSquares((curr) => (Object.keys(curr).length > 0 ? {} : curr));
+      setDrawnArrows((curr) => (curr.length > 0 ? [] : curr));
       if (suppressNextClickRef.current) {
         suppressNextClickRef.current = false;
         return;
@@ -1038,9 +1045,14 @@ export const ChessBoard = React.memo(function ChessBoard({
         data-animation-style={animationStyle}
         data-reel-mode={reelEnabled ? 'on' : 'off'}
         data-board-theme={boardTheme}
+        data-high-contrast={highContrast ? 'on' : 'off'}
         data-orientation={orientation}
         data-board-transition={boardTransition?.kind}
-        className="relative w-full h-full aspect-square rounded-lg overflow-hidden ring-1 ring-black/15 dark:ring-white/10 select-none"
+        className={`relative w-full h-full aspect-square rounded-lg overflow-hidden select-none ${
+          highContrast
+            ? 'ring-2 ring-amber-400/90'
+            : 'ring-1 ring-black/15 dark:ring-white/10'
+        }`}
         style={{ touchAction: 'pan-y', WebkitTapHighlightColor: 'transparent' }}
       >
         <div
@@ -1052,33 +1064,62 @@ export const ChessBoard = React.memo(function ChessBoard({
           onDragStart={(e) => e.preventDefault()}
           onContextMenu={(e) => {
             e.preventDefault();
-            if (premove && onClearPremove) {
-              onClearPremove();
-            }
-            const grid = boardGridRef.current;
-            if (!grid) return;
-            const rect = grid.getBoundingClientRect();
-            const sq = pointToSquare(e.clientX, e.clientY, rect, orientation);
-            if (!sq) return;
-            const color: 'rose' | 'amber' | 'emerald' = e.shiftKey
-              ? 'emerald'
-              : e.altKey
-                ? 'amber'
-                : 'rose';
-            setMarkedSquares((curr) => {
-              const next = { ...curr };
-              if (next[sq] === color) {
-                delete next[sq];
-              } else {
-                next[sq] = color;
-              }
-              return next;
-            });
           }}
-          onPointerDown={handlePointerDown}
+          onPointerDown={(e) => {
+            if (e.button === 2 && e.pointerType === 'mouse') {
+              const grid = boardGridRef.current;
+              if (!grid) return;
+              const rect = grid.getBoundingClientRect();
+              const sq = pointToSquare(e.clientX, e.clientY, rect, orientation);
+              rightDragFromRef.current = sq;
+              return;
+            }
+            handlePointerDown(e);
+          }}
           onPointerMove={handlePointerMove}
-          onPointerUp={(e) => finishPointerDrag(e, false)}
-          onPointerCancel={(e) => finishPointerDrag(e, true)}
+          onPointerUp={(e) => {
+            if (e.button === 2 && e.pointerType === 'mouse') {
+              const startSq = rightDragFromRef.current;
+              rightDragFromRef.current = null;
+              if (premove && onClearPremove) {
+                onClearPremove();
+              }
+              const grid = boardGridRef.current;
+              if (!grid || !startSq) return;
+              const rect = grid.getBoundingClientRect();
+              const endSq = pointToSquare(e.clientX, e.clientY, rect, orientation);
+              if (!endSq) return;
+              const color: 'emerald' | 'amber' | 'rose' = e.shiftKey
+                ? 'emerald'
+                : e.altKey
+                  ? 'amber'
+                  : 'rose';
+              if (startSq === endSq) {
+                setMarkedSquares((curr) => {
+                  const next = { ...curr };
+                  if (next[endSq] === color) delete next[endSq];
+                  else next[endSq] = color;
+                  return next;
+                });
+              } else {
+                setDrawnArrows((curr) => {
+                  const existsIdx = curr.findIndex(
+                    (a) => a.from === startSq && a.to === endSq && a.color === color,
+                  );
+                  if (existsIdx >= 0) {
+                    return curr.filter((_, i) => i !== existsIdx);
+                  }
+                  return [...curr, { from: startSq, to: endSq, color }];
+                });
+              }
+              return;
+            }
+            finishPointerDrag(e, false);
+          }}
+          onPointerCancel={(e) => {
+            rightDragFromRef.current = null;
+            finishPointerDrag(e, true);
+          }}
         >
           {boardGeometry.map(({ square, rank, file, isLight }) => {
             const piece = currentSnapshot.get(square) ?? null;
@@ -1089,11 +1130,32 @@ export const ChessBoard = React.memo(function ChessBoard({
             const isTarget = !isPremoveTurn && legalTargets.has(square);
             const isCheckedKing = checkedKingSquares.has(square);
 
-            let bgColor = isLight ? theme.light : theme.dark;
-            if (isLast) bgColor = isLight ? theme.lastLight : theme.lastDark;
-            if (isSelected) bgColor = theme.selected;
+            // Colorblind-safe high-contrast palette (crisp Ivory & Slate-Blue with Amber highlights)
+            let bgColor = highContrast
+              ? isLight
+                ? '#F4F1E8'
+                : '#3B6588'
+              : isLight
+                ? theme.light
+                : theme.dark;
+            if (isLast) {
+              bgColor = highContrast
+                ? isLight
+                  ? '#F4D57A'
+                  : '#B58927'
+                : isLight
+                  ? theme.lastLight
+                  : theme.lastDark;
+            }
+            if (isSelected) bgColor = highContrast ? '#E09F1F' : theme.selected;
 
-            const labelColor = isLight ? theme.dark : theme.light;
+            const labelColor = highContrast
+              ? isLight
+                ? '#1F3B52'
+                : '#F8F6F0'
+              : isLight
+                ? theme.dark
+                : theme.light;
             const draggable = Boolean(piece && canPickSide(piece.color));
             const isHiddenByDrag = activeDragPiece?.square === square;
 
@@ -1187,6 +1249,55 @@ export const ChessBoard = React.memo(function ChessBoard({
             </svg>
           );
         })()}
+
+        {/* User Right-Click Drawn Tactical Arrows Overlay */}
+        {drawnArrows.length > 0 && (
+          <svg
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            data-testid="drawn-arrows-overlay"
+            className="absolute inset-0 w-full h-full pointer-events-none z-[16]"
+          >
+            <defs>
+              <marker id="ind-draw-arrow-emerald" markerWidth="4.4" markerHeight="4.4" refX="2.5" refY="2.2" orient="auto" markerUnits="strokeWidth">
+                <path d="M 0 0 L 4.4 2.2 L 0 4.4 z" fill="#10b981" fillOpacity="0.92" />
+              </marker>
+              <marker id="ind-draw-arrow-amber" markerWidth="4.4" markerHeight="4.4" refX="2.5" refY="2.2" orient="auto" markerUnits="strokeWidth">
+                <path d="M 0 0 L 4.4 2.2 L 0 4.4 z" fill="#f59e0b" fillOpacity="0.92" />
+              </marker>
+              <marker id="ind-draw-arrow-rose" markerWidth="4.4" markerHeight="4.4" refX="2.5" refY="2.2" orient="auto" markerUnits="strokeWidth">
+                <path d="M 0 0 L 4.4 2.2 L 0 4.4 z" fill="#f43f5e" fillOpacity="0.92" />
+              </marker>
+            </defs>
+            {drawnArrows.map((arrow) => {
+              const start = squareToBoardCenterPct(arrow.from, orientation);
+              const end = squareToBoardCenterPct(arrow.to, orientation);
+              if (!start || !end) return null;
+              const dx = end.x - start.x;
+              const dy = end.y - start.y;
+              const len = Math.hypot(dx, dy);
+              if (len < 0.1) return null;
+              const ux = dx / len;
+              const uy = dy / len;
+              const hex =
+                arrow.color === 'emerald' ? '#10b981' : arrow.color === 'amber' ? '#f59e0b' : '#f43f5e';
+              return (
+                <line
+                  key={`${arrow.from}-${arrow.to}-${arrow.color}`}
+                  x1={start.x + ux * 2.2}
+                  y1={start.y + uy * 2.2}
+                  x2={end.x - ux * 3.3}
+                  y2={end.y - uy * 3.3}
+                  stroke={hex}
+                  strokeWidth="2.1"
+                  strokeOpacity="0.86"
+                  strokeLinecap="round"
+                  markerEnd={`url(#ind-draw-arrow-${arrow.color})`}
+                />
+              );
+            })}
+          </svg>
+        )}
 
         {/* Portal GPU-transform drag layer to document.body so parent transforms/overflow never clip or offset it */}
         {activeDragPiece &&

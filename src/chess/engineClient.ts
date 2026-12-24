@@ -2,8 +2,10 @@ import type { AiDifficulty, AnalyzedMove } from './types';
 import {
   analyzeGamePgn,
   findBestMove,
+  findTopLines,
   type EngineSearchOptions,
   type EngineSearchResult,
+  type MultiPvLine,
 } from './engine';
 import {
   chooseCustomAiMove,
@@ -56,7 +58,11 @@ class ChessEngineClient {
           this.pending.delete(data.id);
           if (data.type === 'error') {
             task.reject(new Error(data.error || 'Engine error'));
-          } else if (data.type === 'searchResult' || data.type === 'searchCustomResult') {
+          } else if (
+            data.type === 'searchResult' ||
+            data.type === 'searchCustomResult' ||
+            data.type === 'topLinesResult'
+          ) {
             task.resolve(data.result ?? null);
           } else if (data.type === 'analyzeResult') {
             task.resolve(data.analysis);
@@ -209,15 +215,16 @@ class ChessEngineClient {
 
   async analyzePgn(
     pgn: string,
-    depth: number = 2,
+    depth: number = 3,
   ): Promise<ReturnType<typeof analyzeGamePgn>> {
     const hints = getDeviceHints();
-    const safeDepth = hints.isTouchMobile ? Math.min(depth, 2) : depth;
+    const safeDepth = hints.isTouchMobile ? Math.min(depth, 3) : Math.min(depth, 4);
     const worker = this.getWorker();
     if (!worker) {
       return analyzeGamePgn(pgn, safeDepth);
     }
     const id = this.nextId++;
+    const timeoutMs = safeDepth >= 4 ? 18000 : safeDepth >= 3 ? 13000 : 8000;
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
         if (!this.pending.has(id)) return;
@@ -225,11 +232,11 @@ class ChessEngineClient {
         this.worker?.terminate();
         this.worker = null;
         try {
-          resolve(analyzeGamePgn(pgn, 1));
+          resolve(analyzeGamePgn(pgn, 2));
         } catch (err) {
           reject(err instanceof Error ? err : new Error('Analysis timeout'));
         }
-      }, 6500);
+      }, timeoutMs);
 
       this.pending.set(id, {
         resolve: (v) => {
@@ -242,6 +249,41 @@ class ChessEngineClient {
         },
       });
       worker.postMessage({ id, type: 'analyze', pgn, depth: safeDepth });
+    });
+  }
+
+  async getTopLines(
+    fen: string,
+    count: number = 3,
+    depth: number = 2,
+    timeLimitMs: number = 650,
+  ): Promise<MultiPvLine[]> {
+    const hints = getDeviceHints();
+    const safeDepth = hints.isTouchMobile ? Math.min(depth, 2) : Math.min(depth, 3);
+    const runSync = () => findTopLines(fen, count, safeDepth, timeLimitMs);
+    const worker = this.getWorker();
+    if (!worker) {
+      return runSync();
+    }
+    const id = this.nextId++;
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        resolve([]);
+      }, Math.max(2500, timeLimitMs + 2200));
+
+      this.pending.set(id, {
+        resolve: (v) => {
+          window.clearTimeout(timer);
+          resolve(Array.isArray(v) ? (v as MultiPvLine[]) : []);
+        },
+        reject: () => {
+          window.clearTimeout(timer);
+          resolve([]);
+        },
+      });
+      worker.postMessage({ id, type: 'topLines', fen, count, depth: safeDepth, timeLimitMs });
     });
   }
 }

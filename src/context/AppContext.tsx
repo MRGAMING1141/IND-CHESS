@@ -628,6 +628,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             typeof effectivePriv.showHintArrows === 'boolean'
               ? effectivePriv.showHintArrows
               : curr.showHintArrows,
+          highContrastBoard: curr.highContrastBoard,
+          announceMoves: curr.announceMoves,
           shortcutsEnabled:
             typeof effectivePriv.shortcutsEnabled === 'boolean'
               ? effectivePriv.shortcutsEnabled
@@ -895,6 +897,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           pieceAnimation: (patch.pieceAnimation ?? prev.pieceAnimation) as PieceAnimationStyle,
           showCoordinates: patch.showCoordinates ?? prev.showCoordinates,
           showHintArrows: patch.showHintArrows ?? prev.showHintArrows,
+          highContrastBoard: patch.highContrastBoard ?? prev.highContrastBoard,
+          announceMoves: patch.announceMoves ?? prev.announceMoves,
           shortcutsEnabled:
             typeof patch.shortcutsEnabled === 'boolean'
               ? patch.shortcutsEnabled

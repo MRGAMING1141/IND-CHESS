@@ -54,6 +54,25 @@ test('Puzzle Rush tracks score, streak, strikes, and ends cleanly on 3 strikes o
 
 test('formatRushClock formats mm:ss cleanly', () => {
   assert.equal(formatRushClock(180), '3:00');
+  assert.equal(formatRushClock(300), '5:00');
   assert.equal(formatRushClock(65), '1:05');
   assert.equal(formatRushClock(-3), '0:00');
+});
+
+test('5-min mode uses 300s clock and Survival mode never times out', () => {
+  const five = startPuzzleRush(SAMPLE, '5min');
+  assert.equal(five.mode, '5min');
+  assert.equal(five.secondsRemaining, 300);
+
+  let survival = startPuzzleRush(SAMPLE, 'survival');
+  assert.equal(survival.mode, 'survival');
+  survival = tickPuzzleRush(survival, 999);
+  assert.equal(survival.phase, 'active');
+  assert.equal(survival.endReason, null);
+
+  survival = recordRushStrike(survival);
+  survival = recordRushStrike(survival);
+  survival = recordRushStrike(survival);
+  assert.equal(survival.phase, 'finished');
+  assert.equal(survival.endReason, 'strikes');
 });

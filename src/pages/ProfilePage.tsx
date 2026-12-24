@@ -29,6 +29,7 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import { CreatorBadge } from '../components/CreatorBadge';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { RankShareCardButton } from '../components/RankShareCardButton';
+import { PlayerStatsPanel } from '../components/PlayerStatsPanel';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { QrCodeCard } from '../components/QrCodeCard';
 import { CoinIcon, ExpIcon, GemIcon } from '../components/CurrencyIcons';
@@ -268,6 +269,12 @@ export function ProfilePage() {
             </div>
           </div>
         </section>
+
+        <PlayerStatsPanel
+          localGames={localGames}
+          puzzleAttempts={puzzleProgress.attempts}
+          currentRating={400}
+        />
       </div>
     );
   }
@@ -575,6 +582,13 @@ export function ProfilePage() {
           </div>
         </div>
       </section>
+
+      <PlayerStatsPanel
+        localGames={localGames}
+        puzzleAttempts={puzzleProgress.attempts}
+        currentRating={profile.rating}
+        playerName={profile.displayName}
+      />
 
       {/* Gold Content Creator Tick & Monthly 40k Coins / 3k Gems Perks */}
       {profile.creatorTick && (() => {

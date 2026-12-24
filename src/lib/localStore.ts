@@ -78,6 +78,8 @@ export interface LocalPreferences {
   reelSpeed: ReelSpeedMode;
   showCoordinates: boolean;
   showHintArrows: boolean;
+  highContrastBoard: boolean;
+  announceMoves: boolean;
   shortcutsEnabled: boolean;
   shortcuts: KeyboardShortcutsMap;
 }
@@ -180,6 +182,8 @@ export const DEFAULT_PREFS: LocalPreferences = {
   reelSpeed: 'fast',
   showCoordinates: true,
   showHintArrows: true,
+  highContrastBoard: false,
+  announceMoves: true,
   shortcutsEnabled: true,
   shortcuts: { ...DEFAULT_SHORTCUTS },
 };
@@ -233,6 +237,8 @@ export function loadLocalPrefs(): LocalPreferences {
       reelSpeed: parsed.reelSpeed === 'cinematic' ? 'cinematic' : 'fast',
       showCoordinates: typeof parsed.showCoordinates === 'boolean' ? parsed.showCoordinates : true,
       showHintArrows: typeof parsed.showHintArrows === 'boolean' ? parsed.showHintArrows : true,
+      highContrastBoard: typeof parsed.highContrastBoard === 'boolean' ? parsed.highContrastBoard : false,
+      announceMoves: typeof parsed.announceMoves === 'boolean' ? parsed.announceMoves : true,
       shortcutsEnabled: typeof parsed.shortcutsEnabled === 'boolean' ? parsed.shortcutsEnabled : true,
       shortcuts: sanitizeShortcuts(parsed.shortcuts),
     };

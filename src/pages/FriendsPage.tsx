@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
   Swords,
+  Trophy,
   UserMinus,
   UserPlus,
   UserRound,
@@ -32,6 +33,7 @@ import { PlayerProfileModal } from '../components/PlayerProfileModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { QrCodeCard } from '../components/QrCodeCard';
 import { QrScannerModal, type ScannedQrResult } from '../components/QrScannerModal';
+import { SwissBracketModal } from '../components/SwissBracketModal';
 import { getPlayerSearchStatusLabel, isPlayerOnline } from '../chess/hardening';
 import type { FriendRequestDoc, FriendshipDoc, UserPublicProfile } from '../chess/types';
 
@@ -65,6 +67,7 @@ export function FriendsPage() {
   const [selectedPlayer, setSelectedPlayer] = useState<UserPublicProfile | null>(null);
   const [creatingQrChallenge, setCreatingQrChallenge] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [swissOpen, setSwissOpen] = useState(false);
   const [qrChallengeRoom, setQrChallengeRoom] = useState<{
     gameId: string;
     roomCode: string;
@@ -443,6 +446,15 @@ export function FriendsPage() {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            data-testid="open-swiss-btn"
+            onClick={() => setSwissOpen(true)}
+            className="ind-btn-glass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+          >
+            <Trophy size={14} className="text-[#9E7412] dark:text-[#DFB247]" />
+            Swiss Bracket
+          </button>
           <button
             type="button"
             data-testid="scan-qr-btn"
@@ -826,6 +838,14 @@ export function FriendsPage() {
         <QrScannerModal
           onClose={() => setScannerOpen(false)}
           onDetected={(res) => void handleQrDetected(res)}
+        />
+      )}
+
+      {/* Local / Friend Swiss Bracket Generator */}
+      {swissOpen && (
+        <SwissBracketModal
+          onClose={() => setSwissOpen(false)}
+          onNotify={notify}
         />
       )}
     </div>

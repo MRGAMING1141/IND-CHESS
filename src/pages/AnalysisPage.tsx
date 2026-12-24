@@ -3,6 +3,7 @@ import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import {
   AlertTriangle,
   ArrowLeft,
+  BookmarkPlus,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
@@ -11,12 +12,14 @@ import {
   Copy,
   Cpu,
   Download,
+  FileDown,
   Flag,
   FlipVertical2,
   Loader2,
   Pause,
   Play,
   RotateCcw,
+  Target,
   Upload,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -26,11 +29,20 @@ import { EvalGraph } from '../components/EvalGraph';
 import { MatchOverviewCard } from '../components/MatchOverviewCard';
 import { CapturedMaterialStrip } from '../components/CapturedMaterialStrip';
 import { engineClient } from '../chess/engineClient';
+import type { MultiPvLine } from '../chess/engine';
 import { summarizeMoveQualities } from '../chess/analysisShare';
+import { buildAnnotatedPgn, downloadPgnFile } from '../chess/annotatedPgn';
+import {
+  addAnalyzedMistakesToNotebook,
+  loadMistakeNotebook,
+  recordNotebookAttempt,
+  saveMistakeNotebook,
+} from '../chess/mistakeNotebook';
 import {
   buildMoveSheetRows,
   describeCoachMove,
   findNextKeyMomentPly,
+  formatEvalLabel,
 } from '../chess/evalGraph';
 import {
   findFirstBlunderIndex,
@@ -40,6 +52,7 @@ import {
 import { classifyReelMoveEvent } from '../chess/reelLogic';
 import { computeCapturedMaterial } from '../chess/material';
 import { detectOpeningFromMoves, formatOpeningLabel } from '../chess/openings';
+import { MatchShareCardButton } from '../components/MatchShareCardButton';
 import { chessSound } from '../chess/sound';
 import { validatePgnInput } from '../chess/validation';
 import type { AnalysisReportSummary, MoveClassification } from '../chess/types';
@@ -115,12 +128,22 @@ export function AnalysisPage() {
   const [exploreLastMove, setExploreLastMove] = useState<{ from: string; to: string } | null>(null);
   const [exploreHistory, setExploreHistory] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analysisDepth, setAnalysisDepth] = useState<3 | 4>(3);
   const [report, setReport] = useState<AnalysisReportSummary | null>(null);
   const [pgnError, setPgnError] = useState<string | null>(null);
+  const [topLines, setTopLines] = useState<MultiPvLine[]>([]);
+  const [loadingLines, setLoadingLines] = useState(false);
+  const [liveExploreEvalCp, setLiveExploreEvalCp] = useState<number | null>(null);
+  const [quizActive, setQuizActive] = useState(false);
+  const [quizQueue, setQuizQueue] = useState<number[]>([]);
+  const [quizCursor, setQuizCursor] = useState(0);
+  const [quizFeedback, setQuizFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [quizSolvedCount, setQuizSolvedCount] = useState(0);
   const autoAnalyzedRef = useRef<string | null>(null);
   const moveListRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(true);
   const analysisReqIdRef = useRef(0);
+  const linesReqIdRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -312,15 +335,148 @@ export function AnalysisPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [positions.length, safePly, isExploring]);
 
+  // Live Multi-PV top 3 candidate lines + live eval bar during exploration
+  useEffect(() => {
+    if (quizActive) return;
+    if (!activeFen) return;
+    const reqId = ++linesReqIdRef.current;
+    const timer = window.setTimeout(() => {
+      if (!mountedRef.current || linesReqIdRef.current !== reqId) return;
+      setLoadingLines(true);
+      void engineClient
+        .getTopLines(activeFen, 3, 2, 1500)
+        .then((lines) => {
+          if (!mountedRef.current || linesReqIdRef.current !== reqId) return;
+          setTopLines(lines);
+          if (isExploring && lines.length > 0) {
+            setLiveExploreEvalCp(lines[0].evalCpWhite);
+          }
+        })
+        .catch(() => {
+          if (!mountedRef.current || linesReqIdRef.current !== reqId) return;
+          setTopLines([]);
+        })
+        .finally(() => {
+          if (mountedRef.current && linesReqIdRef.current === reqId) {
+            setLoadingLines(false);
+          }
+        });
+    }, isExploring ? 200 : 280);
+    return () => window.clearTimeout(timer);
+  }, [activeFen, isExploring, quizActive]);
+
+  const activeQuizMove =
+    quizActive && report && quizQueue[quizCursor] !== undefined
+      ? report.moves[quizQueue[quizCursor]] ?? null
+      : null;
+
+  function startBlunderQuiz() {
+    if (!report) return;
+    const indices = report.moves
+      .map((m, idx) => ({ idx, cls: m.classification, hasAlt: Boolean(m.bestMoveUci && m.bestMoveUci !== m.uci) }))
+      .filter((x) => (x.cls === 'blunder' || x.cls === 'mistake') && x.hasAlt)
+      .map((x) => x.idx);
+    if (indices.length === 0) {
+      notify('No mistakes or blunders to quiz in this game!', 'success');
+      return;
+    }
+    setIsAutoPlaying(false);
+    setExploreFen(null);
+    setExploreHistory([]);
+    setQuizQueue(indices);
+    setQuizCursor(0);
+    setQuizSolvedCount(0);
+    setQuizFeedback('idle');
+    setQuizActive(true);
+    const firstMove = report.moves[indices[0]];
+    if (firstMove) {
+      setOrientation(firstMove.color === 'w' ? 'white' : 'black');
+    }
+  }
+
+  function exitBlunderQuiz() {
+    setQuizActive(false);
+    setQuizFeedback('idle');
+  }
+
+  function advanceBlunderQuiz() {
+    if (!report) return;
+    const nextIdx = quizCursor + 1;
+    if (nextIdx >= quizQueue.length) {
+      notify(`Blunder quiz complete! Solved ${quizSolvedCount}/${quizQueue.length}.`, 'success');
+      setQuizActive(false);
+      setQuizFeedback('idle');
+      return;
+    }
+    setQuizCursor(nextIdx);
+    setQuizFeedback('idle');
+    const nextMv = report.moves[quizQueue[nextIdx]];
+    if (nextMv) {
+      setOrientation(nextMv.color === 'w' ? 'white' : 'black');
+    }
+  }
+
+  function handleSaveMistakesToNotebook() {
+    if (!report) return;
+    const existing = loadMistakeNotebook();
+    const { next, addedCount } = addAnalyzedMistakesToNotebook(
+      existing,
+      report.moves,
+      `${gameMeta.whiteName} vs ${gameMeta.blackName}`,
+    );
+    saveMistakeNotebook(next);
+    if (addedCount > 0) {
+      notify(`Saved ${addedCount} mistake${addedCount === 1 ? '' : 's'} to your Learn Notebook.`, 'success');
+    } else {
+      notify('All mistakes from this review are already in your notebook.', 'info');
+    }
+  }
+
+  function handleDownloadAnnotatedPgn() {
+    if (!report) return;
+    const annotated = buildAnnotatedPgn(loadedPgn, report.moves, {
+      whiteName: gameMeta.whiteName,
+      blackName: gameMeta.blackName,
+      result: gameMeta.result,
+      whiteAccuracy: report.whiteAccuracy,
+      blackAccuracy: report.blackAccuracy,
+    });
+    const ok = downloadPgnFile(annotated, `indchess-${gameMeta.whiteName}-vs-${gameMeta.blackName}.pgn`.replace(/\s+/g, '-').toLowerCase());
+    if (ok) {
+      notify('Downloaded annotated PGN with NAG marks & eval comments.', 'success');
+    } else {
+      void navigator.clipboard?.writeText(annotated);
+      notify('Annotated PGN copied to clipboard.', 'success');
+    }
+  }
+
   function selectPly(nextPly: number) {
     setIsAutoPlaying(false);
     setExploreFen(null);
     setExploreLastMove(null);
     setExploreHistory([]);
+    setLiveExploreEvalCp(null);
+    setQuizActive(false);
     setPlyIndex(Math.max(0, Math.min(positions.length - 1, nextPly)));
   }
 
   function handleExploreMove(from: Square, to: Square, promotion?: PieceSymbol) {
+    if (quizActive && activeQuizMove) {
+      const playedUci = (from + to + (promotion ?? '')).toLowerCase();
+      const targetUci = activeQuizMove.bestMoveUci.toLowerCase();
+      if (playedUci === targetUci || (targetUci.length === 4 && playedUci.startsWith(targetUci))) {
+        chessSound.playGameOver(true);
+        setQuizFeedback('correct');
+        setQuizSolvedCount((s) => s + 1);
+        const nb = loadMistakeNotebook();
+        const keyId = `${activeQuizMove.fenBefore.split(' ').slice(0, 4).join(' ')}::${activeQuizMove.uci.toLowerCase()}`;
+        saveMistakeNotebook(recordNotebookAttempt(nb, keyId, true));
+      } else {
+        chessSound.playCapture();
+        setQuizFeedback('wrong');
+      }
+      return;
+    }
     try {
       const g = new Chess(activeFen);
       const mv = g.move({ from, to, promotion: promotion ?? 'q' });
@@ -342,6 +498,7 @@ export function AnalysisPage() {
     setExploreFen(null);
     setExploreLastMove(null);
     setExploreHistory([]);
+    setLiveExploreEvalCp(null);
   }
 
   function handleJumpKeyMoment(direction: 'next' | 'prev', filter: 'errors' | 'all' = 'errors') {
@@ -372,18 +529,19 @@ export function AnalysisPage() {
     notify(`Loaded ${check.moves.length} half-moves for review.`, 'success');
   }
 
-  async function handleRunEngineAnalysis(silent = false) {
+  async function handleRunEngineAnalysis(silent = false, overrideDepth?: 3 | 4) {
     const check = validatePgnInput(loadedPgn);
     if (!check.valid) {
       if (!silent) setPgnError(check.error || 'Load a valid PGN first.');
       return;
     }
+    const targetDepth = overrideDepth ?? analysisDepth;
     const reqId = ++analysisReqIdRef.current;
     const targetPgn = loadedPgn;
     setAnalyzing(true);
     setPgnError(null);
     try {
-      const res = await engineClient.analyzePgn(targetPgn, 2);
+      const res = await engineClient.analyzePgn(targetPgn, targetDepth);
       if (!mountedRef.current || analysisReqIdRef.current !== reqId) return;
       const counts = summarizeMoveQualities(res.moves);
       const fullSummary: AnalysisReportSummary = {
@@ -473,7 +631,15 @@ export function AnalysisPage() {
     ? { name: gameMeta.whiteName, captured: capturedMaterial.whiteCaptured, lead: capturedMaterial.whiteLead, color: 'b' as const, testId: 'analysis-white-material' }
     : { name: gameMeta.blackName, captured: capturedMaterial.blackCaptured, lead: capturedMaterial.blackLead, color: 'w' as const, testId: 'analysis-black-material' };
 
-  const currentEvalCp = currentAnalysis ? currentAnalysis.evalAfterCp : report?.moves[safePly - 1]?.evalAfterCp ?? 0;
+  const boardFen = activeQuizMove ? activeQuizMove.fenBefore : activeFen;
+  const currentEvalCp =
+    isExploring && liveExploreEvalCp !== null
+      ? liveExploreEvalCp
+      : activeQuizMove
+        ? activeQuizMove.evalBeforeCp
+        : currentAnalysis
+          ? currentAnalysis.evalAfterCp
+          : report?.moves[safePly - 1]?.evalAfterCp ?? 0;
 
   const moveBtnClass =
     'px-2 py-1.5 rounded-md font-mono-num text-xs text-left truncate transition-colors flex items-center justify-between gap-1';
@@ -515,6 +681,35 @@ export function AnalysisPage() {
             <Download size={13} />
             Copy PGN
           </button>
+          <div
+            role="group"
+            aria-label="Analysis depth"
+            className="inline-flex items-center rounded-xl border border-[#E5E5E2] dark:border-[#1F3F32] bg-[#F5F5F3] dark:bg-[#0D1C16] p-0.5 text-[11px] font-semibold"
+          >
+            {([3, 4] as const).map((d) => {
+              const active = analysisDepth === d;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  data-testid={d === 3 ? 'analysis-depth-standard' : 'analysis-depth-deep'}
+                  disabled={analyzing}
+                  onClick={() => {
+                    if (analysisDepth === d) return;
+                    setAnalysisDepth(d);
+                    if (report) void handleRunEngineAnalysis(false, d);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    active
+                      ? 'bg-white dark:bg-[#193529] text-[#141518] dark:text-[#DFB247] shadow-sm'
+                      : 'text-[#52555E] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F4F5F7]'
+                  }`}
+                >
+                  {d === 3 ? 'Standard' : 'Deep'}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             data-testid="run-engine-analysis-btn"
@@ -523,7 +718,11 @@ export function AnalysisPage() {
             className="ind-cta-brass inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
           >
             {analyzing ? <Loader2 size={14} className="animate-spin" /> : <Cpu size={14} />}
-            {analyzing ? 'Analyzing...' : 'Run Review'}
+            {analyzing
+              ? analysisDepth === 4
+                ? 'Deep Analyzing...'
+                : 'Analyzing...'
+              : 'Run Review'}
           </button>
         </div>
       </div>
@@ -572,7 +771,7 @@ export function AnalysisPage() {
                   : null;
                 return (
                   <ChessBoard
-                    fen={activeFen}
+                    fen={boardFen}
                     orientation={orientation}
                     boardTheme={prefs.boardTheme}
                     pieceStyle={prefs.pieceStyle}
@@ -582,7 +781,7 @@ export function AnalysisPage() {
                     reelMode={prefs.reelMode}
                     reelSpeed={prefs.reelSpeed}
                     reelMoveBadge={
-                      currentAnalysis && activeLastMove?.to && meme?.badge
+                      !quizActive && currentAnalysis && activeLastMove?.to && meme?.badge
                         ? {
                             square: activeLastMove.to,
                             badge: meme.badge,
@@ -591,22 +790,32 @@ export function AnalysisPage() {
                         : null
                     }
                     reelTextPop={
-                      meme?.text ? { text: meme.text, key: `ana-txt-${safePly}` } : null
+                      !quizActive && meme?.text ? { text: meme.text, key: `ana-txt-${safePly}` } : null
                     }
                     showCoordinates={prefs.showCoordinates}
+                    highContrast={prefs.highContrastBoard}
                     interactive={true}
-                    allowedColor="both"
-                    lastMove={activeLastMove}
+                    allowedColor={activeQuizMove ? activeQuizMove.color : 'both'}
+                    lastMove={activeQuizMove ? null : activeLastMove}
                     hintMove={
-                      !isExploring &&
-                      currentAnalysis &&
-                      currentAnalysis.classification !== 'best' &&
-                      currentAnalysis.classification !== 'brilliant'
-                        ? {
-                            from: currentAnalysis.bestMoveUci.slice(0, 2),
-                            to: currentAnalysis.bestMoveUci.slice(2, 4),
-                          }
-                        : null
+                      activeQuizMove
+                        ? quizFeedback === 'wrong' || quizFeedback === 'correct'
+                          ? {
+                              from: activeQuizMove.bestMoveUci.slice(0, 2),
+                              to: activeQuizMove.bestMoveUci.slice(2, 4),
+                            }
+                          : null
+                        : !isExploring &&
+                            currentAnalysis &&
+                            currentAnalysis.classification !== 'best' &&
+                            currentAnalysis.classification !== 'brilliant' &&
+                            currentAnalysis.bestMoveUci &&
+                            currentAnalysis.bestMoveUci !== currentAnalysis.uci
+                          ? {
+                              from: currentAnalysis.bestMoveUci.slice(0, 2),
+                              to: currentAnalysis.bestMoveUci.slice(2, 4),
+                            }
+                          : null
                     }
                     onMove={handleExploreMove}
                   />
@@ -767,10 +976,104 @@ export function AnalysisPage() {
               onSelectPly={selectPly}
             />
           )}
+
+          {/* Top 3 Candidate Lines (Multi-PV + Live Variation Eval) */}
+          <div
+            data-testid="analysis-top-lines"
+            className="rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] p-3.5 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[#141518] dark:text-[#F4F5F7]">
+                {isExploring ? 'Live Variation Lines' : 'Top 3 Candidate Lines'}
+              </div>
+              {loadingLines && (
+                <Loader2 size={12} className="animate-spin text-[#DFB247]" aria-label="Calculating lines" />
+              )}
+            </div>
+            {topLines.length === 0 ? (
+              <p className="text-[11px] text-[#6B7280] dark:text-[#9CA3AF]">
+                {loadingLines ? 'Scanning candidate lines…' : 'No legal moves available.'}
+              </p>
+            ) : (
+              <div className="divide-y divide-[#F0F0EC] dark:divide-[#1B382C]">
+                {topLines.map((line) => (
+                  <button
+                    key={`${line.rank}-${line.bestMoveUci}`}
+                    type="button"
+                    onClick={() =>
+                      handleExploreMove(
+                        line.bestMoveUci.slice(0, 2) as Square,
+                        line.bestMoveUci.slice(2, 4) as Square,
+                        (line.bestMoveUci[4] as PieceSymbol) || undefined,
+                      )
+                    }
+                    className="w-full py-1.5 flex items-center gap-2.5 text-left hover:bg-[#F5F5F3] dark:hover:bg-[#162C22] rounded-md px-1.5 transition-colors cursor-pointer"
+                  >
+                    <span className="font-mono-num text-[11px] font-bold w-11 shrink-0 text-[#9E7412] dark:text-[#DFB247]">
+                      {formatEvalLabel(line.evalCpWhite)}
+                    </span>
+                    <span className="text-xs font-mono-num text-[#141518] dark:text-[#E5E7EB] truncate">
+                      {line.pvSan.join(' ')}
+                    </span>
+                    <span className="ml-auto text-[10px] font-mono-num text-[#6B7280] shrink-0">
+                      #{line.rank}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Right: Coach Verdict + Key Moments + 2-Col Move Sheet + Summary Card + PGN */}
+        {/* Right: Blunder Quiz / Coach Verdict + Key Moments + 2-Col Move Sheet + Summary Card + PGN */}
         <aside className="lg:col-span-5 space-y-4">
+          {/* Interactive Retry Your Blunders Quiz Card */}
+          {quizActive && activeQuizMove && (
+            <div
+              data-testid="blunder-quiz-panel"
+              className="rounded-xl border border-[#DFB247]/45 bg-[#12261D] p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#DFB247]">
+                  <Target size={14} />
+                  Retry Blunders · {quizCursor + 1}/{quizQueue.length}
+                </div>
+                <button
+                  type="button"
+                  onClick={exitBlunderQuiz}
+                  className="text-[11px] font-semibold text-[#A9B8B0] hover:text-white cursor-pointer"
+                >
+                  Exit
+                </button>
+              </div>
+              <p className="text-xs text-[#E8EEEA] leading-relaxed">
+                Move {activeQuizMove.moveNumber}.{' '}
+                {activeQuizMove.color === 'w' ? 'White' : 'Black'} played{' '}
+                <strong className="text-rose-400">{activeQuizMove.san}</strong> (
+                {activeQuizMove.classification}). Find the stronger move on the board!
+              </p>
+              {quizFeedback === 'correct' && (
+                <div className="rounded-lg bg-emerald-500/15 border border-emerald-500/35 px-3 py-2 text-xs text-emerald-300 font-semibold">
+                  Nailed it! {activeQuizMove.bestMoveSan} is the best move.
+                </div>
+              )}
+              {quizFeedback === 'wrong' && (
+                <div className="rounded-lg bg-amber-500/15 border border-amber-500/35 px-3 py-2 text-xs text-amber-200">
+                  Not quite — try the highlighted move or keep testing.
+                </div>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={advanceBlunderQuiz}
+                  className="flex-1 min-h-[38px] rounded-lg bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold cursor-pointer"
+                >
+                  {quizCursor + 1 >= quizQueue.length ? 'Finish Quiz' : 'Next Mistake →'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Coach Verdict & Key Moments Navigator */}
           {report && (
             <div className="rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16] p-4 space-y-3">
@@ -834,6 +1137,35 @@ export function AnalysisPage() {
                   <Flag size={13} />
                   Jump to next key moment
                 </button>
+                <div className="w-full grid grid-cols-3 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    data-testid="retry-blunders-quiz-btn"
+                    onClick={startBlunderQuiz}
+                    className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-[11px] font-semibold hover:border-[#DFB247] cursor-pointer"
+                  >
+                    <Target size={12} />
+                    Retry Quiz
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="save-mistakes-notebook-btn"
+                    onClick={handleSaveMistakesToNotebook}
+                    className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-[11px] font-semibold hover:border-[#DFB247] cursor-pointer"
+                  >
+                    <BookmarkPlus size={12} />
+                    Notebook
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="download-annotated-pgn-btn"
+                    onClick={handleDownloadAnnotatedPgn}
+                    className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1F3F32] text-[11px] font-semibold hover:border-[#DFB247] cursor-pointer"
+                  >
+                    <FileDown size={12} />
+                    PGN Marks
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -939,14 +1271,35 @@ export function AnalysisPage() {
                 onNotify={notify}
               />
 
-              <button
-                type="button"
-                onClick={() => setPage('Play')}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold shadow-[0_2px_0_#8A6512]"
-              >
-                <Play size={13} />
-                Play New Match
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <MatchShareCardButton
+                  whiteName={gameMeta.whiteName}
+                  blackName={gameMeta.blackName}
+                  result={
+                    gameMeta.result === '1-0' ||
+                    gameMeta.result === '0-1' ||
+                    gameMeta.result === '1/2-1/2'
+                      ? gameMeta.result
+                      : '*'
+                  }
+                  timeControl={gameMeta.timeControl}
+                  openingName={openingMatch ? formatOpeningLabel(openingMatch) : undefined}
+                  whiteAccuracy={report.whiteAccuracy}
+                  blackAccuracy={report.blackAccuracy}
+                  whiteBlunders={report.countsWhite.blunder}
+                  blackBlunders={report.countsBlack.blunder}
+                  moveCount={report.moves.length}
+                  onNotify={notify}
+                />
+                <button
+                  type="button"
+                  onClick={() => setPage('Play')}
+                  className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#DFB247] hover:bg-[#E9C974] text-[#111610] text-xs font-bold shadow-[0_2px_0_#8A6512]"
+                >
+                  <Play size={13} />
+                  Play New Match
+                </button>
+              </div>
             </div>
           )}
 

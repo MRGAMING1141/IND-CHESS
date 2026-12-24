@@ -27,16 +27,18 @@ import {
 } from '../chess/puzzleReview';
 import {
   PUZZLE_RUSH_MAX_STRIKES,
+  PUZZLE_RUSH_MODES,
   createInitialRushState,
   formatRushClock,
   recordRushSolve,
   recordRushStrike,
   startPuzzleRush,
   tickPuzzleRush,
+  type PuzzleRushMode,
   type PuzzleRushState,
 } from '../chess/puzzleRush';
 import { triggerHaptic } from '../chess/haptics';
-import { Timer, Zap } from 'lucide-react';
+import { Target, Timer, Zap } from 'lucide-react';
 import type { ChessPuzzle } from '../chess/types';
 import puzzlesBanner from '../assets/images/puzzles_banner_1797851710084.jpg';
 
@@ -87,18 +89,56 @@ export function PuzzlesPage() {
   );
   const [difficultyFilter, setDifficultyFilter] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<PuzzleStatusFilter>('all');
+  const [rushMode, setRushMode] = useState<PuzzleRushMode>('3min');
   const [rushState, setRushState] = useState<PuzzleRushState>(() =>
-    createInitialRushState(sortedPuzzles),
+    createInitialRushState(sortedPuzzles, '3min'),
   );
-  const [rushBest, setRushBest] = useState<number>(() => {
-    try {
-      const v = Number(localStorage.getItem('indchess_puzzle_rush_best_v1') || '0');
-      return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-    } catch {
-      return 0;
-    }
+  const [rushBests, setRushBests] = useState<Record<PuzzleRushMode, number>>(() => {
+    const read = (key: string) => {
+      try {
+        const v = Number(localStorage.getItem(key) || '0');
+        return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+      } catch {
+        return 0;
+      }
+    };
+    return {
+      '3min': read('indchess_puzzle_rush_best_v1'),
+      '5min': read('indchess_puzzle_rush_best_5min_v1'),
+      survival: read('indchess_puzzle_rush_best_survival_v1'),
+    };
   });
+  const saveRushBest = (mode: PuzzleRushMode, score: number) => {
+    const key =
+      mode === '3min'
+        ? 'indchess_puzzle_rush_best_v1'
+        : mode === '5min'
+          ? 'indchess_puzzle_rush_best_5min_v1'
+          : 'indchess_puzzle_rush_best_survival_v1';
+    setRushBests((prev) => {
+      const nextBest = Math.max(prev[mode], score);
+      if (nextBest === prev[mode]) return prev;
+      try {
+        localStorage.setItem(key, String(nextBest));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return { ...prev, [mode]: nextBest };
+    });
+  };
+  const rushBest = rushBests[rushMode];
   const rushAdvanceTimerRef = useRef<number | null>(null);
+  const motifAdvanceTimerRef = useRef<number | null>(null);
+  const [selectedMotif, setSelectedMotif] = useState<string>('Mate in 2');
+  const [motifDrill, setMotifDrill] = useState<{
+    category: string;
+    queueIds: string[];
+    index: number;
+    solved: number;
+    attempted: number;
+    currentMissed: boolean;
+    finished: boolean;
+  } | null>(null);
   const [activePuzzle, setActivePuzzle] = useState<ChessPuzzle>(() => {
     if (dailyPuzzleRequested || !dailyPuzzleStatus.completedToday) {
       return dailyPuzzle;
@@ -153,6 +193,12 @@ export function PuzzlesPage() {
     }
     return counts;
   }, [sortedPuzzles]);
+
+  const motifOptions = useMemo(
+    () =>
+      categories.filter((c) => c !== 'All' && c !== 'Daily' && (categoryCounts[c] ?? 0) > 0),
+    [categoryCounts],
+  );
 
   const missedIds = useMemo(
     () => getMissedPuzzleIds(puzzleProgress.attempts, puzzleProgress.solvedIds),
@@ -362,14 +408,7 @@ export function PuzzlesPage() {
         scheduleReelFeedbackClear();
         chessSound.playCapture();
         if (nextRush.phase === 'finished') {
-          if (nextRush.score > rushBest) {
-            setRushBest(nextRush.score);
-            try {
-              localStorage.setItem('indchess_puzzle_rush_best_v1', String(nextRush.score));
-            } catch {
-              // Ignore storage quota errors
-            }
-          }
+          saveRushBest(nextRush.mode, nextRush.score);
           notify(`Puzzle Rush ended · Score ${nextRush.score}`, 'info');
         } else {
           const nextId = nextRush.queueIds[nextRush.queueIndex];
@@ -393,6 +432,13 @@ export function PuzzlesPage() {
       if (!missedCurrentStepRef.current) {
         missedCurrentStepRef.current = true;
         recordResult(false);
+        if (motifDrill && !motifDrill.finished && !motifDrill.currentMissed) {
+          setMotifDrill((prev) =>
+            prev && !prev.finished && !prev.currentMissed
+              ? { ...prev, attempted: prev.attempted + 1, currentMissed: true }
+              : prev,
+          );
+        }
       }
       notify('Not the strongest continuation. Try again or use a hint.', 'error');
       return;
@@ -424,14 +470,7 @@ export function PuzzlesPage() {
       if (rushState.phase === 'active') {
         const nextRush = recordRushSolve(rushState);
         setRushState(nextRush);
-        if (nextRush.score > rushBest) {
-          setRushBest(nextRush.score);
-          try {
-            localStorage.setItem('indchess_puzzle_rush_best_v1', String(nextRush.score));
-          } catch {
-            // Ignore storage quota errors
-          }
-        }
+        saveRushBest(nextRush.mode, nextRush.score);
         if (nextRush.phase === 'finished') {
           notify(`Rush Complete! Score ${nextRush.score}`, 'success');
         } else {
@@ -448,6 +487,42 @@ export function PuzzlesPage() {
         return;
       }
       recordResult(true);
+      if (motifDrill && !motifDrill.finished) {
+        const nextIndex = motifDrill.index + 1;
+        const nextSolved = motifDrill.solved + (motifDrill.currentMissed ? 0 : 1);
+        const nextAttempted = motifDrill.attempted + (motifDrill.currentMissed ? 0 : 1);
+        if (nextIndex >= motifDrill.queueIds.length) {
+          setMotifDrill({
+            ...motifDrill,
+            solved: nextSolved,
+            attempted: nextAttempted,
+            currentMissed: false,
+            finished: true,
+          });
+          notify(
+            `Motif drill complete! ${motifDrill.category}: ${nextSolved}/${nextAttempted} first-try.`,
+            'success',
+          );
+        } else {
+          setMotifDrill({
+            ...motifDrill,
+            index: nextIndex,
+            solved: nextSolved,
+            attempted: nextAttempted,
+            currentMissed: false,
+          });
+          const nextId = motifDrill.queueIds[nextIndex];
+          const nextPuz = sortedPuzzles.find((p) => p.id === nextId);
+          if (nextPuz) {
+            if (motifAdvanceTimerRef.current) window.clearTimeout(motifAdvanceTimerRef.current);
+            motifAdvanceTimerRef.current = window.setTimeout(() => {
+              motifAdvanceTimerRef.current = null;
+              loadPuzzle(nextPuz);
+            }, 680);
+          }
+        }
+        return;
+      }
       if (activePuzzle.id !== dailyPuzzle.id || dailyPuzzleStatus.completedToday) {
         notify(`Solved "${activePuzzle.title}"!`, 'success');
       }
@@ -507,6 +582,19 @@ export function PuzzlesPage() {
   }
 
   function goToNextPuzzle() {
+    if (motifDrill && !motifDrill.finished) {
+      if (motifAdvanceTimerRef.current) {
+        window.clearTimeout(motifAdvanceTimerRef.current);
+        motifAdvanceTimerRef.current = null;
+      }
+      const nextIdx = (motifDrill.index + 1) % motifDrill.queueIds.length;
+      const nextPuz = sortedPuzzles.find((p) => p.id === motifDrill.queueIds[nextIdx]);
+      setMotifDrill((prev) =>
+        prev ? { ...prev, index: nextIdx, currentMissed: false } : prev,
+      );
+      if (nextPuz) loadPuzzle(nextPuz);
+      return;
+    }
     if (categoryFilter === 'Daily') {
       setCategoryFilter('All');
       setDifficultyFilter('All');
@@ -529,40 +617,72 @@ export function PuzzlesPage() {
   const isViewingDaily = activePuzzle.id === dailyPuzzle.id;
 
   useEffect(() => {
-    if (rushState.phase !== 'active') return;
+    if (rushState.phase !== 'active' || rushState.mode === 'survival') return;
     const timer = window.setInterval(() => {
       setRushState((prev) => {
         const next = tickPuzzleRush(prev, 1);
         if (next.phase === 'finished' && prev.phase === 'active') {
           triggerHaptic('loss');
-          setRushBest((currBest) => {
-            const best = Math.max(currBest, next.score);
-            try {
-              localStorage.setItem('indchess_puzzle_rush_best_v1', String(best));
-            } catch {
-              // Ignore storage quota errors
-            }
-            return best;
-          });
+          saveRushBest(next.mode, next.score);
         }
         return next;
       });
     }, 1_000);
     return () => window.clearInterval(timer);
-  }, [rushState.phase]);
+  }, [rushState.phase, rushState.mode]);
 
   useEffect(() => {
     return () => {
       if (rushAdvanceTimerRef.current) window.clearTimeout(rushAdvanceTimerRef.current);
+      if (motifAdvanceTimerRef.current) window.clearTimeout(motifAdvanceTimerRef.current);
     };
   }, []);
 
-  function handleStartRush() {
+  function handleStartMotifDrill(cat: string = selectedMotif) {
+    if (motifAdvanceTimerRef.current) {
+      window.clearTimeout(motifAdvanceTimerRef.current);
+      motifAdvanceTimerRef.current = null;
+    }
+    handleExitRush();
+    const matches = sortedPuzzles.filter((p) => p.category === cat);
+    if (matches.length === 0) return;
+    const unsolved = matches.filter((p) => !puzzleProgress.solvedIds.includes(p.id));
+    const solved = matches.filter((p) => puzzleProgress.solvedIds.includes(p.id));
+    const ordered = [...unsolved, ...solved];
+    setSelectedMotif(cat);
+    setCategoryFilter(cat);
+    setDifficultyFilter('All');
+    setStatusFilter('all');
+    setMotifDrill({
+      category: cat,
+      queueIds: ordered.map((p) => p.id),
+      index: 0,
+      solved: 0,
+      attempted: 0,
+      currentMissed: false,
+      finished: false,
+    });
+    loadPuzzle(ordered[0]);
+    chessSound.playUiClick();
+    triggerHaptic('move');
+  }
+
+  function handleExitMotifDrill() {
+    if (motifAdvanceTimerRef.current) {
+      window.clearTimeout(motifAdvanceTimerRef.current);
+      motifAdvanceTimerRef.current = null;
+    }
+    setMotifDrill(null);
+  }
+
+  function handleStartRush(selectedMode: PuzzleRushMode = rushMode) {
     if (rushAdvanceTimerRef.current) {
       window.clearTimeout(rushAdvanceTimerRef.current);
       rushAdvanceTimerRef.current = null;
     }
-    const next = startPuzzleRush(sortedPuzzles);
+    handleExitMotifDrill();
+    setRushMode(selectedMode);
+    const next = startPuzzleRush(sortedPuzzles, selectedMode);
     setRushState(next);
     const first = sortedPuzzles.find((p) => p.id === next.queueIds[0]);
     if (first) loadPuzzle(first);
@@ -575,7 +695,7 @@ export function PuzzlesPage() {
       window.clearTimeout(rushAdvanceTimerRef.current);
       rushAdvanceTimerRef.current = null;
     }
-    setRushState(createInitialRushState(sortedPuzzles));
+    setRushState(createInitialRushState(sortedPuzzles, rushMode));
   }
 
   return (
@@ -719,23 +839,42 @@ export function PuzzlesPage() {
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[#141518] dark:text-[#FAF5E8]">
-                  Puzzle Rush · 3:00
+                  Puzzle Rush · {PUZZLE_RUSH_MODES.find((m) => m.id === rushMode)?.label}
                 </div>
                 <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
-                  Solve as many tactics as you can before time runs out or 3 strikes.
-                  {rushBest > 0 ? ` Best: ${rushBest}` : ''}
+                  {PUZZLE_RUSH_MODES.find((m) => m.id === rushMode)?.description}
+                  {rushBest > 0 ? ` · Best: ${rushBest}` : ''}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              data-testid="start-puzzle-rush-btn"
-              onClick={handleStartRush}
-              className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
-            >
-              <Zap size={13} />
-              Start Rush
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#EFEBE0] dark:bg-[#091812]" role="group" aria-label="Puzzle Rush mode">
+                {PUZZLE_RUSH_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    data-testid={`rush-mode-${m.id}`}
+                    onClick={() => setRushMode(m.id)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      rushMode === m.id
+                        ? 'bg-[#DFB247] text-[#111610]'
+                        : 'text-[#52555E] dark:text-[#A9B8B0] hover:text-[#141518] dark:hover:text-[#FAF5E8]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                data-testid="start-puzzle-rush-btn"
+                onClick={() => handleStartRush(rushMode)}
+                className="ind-cta-brass inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+              >
+                <Zap size={13} />
+                Start Rush
+              </button>
+            </div>
           </>
         )}
 
@@ -745,13 +884,15 @@ export function PuzzlesPage() {
               <span
                 data-testid="puzzle-rush-clock"
                 className={`inline-flex items-center gap-1.5 font-mono-num text-base font-bold px-2.5 py-1 rounded-lg ${
-                  rushState.secondsRemaining <= 20
+                  rushState.mode !== 'survival' && rushState.secondsRemaining <= 20
                     ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                     : 'bg-[#DFB247]/15 text-[#8A610C] dark:text-[#F2CF6C]'
                 }`}
               >
                 <Timer size={14} />
-                {formatRushClock(rushState.secondsRemaining)}
+                {rushState.mode === 'survival'
+                  ? 'Survival'
+                  : formatRushClock(rushState.secondsRemaining)}
               </span>
               <span className="font-mono-num font-bold text-[#141518] dark:text-[#FAF5E8]">
                 Score: <span data-testid="puzzle-rush-score">{rushState.score}</span>
@@ -797,13 +938,13 @@ export function PuzzlesPage() {
                 Score {rushState.score}
               </span>
               <span className="font-mono-num text-[#52555E] dark:text-[#A9B8B0]">
-                Best {Math.max(rushBest, rushState.score)} · Max streak {rushState.bestStreakInRun}
+                Best {Math.max(rushBests[rushState.mode], rushState.score)} · Max streak {rushState.bestStreakInRun}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleStartRush}
+                onClick={() => handleStartRush(rushState.mode)}
                 className="ind-cta-brass px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
               >
                 Play Again
@@ -811,6 +952,113 @@ export function PuzzlesPage() {
               <button
                 type="button"
                 onClick={handleExitRush}
+                className="ind-btn-glass px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Single-Motif Tactical Drill Bar */}
+      <section
+        data-testid="motif-drill-bar"
+        className="rounded-xl border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#0D1C16]/88 ind-glass-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+      >
+        {!motifDrill && (
+          <>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <Target size={15} className="text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#141518] dark:text-[#FAF5E8]">
+                  Focused Motif Drill
+                </div>
+                <p className="text-[11px] text-[#52555E] dark:text-[#9CA3AF]">
+                  Drill one tactical pattern straight through.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                aria-label="Choose tactical motif"
+                data-testid="motif-drill-select"
+                value={selectedMotif}
+                onChange={(e) => setSelectedMotif(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#E5E5E2] dark:border-[#1B382C] bg-white dark:bg-[#091812] text-xs font-semibold cursor-pointer"
+              >
+                {motifOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m} ({categoryCounts[m] ?? 0})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                data-testid="start-motif-drill-btn"
+                onClick={() => handleStartMotifDrill(selectedMotif)}
+                className="ind-btn-glass px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                Start Drill
+              </button>
+            </div>
+          </>
+        )}
+
+        {motifDrill && !motifDrill.finished && (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                <Target size={14} />
+                {motifDrill.category}
+              </span>
+              <span className="font-mono-num text-[#52555E] dark:text-[#A9B8B0]">
+                Puzzle {motifDrill.index + 1}/{motifDrill.queueIds.length}
+              </span>
+              <span className="font-mono-num font-bold text-[#141518] dark:text-[#FAF5E8]" data-testid="motif-drill-score">
+                First-try {motifDrill.solved}/{motifDrill.attempted}
+                {motifDrill.attempted > 0
+                  ? ` (${Math.round((motifDrill.solved / motifDrill.attempted) * 100)}%)`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="exit-motif-drill-btn"
+              onClick={handleExitMotifDrill}
+              className="ind-btn-glass px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Exit Drill
+            </button>
+          </>
+        )}
+
+        {motifDrill && motifDrill.finished && (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                {motifDrill.category} Drill Complete!
+              </span>
+              <span className="font-mono-num font-bold text-[#141518] dark:text-[#FAF5E8]">
+                First-try {motifDrill.solved}/{motifDrill.attempted}
+                {motifDrill.attempted > 0
+                  ? ` (${Math.round((motifDrill.solved / motifDrill.attempted) * 100)}%)`
+                  : ''}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleStartMotifDrill(motifDrill.category)}
+                className="ind-cta-brass px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+              >
+                Repeat
+              </button>
+              <button
+                type="button"
+                onClick={handleExitMotifDrill}
                 className="ind-btn-glass px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
               >
                 Done
@@ -888,6 +1136,7 @@ export function PuzzlesPage() {
               expectedMoveUci={status !== 'solved' && hintMove ? activePuzzle.solution[stepIndex] : null}
               showHintArrows={prefs.showHintArrows && Boolean(hintMove)}
               showCoordinates={prefs.showCoordinates}
+              highContrast={prefs.highContrastBoard}
               interactive={status !== 'solved' && !awaitingReply}
               allowedColor={chess.turn()}
               lastMove={lastMove}
@@ -984,7 +1233,7 @@ export function PuzzlesPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#141518] dark:text-[#F4F5F7]">
-                Catalog ({filteredPuzzles.length} puzzles)
+                Catalog ({filteredPuzzles.length} {filteredPuzzles.length === 1 ? 'puzzle' : 'puzzles'})
               </span>
               <button
                 type="button"

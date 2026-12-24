@@ -228,6 +228,7 @@ export function OpeningTrainerPanel() {
             animationStyle={prefs.pieceAnimation}
             animationPack={prefs.animationPack}
             showCoordinates={prefs.showCoordinates}
+            highContrast={prefs.highContrastBoard}
             showHintArrows={Boolean(hintMove)}
             interactive={status !== 'complete' && !awaitingReply}
             allowedColor={selectedDrill.side}

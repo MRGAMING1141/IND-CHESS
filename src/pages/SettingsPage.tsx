@@ -463,6 +463,58 @@ export function SettingsPage() {
           </button>
         </div>
 
+        <div className="flex items-center justify-between gap-4 pt-3 border-t border-[#E5E5E2] dark:border-[#1F3F32]">
+          <div>
+            <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              High-Contrast Colorblind Board
+            </div>
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              Switches the board to an accessible ivory &amp; slate-blue palette with crisp amber move highlights.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="high-contrast-toggle"
+            onClick={() => {
+              chessSound.playUiClick();
+              updatePreferences({ highContrastBoard: !prefs.highContrastBoard });
+            }}
+            className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
+              prefs.highContrastBoard
+                ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#9E7412] dark:text-[#DFB247]'
+                : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
+            }`}
+          >
+            {prefs.highContrastBoard ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 pt-3 border-t border-[#E5E5E2] dark:border-[#1F3F32]">
+          <div>
+            <div className="text-sm font-semibold text-[#141518] dark:text-[#F4F5F7]">
+              Screen-Reader Move Announcements
+            </div>
+            <p className="text-xs text-[#52555E] dark:text-[#9CA3AF]">
+              Announces played moves, checks, captures, and game results politely to assistive technology.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="announce-moves-toggle"
+            onClick={() => {
+              chessSound.playUiClick();
+              updatePreferences({ announceMoves: !prefs.announceMoves });
+            }}
+            className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
+              prefs.announceMoves
+                ? 'border-[#DFB247] bg-[#DFB247]/10 text-[#9E7412] dark:text-[#DFB247]'
+                : 'border-[#D8D8D4] dark:border-[#2C303C] text-[#52555E] dark:text-[#9CA3AF]'
+            }`}
+          >
+            {prefs.announceMoves ? 'On' : 'Off'}
+          </button>
+        </div>
+
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
             <label htmlFor="sound-volume-slider" className="font-semibold text-[#141518] dark:text-[#F4F5F7]">
